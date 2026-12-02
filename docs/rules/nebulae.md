@@ -106,8 +106,9 @@ square around its position (0x44e7b0); the field's `fieldRadius` is not used. Th
 sandbox frame; `docs/rules/path-planning.md`, "Obstacles", states the sampling and the curve between the points.
 
 The sandbox plan reads every asteroid field object as a site, whether or not its rocks can be drawn. A record that
-cannot be read, or a label no path of the map has, is a gap naming the class or the label, and the field is planned
-without a belt.
+cannot be read is a gap naming the field's class. A label no path of the map has is a gap naming the field object as
+the map names a unit: its label, or its class where the label is empty. An empty belt label always counts as a missing
+path, even where the map has a path with an empty name. The field is planned without a belt in both cases.
 
 ## What the sandbox plans
 
@@ -117,8 +118,9 @@ without a belt.
   missing or cannot be read is a gap and takes the defaults (0.5, no limit).
 - The `pathing_cost` default is `CANNOT_PATH_INTO_COST` of the install's RTS_CFG.h less 1: 0x44bfa0 loads the integer
   the constant sets (0x5fb878, set by 0x4453f0) at 0x44c2f4 and subtracts the double 1.0 at 0x44c301. The stock value
-  is 200, so the default is 199. Where RTS_CFG.h or the constant cannot be read, the plan takes the value the game
-  keeps when RTS_CFG.h gives none, its static 200 at 0x5fb878 (confirmed), and reports one gap.
+  is 200, so the default is 199. Where RTS_CFG.h or the constant cannot be read, or the constant is no finite number as
+  a float, the plan takes the value the game keeps when RTS_CFG.h gives none, its static 200 at 0x5fb878 (confirmed),
+  and reports one gap. A nebula without `pathing_cost` then costs 199.
 - The kind classes `mnebula<k>` are read only for the kinds the placed nebulae have.
 - Every asteroid field site and each belt's path.
 - Nothing new is drawn. The nebulae of a map keep their models.

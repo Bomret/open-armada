@@ -395,7 +395,8 @@ A special weapon is a `toggleweapon` definition with `special = 1`. The sandbox 
 the plan without a gap. The plan reads the weapon's `buttonSlot` (the number of the `fire_special_N` key, F1 to F6) and
 `range`, and the ordnance's `specialEnergyCost` (+0x34, 0x4ea1e0), `targetRange`, `lifeSpan`, `boardingSize`,
 `boardingInterval`, and `boardingDelay`. For the effect it also reads the weapon's `fireSound` and `weaponHardpoints`
-and the ordnance's `shotGeometry`, `radiusScale`, and `lengthScale` (see "Effect").
+and the ordnance's `shotGeometry`, `radiusScale`, and `lengthScale` (see "Effect"). **Stand-in**: a `buttonSlot`
+that is missing, no number, fractional, or outside the whole-number range takes slot 0 and is reported.
 
 **The order.** The player presses the slot's key, then left-clicks a target. A key no selected unit has a weapon for does
 nothing. Per selected unit that has the weapon: a weapon that runs is turned off, with no refund, and a unit with it off
@@ -460,13 +461,13 @@ among the weapon's `weaponHardpoints`, or the unit's center when it has none. Th
 
 ### The Auto-Assimilator
 
-The plan reads the weapon's `buttonSlot` (3 for the Borg Assimilator) and three ordnance keys. `specialEnergyCost`
-is at +0x34 (0x4ea1e0). `specialValue` is at +0x110 (0x4ea1e0) and is the crew moved per second. `attackRange` is at
-+0x120 (0x4da590) and is the weapon's reach. The ordnance's `duration` is not read: Armada.exe's loader has no such key
-(0x4da590). The order is the Holding Beam's (see above). So are the start, the energy drain, and the ending by a
-second order, by the shooter's capture, or by the target's destruction. The start needs an enemy ship within the reach
-and the energy to cover the cost, spent once. The start's range is `attackRange`. A shooter that is a starbase
-starts nothing and spends nothing.
+The plan reads the weapon's `buttonSlot` (3 for the Borg Assimilator, with the Holding Beam's stand-in) and three
+ordnance keys. `specialEnergyCost` is at +0x34 (0x4ea1e0). `specialValue` is at +0x110 (0x4ea1e0) and is the crew
+moved per second. `attackRange` is at +0x120 (0x4da590) and is the weapon's reach. The ordnance's `duration` is not
+read: Armada.exe's loader has no such key (0x4da590). The order is the Holding Beam's (see above). So are the start,
+the energy drain, and the ending by a second order, by the shooter's capture, or by the target's destruction. The start
+needs an enemy ship within the reach and the energy to cover the cost, spent once. The start's range is `attackRange`.
+A shooter that is a starbase starts nothing and spends nothing.
 
 **Drain.** Each sandbox tick, while the weapon runs, `min(tick x specialValue, the target's crew)` leaves the target
 (0x563740 case 7, through 0x467390). The target has a maximum crew above 0 and is not derelict. A crew below one makes
@@ -578,7 +579,8 @@ A unit moves crew to another unit by transporter. A transport has a source and a
 `RTS_CFG.h` (loaded at 0x44621f to 0x446294; the stock install gives 500, 1, 1, 5). Each race's `boardingStrength`
 comes from its race definition (0x4442b0); the game's default is 1.0. **Stand-in**: a missing constant takes the stock
 install's value, a missing or non-positive `boardingStrength` takes 1.0, and the stand-in race carries 1.0; each is
-reported once.
+reported once. A `TRANSPORTER_MAX` outside the whole-number range, from -2^31 up to but not including 2^31 (checked on
+the float value, so `int TRANSPORTER_MAX = 2147483647;` is outside), takes the stock 5 as a reported stand-in.
 
 **The order** (dispatch 0x426cb8). The ordering unit needs more than 9 crew (0x5ca860). The target must be a crewed
 unit that is not being destroyed. **Stand-in**: the order also refuses a live hostile target whose absolute shields

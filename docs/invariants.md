@@ -116,3 +116,13 @@ Statement: Race-dependent combat rules, the `borg` overlay, and the state dump r
 Breaks: silently
 Check: a unit test that captures a unit by a party of another race and finds the captor's race in its race-dependent values, its overlay, and the state dump.
 Paths: src/Sandbox/**, src/Viewer/**
+
+### INV-0015
+
+Class: behavior
+Concepts: Play script, Play run, State dump
+Statement: Every file a play-script step writes, a state dump or a shot, lands inside the play run's output folder on every platform; a step name that could leave it — `.`, `..`, a name holding `/`, `\` or `:`, or a Windows reserved device name (`CON`, `PRN`, `AUX`, `NUL`, `CONIN$`, `CONOUT$`, `COM1` to `COM9`, `LPT1` to `LPT9`, and `COM` or `LPT` with a superscript `¹`, `²` or `³`, in any case, also before an extension such as `nul.txt`) — is no file name, and the script does not parse.
+Breaks: silently
+Check: a `PlayScriptTests` case that parses `dump` and `shot` steps naming `.`, `..`, `a/b`, `a\b`, `C:x`, `NUL`, `con`, `com1.x`, `COM¹`, `lpt².png`, `CONIN$` and `conout$.x` and finds each rejected as no file name.
+Symbols: PlayScript.NoFileName
+Paths: src/Sandbox/PlayScript.cs

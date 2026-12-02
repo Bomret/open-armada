@@ -40,9 +40,10 @@ public sealed record AsteroidSite
     /// <summary>
     /// The asteroid field objects of the map (a class whose classLabel is asteroidfield), whether or not their rocks can
     /// be planned. A field whose record names a path of the map's of type 3 is a belt. A record that cannot be read, and a
-    /// path the map lacks, are gaps naming the class or the path, and the field is planned without a belt (INV-0002); a
-    /// path of another type is dropped without a gap, as the game does (0x44e7b0). A field without a record, such as a
-    /// layout's, is no belt.
+    /// path the map lacks (an empty label included), are gaps and the field is planned without a belt (INV-0002): the
+    /// first names the class, the second the field object (its label, or its class where that is empty). A path of
+    /// another type is dropped without a gap, as the game does (0x44e7b0). A field without a record, such as a layout's,
+    /// is no belt.
     /// </summary>
     internal static IReadOnlyList<AsteroidSite> Collect(
         BznMap map,
@@ -91,9 +92,11 @@ public sealed record AsteroidSite
         var data = record[^1].Data;
         var end = Array.IndexOf(data, (byte)0);
         var label = Windows1252.Encoding.GetString(data, 0, end < 0 ? data.Length : end);
-        if (paths.FirstOrDefault(p => p.Name == label) is not { } path)
+        // an empty label names no path, even where the map has a path whose name is empty
+        if (label.Length == 0 || paths.FirstOrDefault(p => p.Name == label) is not { } path)
         {
-            gaps.Add(MissingPath, label, o);
+            // the gap names the field object as the map names a unit: its label, or its class where that is empty
+            gaps.Add(MissingPath, o.Label.Length > 0 ? o.Label : o.Class, o);
 
             return null;
         }

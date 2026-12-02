@@ -22,7 +22,9 @@ public class DamageEmittersTests
         + "@emitter plasmasml\ntype=spray\nsprite=ventplas\nexpansion_rate=1.1\nfiring_period=0.1\nlifespan=2.999\nvelocity=8.0\nspread_angle=5.0\n@end_emitter\n"
         + "@emitter nosprite\ntype=spray\nsprite=nosuchnode\nfiring_period=0.1\nlifespan=1\nvelocity=1\n@end_emitter\n"
         + "@emitter nokey\ntype=spray\nfiring_period=0.1\nlifespan=1\nvelocity=1\n@end_emitter\n"
-        + "@emitter plasmacloud\ntype=cloud\nsprite=ventplas\n@end_emitter\n";
+        + "@emitter plasmacloud\ntype=cloud\nsprite=ventplas\n@end_emitter\n"
+        + "@sprite_node ventghost nosuchsprite const (2,2) (1,1,1) billboard\n"
+        + "@emitter ghostly\ntype=spray\nsprite=ventghost\nfiring_period=0.1\nlifespan=1\nvelocity=1\n@end_emitter\n";
 
     GameFileSystem Install() => new(temp.MakeInstall(new[] { ("Sprites/emitter.spr", EmitterTable) }));
 
@@ -83,6 +85,7 @@ public class DamageEmittersTests
         var resolved = DamageEmitters.For(Install(), model);
         Assert.AreEqual(0, resolved.Emitters.Count);
         var report = resolved.Reports.Single();
+        StringAssert.Contains(report.Cause, "emitter names no sprite node, or one no table defines");
         CollectionAssert.AreEqual(new[] { "nosuchnode" }, report.Names.ToArray());
         Assert.AreEqual(2, report.Count);
     }
@@ -92,7 +95,20 @@ public class DamageEmittersTests
     {
         var resolved = DamageEmitters.For(Install(), Model(Node("a_1", "engines", "nokey")));
         Assert.AreEqual(0, resolved.Emitters.Count);
-        CollectionAssert.AreEqual(new[] { "nokey (no sprite key)" }, resolved.Reports.Single().Names.ToArray());
+        var report = resolved.Reports.Single();
+        StringAssert.Contains(report.Cause, "emitter names no sprite node, or one no table defines");
+        CollectionAssert.AreEqual(new[] { "nokey (no sprite key)" }, report.Names.ToArray());
+    }
+
+    // The sprite-node line exists but names a sprite no table defines.
+    [TestMethod]
+    public void ASpriteNodeLineNamingASpriteNoTableDefinesPlaysNoEmitterAndGivesTheSpriteNodesGap()
+    {
+        var resolved = DamageEmitters.For(Install(), Model(Node("g_1", "engines", "ghostly")));
+        Assert.AreEqual(0, resolved.Emitters.Count);
+        var gap = resolved.Reports.Single();
+        StringAssert.Contains(gap.Cause, "sprite node names a sprite no table defines");
+        CollectionAssert.AreEqual(new[] { "nosuchsprite" }, gap.Names.ToArray());
     }
 
     [TestMethod]

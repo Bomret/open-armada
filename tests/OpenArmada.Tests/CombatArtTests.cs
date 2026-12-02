@@ -96,7 +96,7 @@ public class CombatArtTests
     }
 
     [TestMethod]
-    public void ShieldGeometryTheInstallLacksIsOneGapWithItsNameAndNotListed()
+    public void ShieldGeometryOutsideTheTableIsOneGapPerNameCountedPerUseAndNotListed()
     {
         var art = CombatArt.Build(
             Install(),
@@ -107,6 +107,36 @@ public class CombatArtTests
         var gap = art.Reports.Single();
         CollectionAssert.AreEqual(new[] { "xnone" }, gap.Names.ToArray());
         Assert.AreEqual(2, gap.Count);
+    }
+
+    // wshldadd is in the game's shield table; the test install holds no wshldadd.sod.
+    [TestMethod]
+    public void ShieldGeometryInTheTableWhoseSodTheInstallLacksIsTheMissingFromTheInstallGapAndNotListed()
+    {
+        var art = CombatArt.Build(
+            Install(),
+            new[] { WithOrdnance(Beam(shieldGeometry: "wshldadd")), WithOrdnance(Beam(shieldGeometry: "wshldadd")) }
+        );
+
+        CollectionAssert.DoesNotContain(art.ShieldGeometries.ToArray(), "wshldadd");
+        var gap = art.Reports.Single();
+        StringAssert.Contains(gap.Cause, "shield geometry missing from the install");
+        CollectionAssert.AreEqual(new[] { "wshldadd" }, gap.Names.ToArray());
+        Assert.AreEqual(2, gap.Count);
+    }
+
+    [TestMethod]
+    public void ShieldGeometryOutsideTheTableIsTheNotAShieldGeometryGapEvenWhereTheInstallHoldsItsSod()
+    {
+        var art = CombatArt.Build(
+            Install(("SOD/xnone.sod", Model("root"))),
+            new[] { WithOrdnance(Beam(shieldGeometry: "xnone")) }
+        );
+
+        Assert.AreEqual(0, art.ShieldGeometries.Count());
+        var gap = art.Reports.Single();
+        StringAssert.Contains(gap.Cause, "names no model of the game's shield table");
+        CollectionAssert.AreEqual(new[] { "xnone" }, gap.Names.ToArray());
     }
 
     [TestMethod]
@@ -497,6 +527,41 @@ public class CombatArtTests
         var gap = art.Reports.Single();
         StringAssert.Contains(gap.Cause, "explosion");
         CollectionAssert.AreEqual(new[] { "none.wav" }, gap.Names.ToArray());
+    }
+
+    [TestMethod]
+    public void ExplosionModelTheInstallLacksIsAGapNamingTheModelAndTheSoundAndLengthStay()
+    {
+        var unit = Unit(Armed("phaser", "ph.wav", "hp01"));
+        var art = CombatArt.Build(
+            Install(("addon/xfb.odf", "explSound = \"boom.wav\"\r\ndbName = \"gone\"\r\nlength = 2\r\n")),
+            new[] { unit }
+        );
+        var explosion = art.Explosion(unit.Unit)!;
+        Assert.IsNull(explosion.Model);
+        Assert.AreEqual("boom.wav", explosion.Sound);
+        Assert.AreEqual(2f, explosion.Length);
+        var gap = art.Reports.Single();
+        StringAssert.Contains(gap.Cause, "explosion names no model");
+        CollectionAssert.AreEqual(new[] { "gone" }, gap.Names.ToArray());
+        Assert.AreEqual(0, art.ExplosionModels.Count());
+    }
+
+    [TestMethod]
+    public void ExplosionNamingNoModelIsAGapNamingTheExplosionAndTheSoundAndLengthStay()
+    {
+        var unit = Unit(Armed("phaser", "ph.wav", "hp01"));
+        var art = CombatArt.Build(
+            Install(("addon/xfb.odf", "explSound = \"boom.wav\"\r\nlength = 2\r\n")),
+            new[] { unit }
+        );
+        var explosion = art.Explosion(unit.Unit)!;
+        Assert.IsNull(explosion.Model);
+        Assert.AreEqual("boom.wav", explosion.Sound);
+        Assert.AreEqual(2f, explosion.Length);
+        var gap = art.Reports.Single();
+        StringAssert.Contains(gap.Cause, "explosion names no model");
+        CollectionAssert.AreEqual(new[] { "xfb" }, gap.Names.ToArray());
     }
 
     [TestMethod]

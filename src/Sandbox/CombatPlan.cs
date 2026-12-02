@@ -226,13 +226,26 @@ public sealed class CombatPlan
             return standIn;
         }
 
-        return new TransporterValues(
-            Key("TRANSPORTER_RANGE", stock.Range),
-            Key("TRANSPORTER_DELAY", stock.Delay),
-            Key("TRANSPORTER_ACTION_DELAY", stock.ActionDelay),
-            (int)Key("TRANSPORTER_MAX", stock.Max)
-        );
+        var range = Key("TRANSPORTER_RANGE", stock.Range);
+        var delay = Key("TRANSPORTER_DELAY", stock.Delay);
+        var actionDelay = Key("TRANSPORTER_ACTION_DELAY", stock.ActionDelay);
+        var max = Key("TRANSPORTER_MAX", stock.Max); // a missing or non-finite one is reported and already the stand-in
+        // stand-in: the stock maximum, where the float is outside the whole-number range (checked before the cast, whose
+        // result outside it differs by runtime)
+        if (!IsWholeNumberInRange(max))
+        {
+            gaps.Add(
+                $"game constant TRANSPORTER_MAX is no whole number in range, stand-in {stock.Max} used",
+                "TRANSPORTER_MAX"
+            );
+            max = stock.Max;
+        }
+
+        return new TransporterValues(range, delay, actionDelay, (int)max);
     }
+
+    // Whether the float, widened to double, lies in [-2^31, 2^31): the range a cast to int keeps. NaN is outside.
+    static bool IsWholeNumberInRange(float f) => (double)f >= int.MinValue && (double)f < 2147483648.0;
 
     // The parts of a unit's starting state the unit cannot take, each a gap naming the object.
     static void StartGaps(PlacedObject o, CombatProfile profile, bool mobile, Gaps gaps)
@@ -589,7 +602,7 @@ public sealed class CombatPlan
                                 Geometry = o.Str("shotGeometry"),
                                 RadiusScale = o.Num("radiusScale", 1),
                                 LengthScale = o.Num("lengthScale", 1),
-                                Slot = (int)w.Num("buttonSlot", 0, report: true),
+                                Slot = w.Int("buttonSlot", 0, report: true), // stand-in: slot 0 (INV-0003)
                                 Range = w.Num("range", 0, report: true),
                                 EnergyCost = o.Num("specialEnergyCost", 0, report: true),
                                 TargetRange = o.Num("targetRange", 0),
@@ -613,7 +626,7 @@ public sealed class CombatPlan
                                 Geometry = o.Str("shotGeometry"),
                                 RadiusScale = o.Num("radiusScale", 1),
                                 LengthScale = o.Num("lengthScale", 1),
-                                Slot = (int)w.Num("buttonSlot", 0, report: true),
+                                Slot = w.Int("buttonSlot", 0, report: true), // stand-in: slot 0 (INV-0003)
                                 Range = o.Num("attackRange", 0, report: true),
                                 EnergyCost = o.Num("specialEnergyCost", 0, report: true),
                                 CrewRate = o.Num("specialValue", 0, report: true),
@@ -866,6 +879,28 @@ public sealed class CombatPlan
 
         public float Num(string key, float standIn, bool report = false) =>
             Read(key, standIn, standIn, report, () => d.GetFloat(key));
+
+        // A whole number read as a float: a value outside the range of an int, or one with a fraction (the rule of
+        // ResolvedDefinition.GetInt), takes the stand-in and is reported.
+        public int Int(string key, int standIn, bool report = false)
+        {
+            var v = Num(key, standIn, report);
+            if (!IsWholeNumberInRange(v))
+            {
+                Gap($"{key} is no whole number in range, stand-in {standIn} used");
+
+                return standIn;
+            }
+
+            if (v != MathF.Floor(v))
+            {
+                Gap($"{key} is no whole number, stand-in {standIn} used");
+
+                return standIn;
+            }
+
+            return (int)v;
+        }
 
         public TargetValue Target(string key, float standIn, bool report = false)
         {

@@ -235,4 +235,72 @@ public class PlayScriptTests
             File.Delete(path);
         }
     }
+
+    [TestMethod]
+    [DataRow("dump", ".")]
+    [DataRow("dump", "..")]
+    [DataRow("dump", "a/b")]
+    [DataRow("dump", "a\\b")]
+    [DataRow("dump", "C:x")]
+    [DataRow("dump", "a:b")]
+    [DataRow("dump", ":")]
+    [DataRow("shot", ".")]
+    [DataRow("shot", "..")]
+    [DataRow("shot", "a/b")]
+    [DataRow("shot", "a\\b")]
+    [DataRow("shot", "C:x")]
+    [DataRow("shot", "a:b")]
+    [DataRow("shot", ":")]
+    [DataRow("dump", "NUL")]
+    [DataRow("shot", "con")]
+    [DataRow("dump", "com1.x")]
+    [DataRow("shot", "Aux.txt")]
+    [DataRow("dump", "PRN")]
+    [DataRow("shot", "LPT9")]
+    [DataRow("dump", "nul.a.b")]
+    [DataRow("dump", "COM¹")]
+    [DataRow("shot", "lpt².png")]
+    [DataRow("dump", "Com³")]
+    [DataRow("dump", "CONIN$")]
+    [DataRow("shot", "conout$.x")]
+    public void ADumpOrShotNameThatIsNoPlainFileNameIsOneProblemAndTheNextLineStillParses(string step, string name)
+    {
+        var script = PlayScript.Parse($"{step} {name}\nwait 1\n", "play/x.play");
+
+        CollectionAssert.AreEqual(new[] { $"play/x.play line 1: '{name}' is no file name" }, script.Problems.ToArray());
+        Assert.AreEqual(2, script.Steps.Single().Line);
+    }
+
+    [TestMethod]
+    [DataRow("console")]
+    [DataRow("com10")]
+    [DataRow("lpt0")]
+    [DataRow("x.nul")]
+    [DataRow("nulx.txt")]
+    [DataRow("com⁴")]
+    [DataRow("conin")]
+    public void ADumpOrShotNameThatOnlyResemblesAReservedDeviceNameParses(string name)
+    {
+        var script = PlayScript.Parse($"dump {name}\nshot {name}\n", "play/x.play");
+
+        Assert.AreEqual(0, script.Problems.Count, string.Join("; ", script.Problems));
+    }
+
+    [TestMethod]
+    public void AScriptFileHoldingADriveRelativeDumpNameReadsAsOneProblemNamingTheLine()
+    {
+        var path = Path.Combine(Path.GetTempPath(), $"{Guid.NewGuid():N}.play");
+        File.WriteAllText(path, "wait 1\ndump C:x\n");
+        try
+        {
+            var script = PlayScript.Read(path);
+
+            Assert.AreEqual(1, script.Problems.Count);
+            StringAssert.Contains(script.Problems[0], $"{path} line 2: 'C:x' is no file name");
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
 }

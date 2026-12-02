@@ -7,7 +7,7 @@ Status: prototype. A map sandbox opens one map as a live 3D scene. An asset brow
 ## Requirements
 
 - Godot 4.7.2 .NET build (`brew install --cask godot-mono`)
-- .NET SDK 10 (pinned in `global.json`; the project targets `net8.0`)
+- .NET SDK 11 (pinned in `global.json`; the project targets `net8.0`)
 - An installed copy of Star Trek: Armada, or its GOG installer unpacked as described below
 
 [mise](https://mise.jdx.dev) can install the tools instead: `mise install` reads `mise.toml`, and

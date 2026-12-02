@@ -1,41 +1,44 @@
-# Runs the parts of the verification suite a hosted runner can reach. The asset check and the
-# Install/Godot integration tests need a local Armada install, which never goes into CI.
 name: CI
 
 on:
   pull_request:
-    branches: [main]
   push:
     branches: [main]
 
 permissions:
   contents: read
 
+# A new commit on a pull request cancels the run of its earlier commit. Runs for pushes to main all finish: each push
+# has a group of its own, keyed on its commit, because GitHub cancels a group's pending run when another queues.
 concurrency:
-  group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  # Only .NET installs: no Java, Gradle, Python, Godot, or Ghidra, and no ARMADA_DIR, so the Install and Godot test
+  # categories stay filtered out. The asset check (mise run assets) needs the install and never runs here.
+  MISE_DISABLE_TOOLS: java,gradle,python,github:godotengine/godot-builds,github:NationalSecurityAgency/ghidra
+  # One install at a time: both .NET SDKs extract into one dotnet folder, and on Windows a parallel second extract
+  # fails on the dotnet.exe the first holds open.
+  MISE_JOBS: "1"
+  DOTNET_NOLOGO: "1"
+  DOTNET_CLI_TELEMETRY_OPTOUT: "1"
 
 jobs:
-  verify:
-    name: Format, unit tests, build
-    runs-on: ubuntu-latest
+  # .github/rulesets/main.json requires the contexts this job id and matrix give, and CiRulesetTests compares them.
+  # A name: key on the job would rename them.
+  check:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
-
-      # global.json pins the SDK; the net8.0 projects run their tests on the .NET 8 runtime.
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          global-json-file: global.json
-          dotnet-version: 8.0.x
-
-      - name: Restore tools
-        run: dotnet tool restore
-
-      - name: Check formatting
-        run: dotnet csharpier check .
-
-      - name: Unit tests
-        run: dotnet test --project tests/OpenArmada.Tests --filter 'TestCategory!=Install&TestCategory!=Godot'
-
-      - name: Build
-        run: dotnet build OpenArmada.csproj
+          persist-credentials: false
+      - uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78 # v5.3.0
+        with:
+          version: 2026.11.10
+      - run: mise run check

@@ -24,7 +24,7 @@
     Microsoft.Testing.Platform, selected in `global.json`)
   - Integration tests — `mise run test:integration` (runs only the `Install` and `Godot` test categories: every
     checked-in play script; needs `ARMADA_DIR` and Godot)
-  - Asset check of an install — `godot-mono --headless --path . -- --check --game "$ARMADA_DIR"`
+  - Asset check of an install — `mise run assets`, or `godot-mono --headless --path . -- --check --game "$ARMADA_DIR"`
   - Measure a sound's level in a play run's WAV — `dotnet run --project tools/WavLevel -- <wav> --from <s> --to <s>`
   - Dump `Armada.exe` with Ghidra and rebuild the program index — `tools/GhidraDump/` (Ghidra scripts
     and Python tools); `tools/GhidraDump/README.md` has the runs

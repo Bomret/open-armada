@@ -8,7 +8,7 @@ dotnet = ["10.0.402", "8.0.427"]
 java = "microsoft-25"
 gradle = "9"
 # program_index.py and rtti_vtables.py.
-python = "3.13"
+python = "3.15"
 
 # Godot .NET build. The version must match Godot.NET.Sdk in OpenArmada.csproj and GODOT below.
 [tools."github:godotengine/godot-builds"]

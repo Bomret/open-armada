@@ -18,9 +18,6 @@ env:
   # Only .NET installs: no Java, Gradle, Python, Godot, or Ghidra, and no ARMADA_DIR, so the Install and Godot test
   # categories stay filtered out. The asset check (mise run assets) needs the install and never runs here.
   MISE_DISABLE_TOOLS: java,gradle,python,github:godotengine/godot-builds,github:NationalSecurityAgency/ghidra
-  # One install at a time: both .NET SDKs extract into one dotnet folder, and on Windows a parallel second extract
-  # fails on the dotnet.exe the first holds open.
-  MISE_JOBS: "1"
   DOTNET_NOLOGO: "1"
   DOTNET_CLI_TELEMETRY_OPTOUT: "1"
 

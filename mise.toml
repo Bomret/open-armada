@@ -2,8 +2,8 @@
 # Per-machine settings, such as ARMADA_DIR, go in the gitignored `mise.local.toml`.
 
 [tools]
-# 11 matches global.json. 8 brings the .NET 8 runtime that the net8.0 tests run on.
-dotnet = ["11.0.100", "8.0.428"]
+# Matches global.json, and brings the .NET 11 runtime that Godot and the tests run on.
+dotnet = "11.0.100"
 # Ghidra and the build of its decompiler. Microsoft's build, because it covers Windows on ARM.
 java = "microsoft-25"
 gradle = "9"

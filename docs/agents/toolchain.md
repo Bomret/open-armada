@@ -3,7 +3,7 @@
 ## `.` — C# / Godot 4 .NET
 
 - SDK: .NET SDK `11.0.100`, pinned in `global.json` (`rollForward: latestFeature`). Projects target
-  `net8.0`.
+  `net11.0`.
 - Engine: Godot 4.7.2 .NET build (`godot-mono`; macOS: `brew install --cask godot-mono`). The SDK
   version in `OpenArmada.csproj` (`Godot.NET.Sdk/4.7.2`) must match the installed editor.
 - Game files: an Armada install the user owns, passed as `--game <dir>` or the `ARMADA_DIR` environment

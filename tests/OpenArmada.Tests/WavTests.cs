@@ -137,4 +137,52 @@ public class WavTests
     {
         Assert.ThrowsExactly<InvalidDataException>(() => Wav.Read(new byte[40]));
     }
+
+    [TestMethod]
+    public void FormatChunkUnder16BytesIsCorrupt()
+    {
+        var e = Assert.ThrowsExactly<InvalidDataException>(() => Wav.Read(Make(fmtSize: 8)));
+        StringAssert.Contains(e.Message, "fmt chunk");
+        StringAssert.Contains(e.Message, "8 bytes");
+    }
+
+    [TestMethod]
+    public void CutOffFormatChunkIsCorrupt()
+    {
+        var e = Assert.ThrowsExactly<InvalidDataException>(() => Wav.Read(Make()[..30]));
+        StringAssert.Contains(e.Message, "fmt chunk");
+    }
+
+    [TestMethod]
+    public void HeaderOnlyWithNoFormatChunkIsCorrupt()
+    {
+        var e = Assert.ThrowsExactly<InvalidDataException>(() => Wav.Read(Make()[..12]));
+        StringAssert.Contains(e.Message, "no fmt chunk");
+    }
+
+    // The reader documents a data chunk before the fmt chunk as malformed, so it is rejected, not read.
+    [TestMethod]
+    public void DataChunkBeforeFormatChunkIsCorrupt()
+    {
+        var bytes = Make();
+        var swapped = bytes[..12].Concat(bytes[36..]).Concat(bytes[12..36]).ToArray();
+        var e = Assert.ThrowsExactly<InvalidDataException>(() => Wav.Read(swapped));
+        StringAssert.Contains(e.Message, "data chunk comes before its fmt chunk");
+    }
+
+    [TestMethod]
+    [DataRow(0)]
+    [DataRow(-1)]
+    public void SampleRateOfZeroOrBelowIsCorrupt(int rate)
+    {
+        var e = Assert.ThrowsExactly<InvalidDataException>(() => Wav.Read(Make(rate: rate)));
+        StringAssert.Contains(e.Message, $"{rate} Hz");
+    }
+
+    [TestMethod]
+    public void BitDepthOfZeroIsUnsupported()
+    {
+        var e = Assert.ThrowsExactly<UnsupportedFormatException>(() => Wav.Read(Make(bits: 0, declared: 0, actual: 0)));
+        StringAssert.Contains(e.Message, "0 bits per sample");
+    }
 }

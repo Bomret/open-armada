@@ -2,6 +2,7 @@ using System;
 using System.IO;
 using System.Linq;
 using System.Text.RegularExpressions;
+using AwesomeAssertions;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
 namespace OpenArmada.Tests;
@@ -17,7 +18,7 @@ public class NamespaceTests
         var dir = new DirectoryInfo(AppContext.BaseDirectory);
         while (dir != null && !File.Exists(Path.Combine(dir.FullName, "OpenArmada.csproj")))
             dir = dir.Parent;
-        Assert.IsNotNull(dir, "OpenArmada.csproj not found above the test binaries");
+        dir.Should().NotBeNull("OpenArmada.csproj not found above the test binaries");
 
         return Path.Combine(dir.FullName, "src");
     }
@@ -29,7 +30,7 @@ public class NamespaceTests
     {
         var root = Path.Combine(SourceRoot(), folder);
         var sources = Directory.EnumerateFiles(root, "*.cs", SearchOption.AllDirectories).ToList();
-        Assert.IsTrue(sources.Count > 0, $"no sources under {root}");
+        (sources.Count > 0).Should().BeTrue($"no sources under {root}");
 
         var found = sources
             .SelectMany(path =>
@@ -40,6 +41,6 @@ public class NamespaceTests
             )
             .ToList();
 
-        Assert.AreEqual(0, found.Count, string.Join("\n", found));
+        found.Count.Should().Be(0, string.Join("\n", found));
     }
 }

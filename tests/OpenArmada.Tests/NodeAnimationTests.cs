@@ -1,4 +1,5 @@
 using System.Numerics;
+using AwesomeAssertions;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using OpenArmada.Formats;
 using OpenArmada.Sandbox;
@@ -16,25 +17,25 @@ public class NodeAnimationTests
     }
 
     static void Near(Vector3 expected, Vector3 actual) =>
-        Assert.IsTrue(Vector3.Distance(expected, actual) < 1e-4f, $"expected {expected}, got {actual}");
+        (Vector3.Distance(expected, actual) < 1e-4f).Should().BeTrue($"expected {expected}, got {actual}");
 
     [TestMethod]
     public void DrawStepHidesAndShowsAtItsKeyframes()
     {
         var a = Anim("draw 2 1.5 step\n@keyframes\n0.0\t1\n1.099\t0\n");
-        Assert.IsTrue(a.At(0.5, loop: true).Draw);
-        Assert.IsFalse(a.At(1.2, loop: true).Draw);
-        Assert.IsFalse(a.At(1.4, loop: true).Draw); // between the last keyframe and the length
-        Assert.AreEqual(new Vector3(1, 1, 1), a.At(0.5, loop: true).Colour);
+        a.At(0.5, loop: true).Draw.Should().BeTrue();
+        a.At(1.2, loop: true).Draw.Should().BeFalse();
+        a.At(1.4, loop: true).Draw.Should().BeFalse(); // between the last keyframe and the length
+        a.At(0.5, loop: true).Colour.Should().Be(new Vector3(1, 1, 1));
     }
 
     [TestMethod]
     public void LoopingWrapsAtTheLengthAndPlayingOnceHoldsTheLastKeyframe()
     {
         var a = Anim("draw 2 1.5 step\n@keyframes\n0.0 1\n1.0 0\n");
-        Assert.IsTrue(a.At(1.6, loop: true).Draw);
-        Assert.IsFalse(a.At(1.6, loop: false).Draw);
-        Assert.IsFalse(a.At(100, loop: false).Draw);
+        a.At(1.6, loop: true).Draw.Should().BeTrue();
+        a.At(1.6, loop: false).Draw.Should().BeFalse();
+        a.At(100, loop: false).Draw.Should().BeFalse();
     }
 
     [TestMethod]
@@ -44,7 +45,7 @@ public class NodeAnimationTests
         Near(new Vector3(1, 0.75f, 0), a.At(0.375, loop: true).Colour);
         Near(new Vector3(1, 0.5f, 0), a.At(1.2, loop: true).Colour);
         Near(new Vector3(1, 1 - 0.5f * 0.1f / 0.75f, 0), a.At(1.6, loop: true).Colour);
-        Assert.IsTrue(a.At(0.3, loop: true).Draw);
+        a.At(0.3, loop: true).Draw.Should().BeTrue();
     }
 
     [TestMethod]
@@ -62,7 +63,7 @@ public class NodeAnimationTests
         foreach (var loop in new[] { true, false })
         {
             var c = zero.At(5, loop).Colour;
-            Assert.IsTrue(float.IsFinite(c.X) && float.IsFinite(c.Y) && float.IsFinite(c.Z));
+            (float.IsFinite(c.X) && float.IsFinite(c.Y) && float.IsFinite(c.Z)).Should().BeTrue();
         }
 
         Near(
@@ -70,7 +71,7 @@ public class NodeAnimationTests
             Anim("colour 3 2 linear\n@keyframes\n0 (.5,.5,.5)\n").At(1, loop: true).Colour
         );
         var none = Anim("draw 2 2 step\n@keyframes\n").At(1, loop: true);
-        Assert.AreEqual((true, new Vector3(1, 1, 1)), (none.Draw, none.Colour));
+        ((none.Draw, none.Colour)).Should().Be((true, new Vector3(1, 1, 1)));
     }
 
     [TestMethod]

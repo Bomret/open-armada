@@ -1,4 +1,5 @@
 using System.Linq;
+using AwesomeAssertions;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using OpenArmada.Assets;
 using OpenArmada.Formats;
@@ -50,17 +51,17 @@ public class DamageEmittersTests
         var model = Model(Node("plasmasml_1", "engines", "plasmasml"));
         var resolved = DamageEmitters.For(Install(), model);
         var emitter = resolved.Emitters.Single();
-        Assert.AreSame(model.Nodes[3], emitter.Node);
-        Assert.AreEqual(8.0, emitter.Definition.Velocity);
-        Assert.AreEqual((2f, 2f, "ventplas"), (emitter.Sprite.Width, emitter.Sprite.Height, emitter.Definition.Sprite));
-        Assert.AreEqual(0, resolved.Reports.Count);
+        emitter.Node.Should().BeSameAs(model.Nodes[3]);
+        emitter.Definition.Velocity.Should().Be(8.0);
+        ((emitter.Sprite.Width, emitter.Sprite.Height, emitter.Definition.Sprite)).Should().Be((2f, 2f, "ventplas"));
+        resolved.Reports.Count.Should().Be(0);
     }
 
     [TestMethod]
     public void AnEmitterNodeOutsideTheDamageGroupIsNotADamageEmitter()
     {
         var model = Model(Node("elsewhere", "root", "plasmasml"));
-        Assert.AreEqual(0, DamageEmitters.For(Install(), model).Emitters.Count);
+        DamageEmitters.For(Install(), model).Emitters.Count.Should().Be(0);
     }
 
     [TestMethod]
@@ -72,10 +73,10 @@ public class DamageEmittersTests
             Node("plasmasml_1", "engines", "plasmasml")
         );
         var resolved = DamageEmitters.For(Install(), model);
-        Assert.AreEqual(1, resolved.Emitters.Count);
+        resolved.Emitters.Count.Should().Be(1);
         var report = resolved.Reports.Single();
-        CollectionAssert.AreEqual(new[] { "ghost" }, report.Names.ToArray());
-        Assert.AreEqual(2, report.Count);
+        report.Names.ToArray().Should().Equal(new[] { "ghost" });
+        report.Count.Should().Be(2);
     }
 
     [TestMethod]
@@ -83,21 +84,21 @@ public class DamageEmittersTests
     {
         var model = Model(Node("a_1", "engines", "nosprite"), Node("a_2", "engines", "nosprite"));
         var resolved = DamageEmitters.For(Install(), model);
-        Assert.AreEqual(0, resolved.Emitters.Count);
+        resolved.Emitters.Count.Should().Be(0);
         var report = resolved.Reports.Single();
-        StringAssert.Contains(report.Cause, "emitter names no sprite node, or one no table defines");
-        CollectionAssert.AreEqual(new[] { "nosuchnode" }, report.Names.ToArray());
-        Assert.AreEqual(2, report.Count);
+        report.Cause.Should().Contain("emitter names no sprite node, or one no table defines");
+        report.Names.ToArray().Should().Equal(new[] { "nosuchnode" });
+        report.Count.Should().Be(2);
     }
 
     [TestMethod]
     public void AnEmitterWithNoSpriteKeyIsReportedByItsNameAndSkipped()
     {
         var resolved = DamageEmitters.For(Install(), Model(Node("a_1", "engines", "nokey")));
-        Assert.AreEqual(0, resolved.Emitters.Count);
+        resolved.Emitters.Count.Should().Be(0);
         var report = resolved.Reports.Single();
-        StringAssert.Contains(report.Cause, "emitter names no sprite node, or one no table defines");
-        CollectionAssert.AreEqual(new[] { "nokey (no sprite key)" }, report.Names.ToArray());
+        report.Cause.Should().Contain("emitter names no sprite node, or one no table defines");
+        report.Names.ToArray().Should().Equal(new[] { "nokey (no sprite key)" });
     }
 
     // The sprite-node line exists but names a sprite no table defines.
@@ -105,10 +106,10 @@ public class DamageEmittersTests
     public void ASpriteNodeLineNamingASpriteNoTableDefinesPlaysNoEmitterAndGivesTheSpriteNodesGap()
     {
         var resolved = DamageEmitters.For(Install(), Model(Node("g_1", "engines", "ghostly")));
-        Assert.AreEqual(0, resolved.Emitters.Count);
+        resolved.Emitters.Count.Should().Be(0);
         var gap = resolved.Reports.Single();
-        StringAssert.Contains(gap.Cause, "sprite node names a sprite no table defines");
-        CollectionAssert.AreEqual(new[] { "nosuchsprite" }, gap.Names.ToArray());
+        gap.Cause.Should().Contain("sprite node names a sprite no table defines");
+        gap.Names.ToArray().Should().Equal(new[] { "nosuchsprite" });
     }
 
     [TestMethod]
@@ -116,16 +117,14 @@ public class DamageEmittersTests
     {
         var model = Model(Node("cloud_1", "engines", "plasmacloud"));
         var resolved = DamageEmitters.For(Install(), model);
-        Assert.AreEqual(0, resolved.Emitters.Count);
-        CollectionAssert.AreEqual(new[] { "plasmacloud (cloud)" }, resolved.Reports.Single().Names.ToArray());
+        resolved.Emitters.Count.Should().Be(0);
+        resolved.Reports.Single().Names.ToArray().Should().Equal(new[] { "plasmacloud (cloud)" });
     }
 
     [TestMethod]
     public void AModelWithoutADamageGroupHasNoDamageEmitters() =>
-        Assert.AreEqual(
-            0,
-            DamageEmitters
-                .For(Install(), new Sod { Version = 1.8f, Nodes = [Node("root", ""), Node("p", "root", "plasmasml")] })
-                .Emitters.Count
-        );
+        DamageEmitters
+            .For(Install(), new Sod { Version = 1.8f, Nodes = [Node("root", ""), Node("p", "root", "plasmasml")] })
+            .Emitters.Count.Should()
+            .Be(0);
 }

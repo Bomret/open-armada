@@ -1,4 +1,5 @@
 using System.Numerics;
+using AwesomeAssertions;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using OpenArmada.Formats;
 
@@ -46,15 +47,15 @@ public class SodScaleTests
 
         foreach (var node in scaled.Nodes)
         {
-            Assert.AreEqual(new Vector3(3, 6, 9), node.Transform.Position);
-            Assert.AreEqual(Turned.Right, node.Transform.Right);
-            Assert.AreEqual(Turned.Up, node.Transform.Up);
-            Assert.AreEqual(Turned.Front, node.Transform.Front);
+            node.Transform.Position.Should().Be(new Vector3(3, 6, 9));
+            node.Transform.Right.Should().Be(Turned.Right);
+            node.Transform.Up.Should().Be(Turned.Up);
+            node.Transform.Front.Should().Be(Turned.Front);
         }
 
-        Assert.AreEqual(new Vector3(1.5f, 3, 4.5f), scaled.Nodes[0].Mesh!.Vertices[0]);
-        Assert.AreEqual(new Vector2(0.25f, 0.5f), scaled.Nodes[0].Mesh!.TexCoords[0]);
-        Assert.AreEqual("hull", scaled.Nodes[1].Parent);
+        scaled.Nodes[0].Mesh!.Vertices[0].Should().Be(new Vector3(1.5f, 3, 4.5f));
+        scaled.Nodes[0].Mesh!.TexCoords[0].Should().Be(new Vector2(0.25f, 0.5f));
+        scaled.Nodes[1].Parent.Should().Be("hull");
     }
 
     [TestMethod]
@@ -63,8 +64,8 @@ public class SodScaleTests
         var model = Model();
         model.Scaled(2f);
 
-        Assert.AreEqual(new Vector3(2, 4, 6), model.Nodes[0].Transform.Position);
-        Assert.AreEqual(new Vector3(1, 2, 3), model.Nodes[0].Mesh!.Vertices[0]);
+        model.Nodes[0].Transform.Position.Should().Be(new Vector3(2, 4, 6));
+        model.Nodes[0].Mesh!.Vertices[0].Should().Be(new Vector3(1, 2, 3));
     }
 
     [TestMethod]
@@ -72,6 +73,6 @@ public class SodScaleTests
     {
         var model = Model();
 
-        Assert.AreSame(model, model.Scaled(1f));
+        model.Scaled(1f).Should().BeSameAs(model);
     }
 }

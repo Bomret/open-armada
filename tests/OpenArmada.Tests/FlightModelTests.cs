@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
+using AwesomeAssertions;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using OpenArmada.Sandbox;
 using static OpenArmada.Tests.FlightFixtures;
@@ -34,7 +35,7 @@ public class FlightModelTests
     );
 
     static void Near(double expected, double actual, double tolerance = 1e-3) =>
-        Assert.AreEqual(expected, actual, tolerance);
+        actual.Should().BeApproximately(expected, tolerance);
 
     static void Near(Vector3 expected, Vector3 actual, double tolerance = 1e-3)
     {
@@ -376,9 +377,9 @@ public class FlightModelTests
         Near(reference.Yaw, pose.Yaw, 1e-3);
         Near(reference.Roll, pose.Roll, 1e-3);
         Near(reference.V[0], ship.Velocity.X, 0.02);
-        Assert.IsTrue(mostRoll > 0.05, "the ship banked into the turn");
-        Assert.IsTrue(Math.Abs(pose.Pitch) > 0.01, "the ship pitched toward the climb");
-        Assert.IsTrue(Math.Abs(pose.Yaw) > 0.1, "and turned");
+        (mostRoll > 0.05).Should().BeTrue("the ship banked into the turn");
+        (Math.Abs(pose.Pitch) > 0.01).Should().BeTrue("the ship pitched toward the climb");
+        (Math.Abs(pose.Yaw) > 0.1).Should().BeTrue("and turned");
     }
 
     // An ordered flight from `start` to `goal` against the reference maneuver: the position, roll, and pitch agree at every
@@ -391,7 +392,7 @@ public class FlightModelTests
         reference.Begin([goal.X, goal.Y, -goal.Z]);
         for (var i = 0; i < ticks; i++)
         {
-            Assert.AreEqual(reference.Arrived(tooClose), ship.HasArrived, $"arrival at tick {i}");
+            ship.HasArrived.Should().Be(reference.Arrived(tooClose), $"arrival at tick {i}");
             if (ship.HasArrived)
                 return i;
             ship.Follow(Band);
@@ -400,11 +401,11 @@ public class FlightModelTests
             if (i % 25 == 0)
             {
                 var pose = ship.Pose;
-                Assert.AreEqual(reference.P[0], pose.Position.X, 0.05, $"x at tick {i}");
-                Assert.AreEqual(reference.P[1], pose.Position.Y, 0.05, $"y at tick {i}");
-                Assert.AreEqual(-reference.P[2], pose.Position.Z, 0.05, $"z at tick {i}");
-                Assert.AreEqual(reference.Roll, pose.Roll, 2e-3, $"roll at tick {i}");
-                Assert.AreEqual(reference.Pitch, pose.Pitch, 2e-3, $"pitch at tick {i}");
+                pose.Position.X.Should().BeApproximately((float)reference.P[0], 0.05f, $"x at tick {i}");
+                pose.Position.Y.Should().BeApproximately((float)reference.P[1], 0.05f, $"y at tick {i}");
+                pose.Position.Z.Should().BeApproximately((float)(-reference.P[2]), 0.05f, $"z at tick {i}");
+                pose.Roll.Should().BeApproximately((float)reference.Roll, 2e-3f, $"roll at tick {i}");
+                pose.Pitch.Should().BeApproximately((float)reference.Pitch, 2e-3f, $"pitch at tick {i}");
             }
         }
 
@@ -416,7 +417,7 @@ public class FlightModelTests
     {
         // ahead and to the right and up: the carrot, a banking turn into the goal, and the spring near it
         var arrived = FlyTheReferenceManeuver(new Vector3(0, 20, 0), new Vector3(120, 38.5f, -300), 40, 4000);
-        Assert.IsTrue(arrived > 0, "the order ends");
+        (arrived > 0).Should().BeTrue("the order ends");
     }
 
     [TestMethod]
@@ -424,7 +425,7 @@ public class FlightModelTests
     {
         // the goal lies about 110 degrees off the heading, not straight behind, where the yaw error's wrap would flip
         var arrived = FlyTheReferenceManeuver(new Vector3(0, 38.5f, 0), new Vector3(-250, 38.5f, 100), 40, 6000);
-        Assert.IsTrue(arrived > 0, "the order ends");
+        (arrived > 0).Should().BeTrue("the order ends");
     }
 
     [TestMethod]
@@ -432,7 +433,7 @@ public class FlightModelTests
     {
         // tooCloseToTurn 2 is under the turning radius 7.5: the circle branch brakes the ship toward its projection
         var arrived = FlyTheReferenceManeuver(new Vector3(0, 38.5f, 0), new Vector3(5, 38.5f, -2), 2, 1500);
-        Assert.AreEqual(-1, arrived, "the order stays open");
+        arrived.Should().Be(-1, "the order stays open");
     }
 
     [TestMethod]
@@ -441,7 +442,7 @@ public class FlightModelTests
         // without a roll control the yaw rate stays 0: the yaw rate is the bank's alone (0x459440)
         var ship = Moving(new Vector3(0, 0, -10));
         ship.Step(Tick, false, true);
-        Assert.AreEqual(0, ship.Rates.Yaw);
+        ship.Rates.Yaw.Should().Be(0);
     }
 
     [TestMethod]
@@ -457,7 +458,7 @@ public class FlightModelTests
         var rollBefore = ship.Pose.Roll;
         ship.Steer(new Vector3(1, 0, 0), 1);
         ship.Step(Tick, false, true);
-        Assert.IsTrue(rollBefore < 0, "the roll leans the ship into a turn toward +X");
+        (rollBefore < 0).Should().BeTrue("the roll leans the ship into a turn toward +X");
         Near(-ship.Coefficients.BankTurn * rollBefore, ship.Rates.Yaw, 1e-5); // the roll the step began with
     }
 
@@ -502,8 +503,8 @@ public class FlightModelTests
         // the step's own drag takes a few units off before the test, so the velocity starts well above 120
         var ship = Moving(new Vector3(0, 0, 160));
         ship.Step(Tick, false, true);
-        Assert.AreEqual(Vector3.Zero, ship.Velocity);
-        Assert.AreEqual(0, ship.Speed);
+        ship.Velocity.Should().Be(Vector3.Zero);
+        ship.Speed.Should().Be(0);
     }
 
     [TestMethod]
@@ -538,14 +539,14 @@ public class FlightModelTests
         }
 
         var wasPitch = spinning.Rates.Pitch;
-        Assert.IsTrue(Math.Abs(wasPitch) > 0.01f, "the ship pitches");
+        (Math.Abs(wasPitch) > 0.01f).Should().BeTrue("the ship pitches");
         for (var i = 0; i < 2000; i++)
         {
             spinning.Step(Tick, false, false); // no restoring term: the rate stays and the angle runs into the clamp
-            Assert.IsTrue(Math.Abs(spinning.Pose.Pitch) <= 1.5f);
+            (Math.Abs(spinning.Pose.Pitch) <= 1.5f).Should().BeTrue();
         }
 
-        Assert.AreEqual(1.5f, Math.Abs(spinning.Pose.Pitch));
+        Math.Abs(spinning.Pose.Pitch).Should().Be(1.5f);
         Near(wasPitch, spinning.Rates.Pitch, 1e-5);
     }
 
@@ -566,11 +567,11 @@ public class FlightModelTests
             ship.Step(Tick, false, false);
         }
 
-        Assert.IsTrue(ship.Speed < 0.1f, "the brake runs until the speed is below 0.1");
-        Assert.IsTrue(ship.Speed > 0.05f, "and no further: the residual speed stays");
+        (ship.Speed < 0.1f).Should().BeTrue("the brake runs until the speed is below 0.1");
+        (ship.Speed > 0.05f).Should().BeTrue("and no further: the residual speed stays");
         var rest = ship.Speed;
         ship.Step(Tick, false, false);
-        Assert.AreEqual(rest, ship.Speed);
+        ship.Speed.Should().Be(rest);
     }
 
     [TestMethod]
@@ -594,7 +595,7 @@ public class FlightModelTests
         }
 
         var rate = ship.Rates.Roll;
-        Assert.IsTrue(Math.Abs(rate) > 0.01f);
+        (Math.Abs(rate) > 0.01f).Should().BeTrue();
         var rolled = 0f;
         var last = ship.Pose.Roll;
         for (var i = 0; i < 1000; i++)
@@ -607,7 +608,7 @@ public class FlightModelTests
         }
 
         Near(rate, ship.Rates.Roll, 1e-5);
-        Assert.IsTrue(rolled >= 1, "the roll wrapped past ±π: the ship rolled over");
+        (rolled >= 1).Should().BeTrue("the roll wrapped past ±π: the ship rolled over");
     }
 
     [TestMethod]
@@ -620,7 +621,7 @@ public class FlightModelTests
         var without = Ship(new Vector3(0, 38.5f, 0), 0, Values(Fast, Fast));
         without.SetAngles(0, without.Pose.Yaw, 0.3f);
         without.Step(Tick, true, false); // engines gone
-        Assert.AreEqual(0, without.Rates.Yaw);
+        without.Rates.Yaw.Should().Be(0);
     }
 
     [TestMethod]
@@ -643,9 +644,11 @@ public class FlightModelTests
         var (velocity, rates) = (ship.Velocity, ship.Rates);
         // the step with thrust back starts from the velocity and rates the coast left: nothing is reset
         ship.Step(Tick, false, true);
-        Assert.IsTrue(ship.Speed > velocity.Length() * 0.9f, $"{ship.Speed} from {velocity.Length()}");
-        Assert.IsTrue(Vector3.Dot(Vector3.Normalize(ship.Velocity), Vector3.Normalize(velocity)) > 0.99f);
-        Assert.IsTrue(Math.Abs(rates.Roll) > 1e-4f && Math.Abs(ship.Rates.Roll - rates.Roll) < Math.Abs(rates.Roll));
+        (ship.Speed > velocity.Length() * 0.9f).Should().BeTrue($"{ship.Speed} from {velocity.Length()}");
+        (Vector3.Dot(Vector3.Normalize(ship.Velocity), Vector3.Normalize(velocity)) > 0.99f).Should().BeTrue();
+        (Math.Abs(rates.Roll) > 1e-4f && Math.Abs(ship.Rates.Roll - rates.Roll) < Math.Abs(rates.Roll))
+            .Should()
+            .BeTrue();
     }
 
     [TestMethod]
@@ -656,7 +659,7 @@ public class FlightModelTests
         var ship = Ship(new Vector3(0, 38.5f, 0), MathF.PI);
         ship.SetVelocity(new Vector3(0, 0, 4)); // astern
         ship.Step(Tick, false, true);
-        Assert.AreEqual(0, ship.Velocity.Z, 1e-4);
+        ship.Velocity.Z.Should().BeApproximately(0f, 1e-4f);
     }
 
     // ----- the steering
@@ -674,8 +677,8 @@ public class FlightModelTests
     public void ThePointWithinOneThousandthGivesNoDirection()
     {
         var ship = Ship(new Vector3(0, 38.5f, 0));
-        Assert.AreEqual(Vector3.Zero, ship.SteeringDirection(new Vector3(0.0005f, 38.5f, 0), Band));
-        Assert.AreEqual(Vector3.Zero, ship.SteeringDirection(new Vector3(0, 38.5f, 0), Band));
+        ship.SteeringDirection(new Vector3(0.0005f, 38.5f, 0), Band).Should().Be(Vector3.Zero);
+        ship.SteeringDirection(new Vector3(0, 38.5f, 0), Band).Should().Be(Vector3.Zero);
     }
 
     [TestMethod]
@@ -684,24 +687,24 @@ public class FlightModelTests
         // a point 10 away gives |direction| 0.5, so the throttle is 0.5: half the thrust
         var ship = Ship(new Vector3(0, 38.5f, 0), MathF.PI);
         ship.Steer(ship.SteeringDirection(new Vector3(0, 38.5f, -10), Band), 1);
-        Assert.AreEqual(0.5f, ship.Controls.Throttle, 1e-6f);
-        Assert.AreEqual(0, ship.Controls.Lift);
+        ship.Controls.Throttle.Should().BeApproximately(0.5f, 1e-6f);
+        ship.Controls.Lift.Should().Be(0);
     }
 
     [TestMethod]
     public void AShipAboveTheCeilingNeverClimbs()
     {
         var ship = Ship(new Vector3(0, 70, 0));
-        Assert.AreEqual(0, ship.SteeringDirection(new Vector3(0, 200, -100), Band).Y); // rising: zeroed
-        Assert.IsTrue(ship.SteeringDirection(new Vector3(0, 10, -100), Band).Y < 0); // sinking: kept
+        ship.SteeringDirection(new Vector3(0, 200, -100), Band).Y.Should().Be(0); // rising: zeroed
+        (ship.SteeringDirection(new Vector3(0, 10, -100), Band).Y < 0).Should().BeTrue(); // sinking: kept
     }
 
     [TestMethod]
     public void AShipBelowTheFloorNeverSinks()
     {
         var ship = Ship(new Vector3(0, 5, 0));
-        Assert.AreEqual(0, ship.SteeringDirection(new Vector3(0, -50, -100), Band).Y); // sinking: zeroed
-        Assert.IsTrue(ship.SteeringDirection(new Vector3(0, 40, -100), Band).Y > 0); // rising: kept
+        ship.SteeringDirection(new Vector3(0, -50, -100), Band).Y.Should().Be(0); // sinking: zeroed
+        (ship.SteeringDirection(new Vector3(0, 40, -100), Band).Y > 0).Should().BeTrue(); // rising: kept
     }
 
     [TestMethod]
@@ -709,7 +712,7 @@ public class FlightModelTests
     {
         var ship = Ship(new Vector3(0, 70, 0));
         var higher = new CombatBand(10, 90);
-        Assert.IsTrue(ship.SteeringDirection(new Vector3(0, 200, -100), higher).Y > 0);
+        (ship.SteeringDirection(new Vector3(0, 200, -100), higher).Y > 0).Should().BeTrue();
     }
 
     [TestMethod]
@@ -718,8 +721,8 @@ public class FlightModelTests
         var ship = Ship(new Vector3(0, 70, 0));
         ship.Avoidance = (_, _, direction) => direction with { X = 0.25f, Y = 0.5f };
         var direction = ship.SteeringDirection(new Vector3(0, 70, -100), Band);
-        Assert.AreEqual(0.25f, direction.X);
-        Assert.AreEqual(0, direction.Y); // above the ceiling and rising
+        direction.X.Should().Be(0.25f);
+        direction.Y.Should().Be(0); // above the ceiling and rising
     }
 
     [TestMethod]
@@ -737,7 +740,7 @@ public class FlightModelTests
         };
         ship.StartMove([ship.Pose.Position, goal]);
         ship.Follow(Band);
-        Assert.AreEqual(goal, given);
+        given.Should().Be(goal);
     }
 
     [TestMethod]
@@ -754,10 +757,10 @@ public class FlightModelTests
         }
 
         var pose = ship.Pose;
-        Assert.IsTrue(pose.Position.Y > 20.5f, "it climbs toward the point");
-        Assert.IsTrue(pose.Pitch < 0, "its nose is raised (a positive pitch lowers it)");
-        Assert.IsTrue(pose.Position.X > 0.5f, "it turns to the +X side");
-        Assert.IsTrue(leastRoll < -0.1f, "it banks into the turn (a negative roll lowers the right side)");
+        (pose.Position.Y > 20.5f).Should().BeTrue("it climbs toward the point");
+        (pose.Pitch < 0).Should().BeTrue("its nose is raised (a positive pitch lowers it)");
+        (pose.Position.X > 0.5f).Should().BeTrue("it turns to the +X side");
+        (leastRoll < -0.1f).Should().BeTrue("it banks into the turn (a negative roll lowers the right side)");
     }
 
     // ----- the move maneuver and the move order
@@ -800,12 +803,12 @@ public class FlightModelTests
                 maxSpeed = Math.Max(maxSpeed, ship.Speed);
             }
         );
-        Assert.IsTrue(arrived);
-        Assert.IsTrue(maxRoll > 0.1f, "it banked into its turn");
-        Assert.IsTrue(maxSpeed > 10, "it accelerated");
-        Assert.IsTrue(Vector3.Distance(ship.Pose.Position, goal) < 40, "the order ends inside tooCloseToTurn");
-        Assert.IsTrue(ship.Speed < 10, "and below half the impulse speed");
-        Assert.IsTrue(Math.Abs(ship.Pose.Position.Y - 38.5f) < 15, "it climbed toward the combat plane");
+        arrived.Should().BeTrue();
+        (maxRoll > 0.1f).Should().BeTrue("it banked into its turn");
+        (maxSpeed > 10).Should().BeTrue("it accelerated");
+        (Vector3.Distance(ship.Pose.Position, goal) < 40).Should().BeTrue("the order ends inside tooCloseToTurn");
+        (ship.Speed < 10).Should().BeTrue("and below half the impulse speed");
+        (Math.Abs(ship.Pose.Position.Y - 38.5f) < 15).Should().BeTrue("it climbed toward the combat plane");
     }
 
     [TestMethod]
@@ -819,7 +822,7 @@ public class FlightModelTests
         var ship = Ship(new Vector3(0, 38.5f, 0), MathF.PI, Values(keys, keys));
         Fly(ship, new Vector3(0, 38.5f, -3000), 3000);
         var pose = ship.Pose;
-        Assert.IsTrue(float.IsFinite(pose.Position.X + pose.Position.Y + pose.Position.Z + pose.Yaw + pose.Roll));
+        float.IsFinite(pose.Position.X + pose.Position.Y + pose.Position.Z + pose.Yaw + pose.Roll).Should().BeTrue();
     }
 
     [TestMethod]
@@ -830,7 +833,7 @@ public class FlightModelTests
         ship.StartMove([ship.Pose.Position, new Vector3(0, 38.5f, -1000)]);
         ship.Follow(Band);
         // the carrot stands 150 ahead: dir = 150 / 150 = 1, so the throttle is full
-        Assert.AreEqual(1f, ship.Controls.Throttle, 1e-3f);
+        ship.Controls.Throttle.Should().BeApproximately(1f, 1e-3f);
     }
 
     [TestMethod]
@@ -842,10 +845,10 @@ public class FlightModelTests
         ship.Steer(new Vector3(1, 1, 0), 1); // some controls to clear
         ship.Follow(Band);
         var (roll, pitch, lift, throttle) = ship.Controls;
-        Assert.AreEqual(0, roll);
-        Assert.AreEqual(0, pitch);
-        Assert.AreEqual(0, lift);
-        Assert.IsTrue(throttle < 0, "the spring brakes the ship: its throttle is reverse");
+        roll.Should().Be(0);
+        pitch.Should().Be(0);
+        lift.Should().Be(0);
+        (throttle < 0).Should().BeTrue("the spring brakes the ship: its throttle is reverse");
     }
 
     [TestMethod]
@@ -854,14 +857,14 @@ public class FlightModelTests
         var goal = new Vector3(0, 38.5f, -30);
         var fast = Moving(new Vector3(0, 0, -15)); // 15 > 0.5 * 20
         fast.StartMove([fast.Pose.Position, goal]);
-        Assert.IsFalse(fast.HasArrived);
+        fast.HasArrived.Should().BeFalse();
         var slow = Moving(new Vector3(0, 0, -9.9f));
         slow.StartMove([slow.Pose.Position, goal]);
-        Assert.IsTrue(slow.HasArrived);
+        slow.HasArrived.Should().BeTrue();
         var far = Moving(Vector3.Zero);
         far.StartMove([far.Pose.Position, new Vector3(0, 38.5f, -41)]);
-        Assert.IsFalse(far.HasArrived, "40 or more away is not near");
-        Assert.IsFalse(Ship(Vector3.Zero).HasArrived, "no order, no arrival");
+        far.HasArrived.Should().BeFalse("40 or more away is not near");
+        Ship(Vector3.Zero).HasArrived.Should().BeFalse("no order, no arrival");
     }
 
     [TestMethod]
@@ -873,12 +876,12 @@ public class FlightModelTests
         var goal = new Vector3(5, 38.5f, -2);
         var arrived = Fly(ship, goal, 3000);
         var pose = ship.Pose;
-        Assert.IsTrue(float.IsFinite(pose.Position.X + pose.Position.Y + pose.Position.Z + pose.Yaw + pose.Roll));
-        Assert.IsFalse(arrived, "the goal cannot be reached by the game's rules, so the order stays open");
-        Assert.IsTrue(ship.Speed < 0.5f, "the ship is at rest, not circling");
-        Assert.IsTrue(Math.Abs(pose.Roll) < 0.01f);
-        Assert.IsTrue(Vector3.Distance(pose.Position, new Vector3(0, 38.5f, 0)) < 8, "it did not wander off");
-        Assert.AreEqual(-2, pose.Position.Z, 0.01, "it rests at the goal's projection on its heading");
+        float.IsFinite(pose.Position.X + pose.Position.Y + pose.Position.Z + pose.Yaw + pose.Roll).Should().BeTrue();
+        arrived.Should().BeFalse("the goal cannot be reached by the game's rules, so the order stays open");
+        (ship.Speed < 0.5f).Should().BeTrue("the ship is at rest, not circling");
+        (Math.Abs(pose.Roll) < 0.01f).Should().BeTrue();
+        (Vector3.Distance(pose.Position, new Vector3(0, 38.5f, 0)) < 8).Should().BeTrue("it did not wander off");
+        pose.Position.Z.Should().BeApproximately(-2f, 0.01f, "it rests at the goal's projection on its heading");
     }
 
     [TestMethod]
@@ -892,8 +895,8 @@ public class FlightModelTests
             ship.Step(Tick, false, true);
         }
 
-        Assert.IsTrue(float.IsFinite(ship.Pose.Position.X + ship.Pose.Yaw + ship.Pose.Roll));
-        Assert.IsTrue(ship.HasArrived);
+        float.IsFinite(ship.Pose.Position.X + ship.Pose.Yaw + ship.Pose.Roll).Should().BeTrue();
+        ship.HasArrived.Should().BeTrue();
     }
 
     // ----- the hold
@@ -909,11 +912,11 @@ public class FlightModelTests
             ship.Step(Tick, false, true);
         }
 
-        Assert.IsTrue(ship.Speed < 0.1f, "it brakes to rest");
-        Assert.IsTrue(Math.Abs(ship.Pose.Pitch) < 0.01f && Math.Abs(ship.Pose.Roll) < 0.01f, "and levels out");
-        Assert.AreEqual(0, ship.Controls.Roll);
-        Assert.AreEqual(0, ship.Controls.Pitch);
-        Assert.AreEqual(0, ship.Controls.Lift);
+        (ship.Speed < 0.1f).Should().BeTrue("it brakes to rest");
+        (Math.Abs(ship.Pose.Pitch) < 0.01f && Math.Abs(ship.Pose.Roll) < 0.01f).Should().BeTrue("and levels out");
+        ship.Controls.Roll.Should().Be(0);
+        ship.Controls.Pitch.Should().Be(0);
+        ship.Controls.Lift.Should().Be(0);
     }
 
     [TestMethod]
@@ -927,8 +930,8 @@ public class FlightModelTests
             ship.Step(Tick, false, true);
         }
 
-        Assert.IsTrue(Vector3.Distance(ship.Pose.Position, point) < 40);
-        Assert.IsTrue(ship.Speed < 10);
+        (Vector3.Distance(ship.Pose.Position, point) < 40).Should().BeTrue();
+        (ship.Speed < 10).Should().BeTrue();
     }
 
     // ----- the swap to fastphys and the seams
@@ -943,8 +946,8 @@ public class FlightModelTests
         Near(7.5, ship.Coefficients.TurnRadius, 1e-6);
         ship.EndMove();
         Near(7.5, ship.Coefficients.TurnRadius, 1e-6);
-        Assert.AreEqual(values.ImpulseSpeed, ship.ImpulseSpeed, "the speed stays the ship's own");
-        Assert.AreEqual(40, ship.TooCloseToTurn, "and so do the class distances");
+        ship.ImpulseSpeed.Should().Be(values.ImpulseSpeed, "the speed stays the ship's own");
+        ship.TooCloseToTurn.Should().Be(40, "and so do the class distances");
     }
 
     [TestMethod]
@@ -955,10 +958,10 @@ public class FlightModelTests
         var point = new Vector3(-18, 0, 0.5f);
         var own = Ship(Vector3.Zero, 0, Values(Own, null, tooClose: 1) with { Fast = null });
         own.Approach(point, Band);
-        Assert.AreEqual(0, own.Controls.Roll, "inside its own circle the ship does not steer");
+        own.Controls.Roll.Should().Be(0, "inside its own circle the ship does not steer");
         var swapped = Ship(Vector3.Zero, 0, Values(Own, Fast, tooClose: 1));
         swapped.Approach(point, Band); // the swap happens at the first approach, before the circle test
-        Assert.AreNotEqual(0, swapped.Controls.Roll, "outside the swapped radius 7.5 the ship steers");
+        swapped.Controls.Roll.Should().NotBe(0, "outside the swapped radius 7.5 the ship steers");
     }
 
     [TestMethod]
@@ -979,9 +982,9 @@ public class FlightModelTests
         var rates = ship.Rates;
         var before = ship.Pose;
         ship.SetAngles(0.15f, 0.4f, -0.1f);
-        Assert.AreEqual((0.15f, 0.4f, -0.1f), (ship.Pose.Pitch, ship.Pose.Yaw, ship.Pose.Roll));
-        Assert.AreEqual(rates, ship.Rates);
-        Assert.AreEqual(before.Position, ship.Pose.Position);
+        ((ship.Pose.Pitch, ship.Pose.Yaw, ship.Pose.Roll)).Should().Be((0.15f, 0.4f, -0.1f));
+        ship.Rates.Should().Be(rates);
+        ship.Pose.Position.Should().Be(before.Position);
     }
 
     [TestMethod]
@@ -990,7 +993,7 @@ public class FlightModelTests
         var ship = Moving(new Vector3(10, 0, 0));
         var drawn = ship.Drawn(0.01);
         Near(ship.Pose.Position + new Vector3(0.1f, 0, 0), drawn.Position, 1e-5);
-        Assert.AreEqual(ship.Pose.Position, ship.Pose.Position);
+        ship.Pose.Position.Should().Be(ship.Pose.Position);
     }
 
     [TestMethod]
@@ -998,9 +1001,9 @@ public class FlightModelTests
     {
         var ship = Moving(new Vector3(0, 0, -10));
         ship.SetVelocity(new Vector3(float.NaN, 0, 0));
-        Assert.ThrowsExactly<InvalidOperationException>(() => ship.Step(Tick, false, true));
-        Assert.IsTrue(float.IsFinite(ship.Pose.Position.X));
-        Assert.AreEqual(Vector3.Zero, ship.Velocity);
+        FluentActions.Invoking(() => ship.Step(Tick, false, true)).Should().ThrowExactly<InvalidOperationException>();
+        float.IsFinite(ship.Pose.Position.X).Should().BeTrue();
+        ship.Velocity.Should().Be(Vector3.Zero);
     }
 
     // Steps `ship` for `ticks` ticks of `control`; a step that reports a fault restores the ship, and the pose stays finite.
@@ -1020,7 +1023,9 @@ public class FlightModelTests
             }
 
             var pose = ship.Pose;
-            Assert.IsTrue(float.IsFinite(pose.Position.X + pose.Position.Y + pose.Position.Z + pose.Yaw + pose.Roll));
+            float.IsFinite(pose.Position.X + pose.Position.Y + pose.Position.Z + pose.Yaw + pose.Roll)
+                .Should()
+                .BeTrue();
         }
 
         return faults;
@@ -1069,16 +1074,16 @@ public class FlightModelTests
         var keys = Fast.With(("velocCoeffStill", 0.7), ("velocWhenCoeffHalf", 3.2));
         var c = FlightCoefficients.Derive(keys);
         Near(0, c.GainBase + c.GainSlope * 160, 1e-3);
-        Assert.IsTrue(c.GainBase + c.GainSlope * FlightModel.VelocityLimit > 0);
-        Assert.IsFalse(c.IsUsable);
+        (c.GainBase + c.GainSlope * FlightModel.VelocityLimit > 0).Should().BeTrue();
+        c.IsUsable.Should().BeFalse();
     }
 
     [TestMethod]
     public void AMovePathWalksTheCarrotAlongItsPoints()
     {
         var path = new MovePath([Vector3.Zero, new Vector3(0, 0, 100)]);
-        Assert.AreEqual(new Vector3(0, 0, 100), path.Goal);
-        Assert.ThrowsExactly<ArgumentException>(() => new MovePath([]));
+        path.Goal.Should().Be(new Vector3(0, 0, 100));
+        FluentActions.Invoking(() => new MovePath([])).Should().ThrowExactly<ArgumentException>();
     }
 
     static List<float> Speeds(FlightModel ship, int ticks)
@@ -1138,8 +1143,8 @@ public class FlightModelTests
         ship.Steer(direction, 1);
         ship.Step(Tick, false, true);
         Near(direction * (float)(SpringDamping * 20 * Tick), ship.Velocity, 1e-4);
-        Assert.AreEqual(0f, ship.Pose.Pitch);
-        Assert.AreEqual(0f, ship.Pose.Roll);
+        ship.Pose.Pitch.Should().Be(0f);
+        ship.Pose.Roll.Should().Be(0f);
     }
 
     [TestMethod]
@@ -1179,7 +1184,7 @@ public class FlightModelTests
         ship.Step(Tick, false, true);
         Near(1.5 * Tick, ship.Rates.Yaw, 1e-6);
         Near(1.5 * Tick * Tick / 2, ship.Pose.Yaw, 1e-6);
-        Assert.AreEqual(0f, ship.Pose.Roll);
+        ship.Pose.Roll.Should().Be(0f);
     }
 
     [TestMethod]
@@ -1222,7 +1227,7 @@ public class FlightModelTests
         {
             ship.HeadingTarget = 1;
             ship.Step(Tick, false, true);
-            Assert.AreEqual(ship.Pose.Yaw, ship.HeadingTarget);
+            ship.HeadingTarget.Should().Be(ship.Pose.Yaw);
         }
     }
 
@@ -1239,18 +1244,18 @@ public class FlightModelTests
         {
             ship.Follow(Band);
             ship.Step(Tick, false, true);
-            Assert.AreEqual(0f, ship.Pose.Pitch);
-            Assert.AreEqual(0f, ship.Pose.Roll);
-            Assert.AreEqual(0f, ship.Rates.Pitch);
-            Assert.AreEqual(0f, ship.Rates.Roll);
+            ship.Pose.Pitch.Should().Be(0f);
+            ship.Pose.Roll.Should().Be(0f);
+            ship.Rates.Pitch.Should().Be(0f);
+            ship.Rates.Roll.Should().Be(0f);
             climb = MathF.Max(climb, ship.Velocity.Y);
             along = MathF.Max(along, ship.Speed);
         }
 
-        Assert.IsTrue(climb > 1, $"the ship climbs with its velocity: {climb}");
-        Assert.IsTrue(along > 10 && along <= 20.01f, $"the speed rises toward the cap: {along}");
-        Assert.IsTrue(Vector3.Distance(ship.Pose.Position, goal) < 5, "the 3D spring brings it to the point");
-        Assert.IsTrue(ship.Speed < 1);
+        (climb > 1).Should().BeTrue($"the ship climbs with its velocity: {climb}");
+        (along > 10 && along <= 20.01f).Should().BeTrue($"the speed rises toward the cap: {along}");
+        (Vector3.Distance(ship.Pose.Position, goal) < 5).Should().BeTrue("the 3D spring brings it to the point");
+        (ship.Speed < 1).Should().BeTrue();
     }
 
     [TestMethod]
@@ -1261,7 +1266,7 @@ public class FlightModelTests
         ship.SetVelocity(new Vector3(0, 0, -2));
         ship.HeadingTarget = 1;
         ship.Brake(Band);
-        Assert.AreEqual(ship.Pose.Yaw, ship.HeadingTarget, "slower than tooSlowToTurn the target is the yaw");
+        ship.HeadingTarget.Should().Be(ship.Pose.Yaw, "slower than tooSlowToTurn the target is the yaw");
         ship.Step(Tick, false, true);
         Near(2 * (1 - SpringDamping * Tick), ship.Speed, 1e-4);
     }
@@ -1279,8 +1284,8 @@ public class FlightModelTests
             ship.Step(Tick, false, true);
         }
 
-        Assert.AreEqual(0f, ship.Pose.Yaw);
-        Assert.AreEqual(0f, ship.Rates.Yaw);
+        ship.Pose.Yaw.Should().Be(0f);
+        ship.Rates.Yaw.Should().Be(0f);
         var pivoting = BorgShip(new Vector3(0, 38.5f, 0));
         pivoting.FacingOffset = MathF.PI / 2;
         for (var i = 0; i < 100; i++)
@@ -1289,8 +1294,8 @@ public class FlightModelTests
             pivoting.Step(Tick, false, true);
         }
 
-        Assert.AreEqual(0f, pivoting.Pose.Yaw);
-        Assert.AreEqual(0f, pivoting.Speed);
+        pivoting.Pose.Yaw.Should().Be(0f);
+        pivoting.Speed.Should().Be(0f);
         var closing = BorgShip(new Vector3(0, 38.5f, 0));
         closing.FacingOffset = MathF.PI / 2;
         for (var i = 0; i < 300; i++)
@@ -1299,8 +1304,8 @@ public class FlightModelTests
             closing.Step(Tick, false, true);
         }
 
-        Assert.IsTrue(closing.Velocity.X > 1, "it closes by the velocity command");
-        Assert.AreEqual(0f, closing.Pose.Yaw);
+        (closing.Velocity.X > 1).Should().BeTrue("it closes by the velocity command");
+        closing.Pose.Yaw.Should().Be(0f);
     }
 
     [TestMethod]
@@ -1312,7 +1317,7 @@ public class FlightModelTests
         ship.HeadingTarget = 1;
         ship.Step(Tick, false, true);
         var rate = ship.Rates.Yaw;
-        Assert.IsTrue(rate > 0);
+        (rate > 0).Should().BeTrue();
         ship.SetVelocity(new Vector3(0, 0, -10));
         var yaw = ship.Pose.Yaw;
         for (var i = 0; i < 50; i++)
@@ -1320,10 +1325,10 @@ public class FlightModelTests
             ship.Step(Tick, dying, dying); // dying with working engines, or without engines
         }
 
-        Assert.AreEqual(rate, ship.Rates.Yaw);
+        ship.Rates.Yaw.Should().Be(rate);
         Near(yaw + rate * 50 * Tick, ship.Pose.Yaw, 1e-5);
         Near(8, ship.Speed, 0.01); // braking at 2.0 for 1 s
-        Assert.AreEqual(0f, ship.Pose.Roll);
+        ship.Pose.Roll.Should().Be(0f);
     }
 
     // The stock Borg physics' thrust inertia (bbatphys.odf frontBackInertia 30) on impulse speed 20: the drag c6f0 is
@@ -1379,11 +1384,11 @@ public class FlightModelTests
         // the finite yaw. The target is restored with it: the next step, under Approach (no target written), runs.
         var ship = BorgShip(new Vector3(0, 38.5f, 0));
         ship.HeadingTarget = float.NaN;
-        Assert.ThrowsExactly<InvalidOperationException>(() => ship.Step(Tick, false, true));
-        Assert.IsTrue(float.IsFinite(ship.HeadingTarget));
+        FluentActions.Invoking(() => ship.Step(Tick, false, true)).Should().ThrowExactly<InvalidOperationException>();
+        float.IsFinite(ship.HeadingTarget).Should().BeTrue();
         ship.Approach(new Vector3(300, 38.5f, 0), Band);
         ship.Step(Tick, false, true);
-        Assert.IsTrue(ship.Speed > 0, "the ship flies on after the fault");
+        (ship.Speed > 0).Should().BeTrue("the ship flies on after the fault");
     }
 
     [TestMethod]
@@ -1394,8 +1399,8 @@ public class FlightModelTests
         ship.StartMove([ship.Pose.Position, new Vector3(0, 38.5f, -300)]);
         var speeds = Speeds(ship, 1500);
         var peak = speeds.Max();
-        Assert.IsTrue(peak > 10);
-        Assert.IsTrue(speeds[^1] < peak * 0.1f, "the ship slows toward the end of its path");
+        (peak > 10).Should().BeTrue();
+        (speeds[^1] < peak * 0.1f).Should().BeTrue("the ship slows toward the end of its path");
     }
 
     [TestMethod]
@@ -1407,8 +1412,8 @@ public class FlightModelTests
         var near = Ship(new Vector3(0, 38.5f, 0), 0, Values(Fast, Fast));
         near.Dogfight(new Vector3(0, 38.5f, 100), 100, Band); // |d| = R is within the range
         Near(0.001, near.Controls.Throttle, 1e-6);
-        Assert.AreEqual(0, near.Controls.Pitch, "within the range the ship levels");
-        Assert.AreEqual(0, near.Controls.Lift);
+        near.Controls.Pitch.Should().Be(0, "within the range the ship levels");
+        near.Controls.Lift.Should().Be(0);
     }
 
     [TestMethod]
@@ -1419,8 +1424,8 @@ public class FlightModelTests
         ship.Dogfight(new Vector3(50, 38.5f, 0), 100, Band);
         var other = Ship(new Vector3(0, 38.5f, 0), 0, Values(Fast, Fast));
         other.Dogfight(new Vector3(-50, 38.5f, 0), 100, Band);
-        Assert.IsTrue(ship.Controls.Roll * other.Controls.Roll < 0, "opposite sides give opposite roll controls");
-        Assert.AreNotEqual(0, ship.Controls.Roll);
+        (ship.Controls.Roll * other.Controls.Roll < 0).Should().BeTrue("opposite sides give opposite roll controls");
+        ship.Controls.Roll.Should().NotBe(0);
     }
 
     [TestMethod]
@@ -1428,13 +1433,13 @@ public class FlightModelTests
     {
         var high = Ship(new Vector3(0, Band.Ceiling + 1, 0), 0, Values(Fast, Fast));
         high.Dogfight(new Vector3(0, Band.Ceiling + 101, 200), 100, Band); // rising above the ceiling
-        Assert.AreEqual(0, high.Controls.Pitch, "no climb above the ceiling");
+        high.Controls.Pitch.Should().Be(0, "no climb above the ceiling");
         var low = Ship(new Vector3(0, Band.Floor - 1, 0), 0, Values(Fast, Fast));
         low.Dogfight(new Vector3(0, Band.Floor - 101, 200), 100, Band); // sinking below the floor
-        Assert.AreEqual(0, low.Controls.Pitch, "no dive below the floor");
+        low.Controls.Pitch.Should().Be(0, "no dive below the floor");
         var free = Ship(new Vector3(0, 38.5f, 0), 0, Values(Fast, Fast));
         free.Dogfight(new Vector3(0, 138.5f, 200), 100, Band);
-        Assert.AreNotEqual(0, free.Controls.Pitch, "inside the band the ship climbs");
+        free.Controls.Pitch.Should().NotBe(0, "inside the band the ship climbs");
     }
 
     [TestMethod]
@@ -1444,16 +1449,15 @@ public class FlightModelTests
         var target = new Vector3(50, 38.5f, 300);
         borg.HeadingTarget = 1.25f;
         borg.Dogfight(target, 100, Band);
-        Assert.AreEqual(1.25f, borg.HeadingTarget, "the dogfight writes no yaw target");
+        borg.HeadingTarget.Should().Be(1.25f, "the dogfight writes no yaw target");
         borg.Step(Tick, false, true);
-        Assert.AreEqual(borg.Pose.Yaw, borg.HeadingTarget, "each step resets the heading target to the yaw");
-        Assert.AreEqual(0, borg.Controls.Roll);
-        Assert.IsTrue(borg.Velocity.Length() > 0, "the velocity command moves the ship");
+        borg.HeadingTarget.Should().Be(borg.Pose.Yaw, "each step resets the heading target to the yaw");
+        borg.Controls.Roll.Should().Be(0);
+        (borg.Velocity.Length() > 0).Should().BeTrue("the velocity command moves the ship");
         var start = new Vector3(0, 38.5f, 0);
-        Assert.IsTrue(
-            Vector3.Dot(Vector3.Normalize(borg.Pose.Position - start), Vector3.Normalize(target - start)) > 0.999f,
-            "along the aim"
-        );
+        (Vector3.Dot(Vector3.Normalize(borg.Pose.Position - start), Vector3.Normalize(target - start)) > 0.999f)
+            .Should()
+            .BeTrue("along the aim");
         Near(0, borg.Pose.Yaw, 1e-3); // only the stale target's first-sub-step spring turns it; the dogfight adds none
     }
 
@@ -1462,11 +1466,11 @@ public class FlightModelTests
     {
         var ship = Ship(new Vector3(0, 38.5f, 0), 0, Values(Fast, Fast));
         ship.Pivot(new Vector3(300, 38.5f, 0));
-        Assert.AreEqual(0, ship.Controls.Throttle);
-        Assert.AreNotEqual(0, ship.Controls.Roll, "it turns toward the point");
+        ship.Controls.Throttle.Should().Be(0);
+        ship.Controls.Roll.Should().NotBe(0, "it turns toward the point");
         var held = Ship(new Vector3(0, 38.5f, 0), 0, Values(Fast, Fast));
         held.Pivot(new Vector3(5, 38.5f, 0)); // within 10: the forward axis, no turn
-        Assert.AreEqual(0, held.Controls.Throttle);
+        held.Controls.Throttle.Should().Be(0);
         Near(0, held.Controls.Roll, 1e-4);
     }
 }

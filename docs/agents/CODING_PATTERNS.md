@@ -95,7 +95,9 @@ const float Reached = 1e-4f;
 
 ## Tests
 
-Tests use MSTest (`[TestClass]`, `[TestMethod]`, `[DataRow]`). A test method name is a sentence that
+Tests use MSTest (`[TestClass]`, `[TestMethod]`, `[DataRow]`), AwesomeAssertions for every check
+(`actual.Should().Be(expected)`, `FluentActions.Invoking(...).Should().ThrowExactly<T>()`), and NSubstitute for test
+doubles. MSTest's `Assert` serves only `Assert.Inconclusive` and `Assert.Fail`. A test method name is a sentence that
 states the behavior (`AnUnknownMapIsAProblemNamingItAndTheMapsOfTheInstall`).
 
 The repository holds no bytes from an install (INV-0001). Build every fixture in code:

@@ -1,3 +1,4 @@
+using AwesomeAssertions;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using OpenArmada.Sandbox;
 using static OpenArmada.Tests.CombatFixtures;
@@ -14,7 +15,7 @@ public class UnitNamesTests
     {
         var a = Of("Enterprise");
 
-        Assert.AreEqual(a, new UnitNames([a, Of("Other")]).Resolve("Enterprise").Unit);
+        new UnitNames([a, Of("Other")]).Resolve("Enterprise").Unit.Should().Be(a);
     }
 
     [TestMethod]
@@ -23,8 +24,8 @@ public class UnitNamesTests
         var a = Of("", "zmama");
         var names = new UnitNames([a]);
 
-        Assert.AreEqual("zmama", names.Name(a));
-        Assert.AreEqual(a, names.Resolve("zmama").Unit);
+        names.Name(a).Should().Be("zmama");
+        names.Resolve("zmama").Unit.Should().Be(a);
     }
 
     [TestMethod]
@@ -34,9 +35,9 @@ public class UnitNamesTests
         var second = Of("ship");
         var names = new UnitNames([first, Of("lone"), second]);
 
-        Assert.AreSame(first, names.Resolve("ship#1").Unit);
-        Assert.AreSame(second, names.Resolve("ship#2").Unit);
-        Assert.AreEqual("ship#2", names.Name(second));
+        names.Resolve("ship#1").Unit.Should().BeSameAs(first);
+        names.Resolve("ship#2").Unit.Should().BeSameAs(second);
+        names.Name(second).Should().Be("ship#2");
     }
 
     [TestMethod]
@@ -46,8 +47,8 @@ public class UnitNamesTests
         var labelled = Of("ship#2");
         var names = new UnitNames([Of("ship"), second, labelled]);
 
-        Assert.AreEqual("ship#2", names.Name(second));
-        Assert.AreEqual("\"ship#2\"", names.Name(labelled));
+        names.Name(second).Should().Be("ship#2");
+        names.Name(labelled).Should().Be("\"ship#2\"");
     }
 
     [TestMethod]
@@ -56,8 +57,8 @@ public class UnitNamesTests
         var names = new UnitNames([Of("ship"), Of("ship"), Of("ship#2")]);
         var (unit, problem) = names.Resolve("ship#2");
 
-        Assert.IsNull(unit);
-        StringAssert.Contains(problem, "'ship#2' is both a label and the 2nd 'ship'");
+        unit.Should().BeNull();
+        problem.Should().Contain("'ship#2' is both a label and the 2nd 'ship'");
     }
 
     [TestMethod]
@@ -66,8 +67,8 @@ public class UnitNamesTests
         var names = new UnitNames([Of("ship"), Of("ship")]);
         var (unit, problem) = names.Resolve("ship");
 
-        Assert.IsNull(unit);
-        StringAssert.Contains(problem, "'ship' names 2 units, use ship#1 to ship#2");
+        unit.Should().BeNull();
+        problem.Should().Contain("'ship' names 2 units, use ship#1 to ship#2");
     }
 
     [TestMethod]
@@ -79,7 +80,7 @@ public class UnitNamesTests
     {
         var (unit, problem) = new UnitNames([Of("ship"), Of("ship"), Of("lone")]).Resolve(name);
 
-        Assert.IsNull(unit);
-        Assert.AreEqual($"unknown unit '{name}'", problem);
+        unit.Should().BeNull();
+        problem.Should().Be($"unknown unit '{name}'");
     }
 }

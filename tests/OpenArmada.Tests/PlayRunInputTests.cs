@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using AwesomeAssertions;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using OpenArmada.Sandbox;
 using static OpenArmada.Tests.CombatFixtures;
@@ -28,10 +29,10 @@ public class PlayRunInputTests
 
         run.Advance(0);
 
-        Assert.IsTrue(run.Finished);
-        Assert.AreEqual(0, run.Problems.Count);
-        Assert.AreEqual(2, sent.Count);
-        Assert.AreEqual("a", ((HoverStep)sent[0]).Unit);
-        Assert.IsInstanceOfType<LeaveStep>(sent[1]);
+        run.Finished.Should().BeTrue();
+        run.Problems.Count.Should().Be(0);
+        sent.Count.Should().Be(2);
+        ((HoverStep)sent[0]).Unit.Should().Be("a");
+        sent[1].Should().BeAssignableTo<LeaveStep>();
     }
 }

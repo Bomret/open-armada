@@ -1,4 +1,5 @@
 using System.Linq;
+using AwesomeAssertions;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using OpenArmada.Sandbox;
 using static OpenArmada.Tests.CombatFixtures;
@@ -46,7 +47,7 @@ public class CrewPoolFillTests
     {
         var world = World(99999, Unit("nexus", 1, Borg, true));
         world.Step(2);
-        Assert.AreEqual(2 * 3.5 * 1.5, Pool(world, 1), 1e-6);
+        Pool(world, 1).Should().BeApproximately(2 * 3.5 * 1.5, 1e-6);
     }
 
     [TestMethod]
@@ -54,7 +55,7 @@ public class CrewPoolFillTests
     {
         var world = World(10, Unit("nexus", 1, Borg, true));
         world.Step(5);
-        Assert.AreEqual(10, Pool(world, 1), 1e-9);
+        Pool(world, 1).Should().BeApproximately(10, 1e-9);
     }
 
     [TestMethod]
@@ -62,8 +63,8 @@ public class CrewPoolFillTests
     {
         var world = World(99999, Unit("ship", 1, Borg, false), Unit("nexus", 2, Klingon, true));
         world.Step(3);
-        Assert.AreEqual(0, Pool(world, 1));
-        Assert.AreEqual(6, Pool(world, 2), 1e-6);
+        Pool(world, 1).Should().Be(0);
+        Pool(world, 2).Should().BeApproximately(6, 1e-6);
     }
 
     [TestMethod]
@@ -75,8 +76,8 @@ public class CrewPoolFillTests
         world.State(gone.Object)!.Destroyed = true;
         world.State(dying.Object)!.Dying = true;
         world.Step(3);
-        Assert.AreEqual(0, Pool(world, 1));
-        Assert.AreEqual(0, Pool(world, 2));
+        Pool(world, 1).Should().Be(0);
+        Pool(world, 2).Should().Be(0);
     }
 
     [TestMethod]
@@ -87,8 +88,8 @@ public class CrewPoolFillTests
         world.Step(1);
         world.ChangeTeam(station.Object, 1, "borg", Borg);
         world.Step(1);
-        Assert.AreEqual(2, Pool(world, 2), 1e-6);
-        Assert.AreEqual(5.25, Pool(world, 1), 1e-6);
+        Pool(world, 2).Should().BeApproximately(2, 1e-6);
+        Pool(world, 1).Should().BeApproximately(5.25, 1e-6);
     }
 
     [TestMethod]
@@ -104,7 +105,7 @@ public class CrewPoolFillTests
                 return Pool(world, 1);
             })
             .ToArray();
-        Assert.AreEqual(52.5, totals[0], 1e-6);
-        Assert.AreEqual(52.5, totals[1], 1e-6);
+        totals[0].Should().BeApproximately(52.5, 1e-6);
+        totals[1].Should().BeApproximately(52.5, 1e-6);
     }
 }

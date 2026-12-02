@@ -1,6 +1,7 @@
 using System.IO;
 using System.Linq;
 using System.Text;
+using AwesomeAssertions;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using OpenArmada.Assets;
 using static OpenArmada.Tests.ZfsBuilder;
@@ -40,9 +41,9 @@ public class GameFileSystemArchiveTests
     public void IndexNamesResolveFromArchiveAndFolderRegardlessOfCase()
     {
         var fs = Basic();
-        Assert.AreEqual("from archive", Read(fs, "a.ODF"));
-        Assert.AreEqual("from folder", Read(fs, "m.txt"));
-        Assert.AreEqual(0, fs.Faults.Count);
+        Read(fs, "a.ODF").Should().Be("from archive");
+        Read(fs, "m.txt").Should().Be("from folder");
+        fs.Faults.Count.Should().Be(0);
     }
 
     [TestMethod]
@@ -51,56 +52,55 @@ public class GameFileSystemArchiveTests
         var fs = new GameFileSystem(
             temp.MakeInstall(("Sounds/Music/s.wav", "tune"), ("startrek.zix", Zix("DIR: sounds\\music", "1 s.wav")))
         );
-        Assert.AreEqual("tune", Read(fs, "S.WAV"));
+        Read(fs, "S.WAV").Should().Be("tune");
     }
 
     [TestMethod]
     public void IndexDirDotIsTheInstallRoot()
     {
         var fs = new GameFileSystem(temp.MakeInstall(("root.txt", "r"), ("startrek.zix", Zix("DIR: .", "1 root.txt"))));
-        Assert.AreEqual("r", Read(fs, "ROOT.TXT"));
-        Assert.AreEqual(0, fs.Faults.Count);
+        Read(fs, "ROOT.TXT").Should().Be("r");
+        fs.Faults.Count.Should().Be(0);
     }
 
     [TestMethod]
     public void AddonLooseFileBeatsArchiveCopy() =>
-        Assert.AreEqual("addon loose", Read(Basic(("Addon/A.odf", "addon loose")), "a.odf"));
+        Read(Basic(("Addon/A.odf", "addon loose")), "a.odf").Should().Be("addon loose");
 
     [TestMethod]
     public void AddonArchiveBeatsIndexAssignment() =>
-        Assert.AreEqual("addon zfs", Read(Basic(("addon/x.zfs", Latin1(Build(0, M("A.ODF", "addon zfs"))))), "a.odf"));
+        Read(Basic(("addon/x.zfs", Latin1(Build(0, M("A.ODF", "addon zfs"))))), "a.odf").Should().Be("addon zfs");
 
     [TestMethod]
     public void AddonLooseBeatsAddonArchive() =>
-        Assert.AreEqual(
-            "loose",
-            Read(Basic(("addon/a.odf", "loose"), ("addon/x.zfs", Latin1(Build(0, M("a.odf", "zfs"))))), "a.odf")
-        );
+        Read(Basic(("addon/a.odf", "loose"), ("addon/x.zfs", Latin1(Build(0, M("a.odf", "zfs"))))), "a.odf")
+            .Should()
+            .Be("loose");
 
     [TestMethod]
     public void NameNotInIndexFallsBackToLooseFolders()
     {
         var fs = Basic(("SOD/n.sod", "model"));
-        Assert.AreEqual("model", Read(fs, "n.sod"));
+        Read(fs, "n.sod").Should().Be("model");
     }
 
     [TestMethod]
     public void InstallWithoutIndexLoadsLooseFilesAsBefore()
     {
         var fs = new GameFileSystem(temp.MakeInstall(("SOD/n.sod", "model")));
-        Assert.AreEqual("model", Read(fs, "n.sod"));
-        Assert.AreEqual(0, fs.Faults.Count);
+        Read(fs, "n.sod").Should().Be("model");
+        fs.Faults.Count.Should().Be(0);
     }
 
     [TestMethod]
     public void BadArchiveIsReportedOnceAndOtherFilesStillLoad()
     {
         var fs = Basic(("addon/bad.zfs", "not an archive at all, but long enough to hold a header......"));
-        Assert.AreEqual(1, fs.Faults.Count);
-        StringAssert.Contains(fs.Faults[0], "bad.zfs");
-        Assert.AreEqual("from archive", Read(fs, "a.odf"));
-        Assert.AreEqual("from folder", Read(fs, "m.txt"));
-        Assert.AreEqual(1, fs.Faults.Count);
+        fs.Faults.Count.Should().Be(1);
+        fs.Faults[0].Should().Contain("bad.zfs");
+        Read(fs, "a.odf").Should().Be("from archive");
+        Read(fs, "m.txt").Should().Be("from folder");
+        fs.Faults.Count.Should().Be(1);
     }
 
     [TestMethod]
@@ -113,8 +113,8 @@ public class GameFileSystemArchiveTests
                 ("startrek.zix", Zix("DIR: assets.zfs\nDIR: misc", "1 a.odf\n1 b.odf\n2 m.txt"))
             )
         );
-        Assert.AreEqual(1, fs.Faults.Count);
-        Assert.AreEqual("ok", Read(fs, "m.txt"));
+        fs.Faults.Count.Should().Be(1);
+        Read(fs, "m.txt").Should().Be("ok");
     }
 
     [TestMethod]
@@ -128,11 +128,11 @@ public class GameFileSystemArchiveTests
                 ("startrek.zix", Zix("DIR: assets.zfs", "1 a.odf\n1 b.odf"))
             )
         );
-        Assert.AreEqual("a", Read(fs, "a.odf"));
-        Assert.IsNull(fs.Find("b.odf"));
-        Assert.AreEqual(1, fs.Faults.Count);
-        StringAssert.Contains(fs.Faults[0], "b.odf");
-        Assert.AreEqual(1, fs.Missing.Count); // the index line that names it
+        Read(fs, "a.odf").Should().Be("a");
+        fs.Find("b.odf").Should().BeNull();
+        fs.Faults.Count.Should().Be(1);
+        fs.Faults[0].Should().Contain("b.odf");
+        fs.Missing.Count.Should().Be(1); // the index line that names it
     }
 
     [TestMethod]
@@ -141,12 +141,12 @@ public class GameFileSystemArchiveTests
         var fs = new GameFileSystem(
             temp.MakeInstall(("misc/m.txt", "ok"), ("startrek.zix", Zix("DIR: misc", "1 gone.txt\n1 m.txt")))
         );
-        Assert.IsNull(fs.Find("gone.txt"));
-        Assert.IsNull(fs.Find("gone.txt"));
-        Assert.AreEqual("ok", Read(fs, "m.txt"));
-        Assert.AreEqual(1, fs.Missing.Count);
-        StringAssert.Contains(fs.Missing[0], "gone.txt");
-        Assert.AreEqual(0, fs.Faults.Count);
+        fs.Find("gone.txt").Should().BeNull();
+        fs.Find("gone.txt").Should().BeNull();
+        Read(fs, "m.txt").Should().Be("ok");
+        fs.Missing.Count.Should().Be(1);
+        fs.Missing[0].Should().Contain("gone.txt");
+        fs.Faults.Count.Should().Be(0);
     }
 
     [TestMethod]
@@ -158,8 +158,8 @@ public class GameFileSystemArchiveTests
                 ("startrek.zix", Zix("DIR: .", "1 dynamic_localized_strings.h"))
             )
         );
-        Assert.AreEqual("strings", Read(fs, "DYNAMIC_LOCALIZED_STRINGS.H"));
-        Assert.AreEqual(0, fs.Missing.Count);
+        Read(fs, "DYNAMIC_LOCALIZED_STRINGS.H").Should().Be("strings");
+        fs.Missing.Count.Should().Be(0);
     }
 
     [TestMethod]
@@ -171,9 +171,9 @@ public class GameFileSystemArchiveTests
                 ("startrek.zix", Zix("DIR: assets.zfs", "1 testobjectives.txt"))
             )
         );
-        Assert.AreEqual("text", Read(fs, "testobjectives.t"));
-        Assert.AreEqual("text", Read(fs, "testobjectives.txt"));
-        Assert.AreEqual(0, fs.Missing.Count);
+        Read(fs, "testobjectives.t").Should().Be("text");
+        Read(fs, "testobjectives.txt").Should().Be("text");
+        fs.Missing.Count.Should().Be(0);
     }
 
     [TestMethod]
@@ -186,7 +186,7 @@ public class GameFileSystemArchiveTests
                 ("startrek.zix", Zix("DIR: assets.zfs", "1 testobjectives.txt"))
             )
         );
-        Assert.AreEqual("addon copy", Read(fs, "testobjectives.txt"));
+        Read(fs, "testobjectives.txt").Should().Be("addon copy");
     }
 
     [TestMethod]
@@ -199,8 +199,8 @@ public class GameFileSystemArchiveTests
                 ("startrek.zix", Zix("DIR: misc", "1 x.txt"))
             )
         );
-        Assert.AreEqual("addon", Read(fs, "x.txt"));
-        Assert.AreEqual(0, fs.Missing.Count);
+        Read(fs, "x.txt").Should().Be("addon");
+        fs.Missing.Count.Should().Be(0);
     }
 
     [TestMethod]
@@ -211,51 +211,47 @@ public class GameFileSystemArchiveTests
         var fs = new GameFileSystem(
             temp.MakeInstall(("addon/x.zfs", Latin1(bytes)), ("startrek.zix", Zix("DIR: addon\\x.zfs", "1 a.odf")))
         );
-        Assert.AreEqual(1, fs.Faults.Count);
-        Assert.AreEqual(1, fs.Inventory().Count(i => i == "addon/x.zfs::a.odf"));
-        Assert.AreEqual(1, fs.Members("x.zfs").Count());
+        fs.Faults.Count.Should().Be(1);
+        fs.Inventory().Count(i => i == "addon/x.zfs::a.odf").Should().Be(1);
+        fs.Members("x.zfs").Count().Should().Be(1);
     }
 
     [TestMethod]
     public void AddonArchiveTextureIsReadByName() =>
-        Assert.AreEqual(
-            "tga",
-            Read(
-                new GameFileSystem(temp.MakeInstall(("addon/t.zfs", Latin1(Build(0, M("ship.tga", "tga")))))),
-                "ship.tga"
-            )
-        );
+        Read(new GameFileSystem(temp.MakeInstall(("addon/t.zfs", Latin1(Build(0, M("ship.tga", "tga")))))), "ship.tga")
+            .Should()
+            .Be("tga");
 
     [TestMethod]
     public void IndexDirThatDoesNotExistIsReportedOnce()
     {
         var fs = new GameFileSystem(temp.MakeInstall(("startrek.zix", Zix("DIR: nowhere", "1 a.txt\n1 b.txt"))));
-        Assert.AreEqual(1, fs.Faults.Count);
-        StringAssert.Contains(fs.Faults[0], "nowhere");
+        fs.Faults.Count.Should().Be(1);
+        fs.Faults[0].Should().Contain("nowhere");
     }
 
     [TestMethod]
     public void BadIndexIsReportedAndLooseFilesStillLoad()
     {
         var fs = new GameFileSystem(temp.MakeInstall(("startrek.zix", "garbage"), ("SOD/n.sod", "model")));
-        Assert.AreEqual(1, fs.Faults.Count);
-        Assert.AreEqual("model", Read(fs, "n.sod"));
+        fs.Faults.Count.Should().Be(1);
+        Read(fs, "n.sod").Should().Be("model");
     }
 
     [TestMethod]
     public void InventoryMarksArchiveMembers()
     {
         var fs = Basic();
-        CollectionAssert.Contains(fs.Inventory().ToArray(), "assets.zfs::a.odf");
-        CollectionAssert.Contains(fs.Inventory().ToArray(), "misc/m.txt");
+        fs.Inventory().ToArray().Should().Contain("assets.zfs::a.odf");
+        fs.Inventory().ToArray().Should().Contain("misc/m.txt");
     }
 
     [TestMethod]
     public void MembersListsAnArchiveByName()
     {
         var fs = Basic();
-        CollectionAssert.AreEqual(new[] { "a.odf" }, fs.Members("ASSETS.ZFS").ToArray());
-        Assert.AreEqual(0, fs.Members("nothere.zfs").Count());
+        fs.Members("ASSETS.ZFS").ToArray().Should().Equal(new[] { "a.odf" });
+        fs.Members("nothere.zfs").Count().Should().Be(0);
     }
 
     [TestMethod]
@@ -264,8 +260,8 @@ public class GameFileSystemArchiveTests
         // The stock install's index names build tools that the install does not hold.
         var game = temp.MakeInstall(("misc/m.trn", "ok"), ("startrek.zix", Zix("DIR: misc", "1 gone.trn")));
         using var w = new CapturedLog();
-        Assert.AreEqual(0, AssetCheck.Run(game, new AssetKind[] { new ModelKind() }));
-        StringAssert.Contains(w.ToString(), "MISSING index/gone.trn");
+        AssetCheck.Run(game, new AssetKind[] { new ModelKind() }).Should().Be(0);
+        w.ToString().Should().Contain("MISSING index/gone.trn");
     }
 
     [TestMethod]
@@ -277,9 +273,9 @@ public class GameFileSystemArchiveTests
         );
         using var w = new CapturedLog();
         var code = AssetCheck.Run(game, new AssetKind[] { new ModelKind() });
-        Assert.AreEqual(1, code);
-        StringAssert.Contains(w.ToString(), "FAIL archive/addon/bad.zfs");
-        StringAssert.Contains(w.ToString(), "models/a.sod");
+        code.Should().Be(1);
+        w.ToString().Should().Contain("FAIL archive/addon/bad.zfs");
+        w.ToString().Should().Contain("models/a.sod");
     }
 
     // A mip level beside an archive member: the level is a member of the same archive.
@@ -292,10 +288,10 @@ public class GameFileSystemArchiveTests
                 ("startrek.zix", Zix("DIR: assets.zfs", "1 t.tga\n1 t.1"))
             )
         );
-        Assert.AreEqual("level one", Latin1(fs.ReadBeside("t.tga", "t.1")!));
-        Assert.AreEqual("assets.zfs::t.1", fs.EntryBeside("t.tga", "t.1"));
-        Assert.IsNull(fs.ReadBeside("t.tga", "t.2"));
-        Assert.IsNull(fs.EntryBeside("t.tga", "t.2"));
+        Latin1(fs.ReadBeside("t.tga", "t.1")!).Should().Be("level one");
+        fs.EntryBeside("t.tga", "t.1").Should().Be("assets.zfs::t.1");
+        fs.ReadBeside("t.tga", "t.2").Should().BeNull();
+        fs.EntryBeside("t.tga", "t.2").Should().BeNull();
     }
 
     // The level is taken from the member's own archive, not from a loose file of the same name elsewhere.
@@ -309,7 +305,7 @@ public class GameFileSystemArchiveTests
                 ("Textures/RGB/t.1", "loose level")
             )
         );
-        Assert.IsNull(fs.ReadBeside("t.tga", "t.1"));
+        fs.ReadBeside("t.tga", "t.1").Should().BeNull();
     }
 
     // A texture of an addon archive reads its levels from the addon layer.
@@ -319,10 +315,10 @@ public class GameFileSystemArchiveTests
         var fs = new GameFileSystem(
             temp.MakeInstall(("addon/x.zfs", Latin1(Build(0, M("t.tga", "base"), M("t.1", "addon level")))))
         );
-        Assert.AreEqual("addon level", Latin1(fs.ReadBeside("t.tga", "t.1")!));
-        Assert.AreEqual("addon/x.zfs::t.1", fs.EntryBeside("t.tga", "t.1"));
-        Assert.IsNull(fs.ReadBeside("t.tga", "t.2"));
-        Assert.IsNull(fs.EntryBeside("t.tga", "t.2"));
+        Latin1(fs.ReadBeside("t.tga", "t.1")!).Should().Be("addon level");
+        fs.EntryBeside("t.tga", "t.1").Should().Be("addon/x.zfs::t.1");
+        fs.ReadBeside("t.tga", "t.2").Should().BeNull();
+        fs.EntryBeside("t.tga", "t.2").Should().BeNull();
     }
 
     // A level that the addon layer lacks is not taken from the archive copy the addon texture replaces.
@@ -336,6 +332,6 @@ public class GameFileSystemArchiveTests
                 ("addon/t.tga", "override")
             )
         );
-        Assert.IsNull(fs.ReadBeside("t.tga", "t.1"));
+        fs.ReadBeside("t.tga", "t.1").Should().BeNull();
     }
 }

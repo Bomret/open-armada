@@ -1,5 +1,6 @@
 using System;
 using System.Linq;
+using AwesomeAssertions;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using OpenArmada.Formats;
 using OpenArmada.Sandbox;
@@ -62,41 +63,42 @@ public class DamageNodesTests
 
     [TestMethod]
     public void AnUndamagedShipWithFullCrewShowsNoDamageNode() =>
-        Assert.AreEqual(0, DamageNodes.Showing(Ship(), Unit()).Count);
+        DamageNodes.Showing(Ship(), Unit()).Count.Should().Be(0);
 
     [TestMethod]
     public void TheCrewNodeShowsBelowTheYellowStatusAndEachNextNodeAtEveryFifthOfItsRatio()
     {
         // crew/maximum/yellow: 35% over 0.5 is 0.7, below 1.0 and 0.8, not below 0.6
-        CollectionAssert.AreEqual(new[] { "crew", "crew1" }, DamageNodes.Showing(Ship(), Unit(35)).ToArray());
+        DamageNodes.Showing(Ship(), Unit(35)).ToArray().Should().Equal(new[] { "crew", "crew1" });
         // 45% over 0.5 is 0.9: only the first node
-        CollectionAssert.AreEqual(new[] { "crew" }, DamageNodes.Showing(Ship(), Unit(45)).ToArray());
+        DamageNodes.Showing(Ship(), Unit(45)).ToArray().Should().Equal(new[] { "crew" });
     }
 
     [TestMethod]
     public void AtTheYellowStatusAndAboveNoCrewNodeShows() =>
-        Assert.AreEqual(0, DamageNodes.Showing(Ship(), Unit(50)).Count);
+        DamageNodes.Showing(Ship(), Unit(50)).Count.Should().Be(0);
 
     [TestMethod]
     public void NoMoreThanFiveCrewNodesShowHoweverLowTheCrew()
     {
         // 5% over 0.5 is 0.1: thresholds 1.0, 0.8, 0.6, 0.4, 0.2 hold, so five nodes show and the sixth never
-        CollectionAssert.AreEqual(
-            new[] { "crew", "crew1", "crew2", "crew3", "crew4" },
-            DamageNodes.Showing(Ship(), Unit(5)).ToArray()
-        );
-        Assert.AreEqual(5, DamageNodes.Showing(Ship(), Unit(0)).Count);
+        DamageNodes
+            .Showing(Ship(), Unit(5))
+            .ToArray()
+            .Should()
+            .Equal(new[] { "crew", "crew1", "crew2", "crew3", "crew4" });
+        DamageNodes.Showing(Ship(), Unit(0)).Count.Should().Be(5);
     }
 
     [TestMethod]
     public void RecrewingAboveAThresholdHidesThatCrewNodeAgain()
     {
         var unit = Unit(35);
-        Assert.AreEqual(2, DamageNodes.Showing(Ship(), unit).Count);
+        DamageNodes.Showing(Ship(), unit).Count.Should().Be(2);
 
         unit.Crew = 45;
 
-        CollectionAssert.AreEqual(new[] { "crew" }, DamageNodes.Showing(Ship(), unit).ToArray());
+        DamageNodes.Showing(Ship(), unit).ToArray().Should().Equal(new[] { "crew" });
     }
 
     [TestMethod]
@@ -104,11 +106,11 @@ public class DamageNodesTests
     {
         var unit = Unit();
         Destroy(unit, SystemNames.Weapons);
-        CollectionAssert.AreEqual(new[] { "target", "fire" }, DamageNodes.Showing(Ship(), unit).ToArray());
+        DamageNodes.Showing(Ship(), unit).ToArray().Should().Equal(new[] { "target", "fire" });
 
         unit.Systems[SystemNames.Weapons].Destroyed = false;
 
-        Assert.AreEqual(0, DamageNodes.Showing(Ship(), unit).Count);
+        DamageNodes.Showing(Ship(), unit).Count.Should().Be(0);
     }
 
     [TestMethod]
@@ -127,7 +129,7 @@ public class DamageNodesTests
             var unit = Unit();
             Destroy(unit, system);
 
-            CollectionAssert.AreEqual(new[] { node }, DamageNodes.Showing(Ship(), unit).ToArray(), system);
+            DamageNodes.Showing(Ship(), unit).ToArray().Should().Equal(new[] { node }, system);
         }
     }
 
@@ -137,7 +139,7 @@ public class DamageNodesTests
         var unit = Unit();
         Destroy(unit, SystemNames.ShieldGenerator);
 
-        Assert.AreEqual(0, DamageNodes.Showing(Ship("shield"), unit).Count);
+        DamageNodes.Showing(Ship("shield"), unit).Count.Should().Be(0);
     }
 
     [TestMethod]
@@ -152,7 +154,7 @@ public class DamageNodesTests
         var unit = Unit();
         Destroy(unit, SystemNames.Engines);
 
-        CollectionAssert.AreEqual(new[] { "ENGINES" }, DamageNodes.Showing(model, unit).ToArray());
+        DamageNodes.Showing(model, unit).ToArray().Should().Equal(new[] { "ENGINES" });
     }
 
     [TestMethod]
@@ -161,8 +163,8 @@ public class DamageNodesTests
         var unit = Unit(0);
         Destroy(unit, SystemNames.Engines);
 
-        Assert.AreEqual(0, DamageNodes.Showing(Model(Node("root", ""), Node("crew", "root")), unit).Count);
-        Assert.AreEqual(0, DamageNodes.Showing(null, unit).Count);
+        DamageNodes.Showing(Model(Node("root", ""), Node("crew", "root")), unit).Count.Should().Be(0);
+        DamageNodes.Showing(null, unit).Count.Should().Be(0);
     }
 
     [TestMethod]
@@ -172,7 +174,7 @@ public class DamageNodesTests
         var unit = Unit(0);
         Destroy(unit, SystemNames.Engines);
 
-        CollectionAssert.AreEqual(new[] { "engines" }, DamageNodes.Showing(model, unit).ToArray());
+        DamageNodes.Showing(model, unit).ToArray().Should().Equal(new[] { "engines" });
     }
 
     [TestMethod]
@@ -182,7 +184,7 @@ public class DamageNodesTests
         {
             var race = Race with { CrewYellowStatus = yellow };
 
-            Assert.AreEqual(0, DamageNodes.Showing(Ship(), Unit(0, race)).Count, $"{yellow}");
+            DamageNodes.Showing(Ship(), Unit(0, race)).Count.Should().Be(0, $"{yellow}");
         }
     }
 
@@ -195,7 +197,7 @@ public class DamageNodesTests
         var crewless = State(Unit().Profile with { CrewCost = 1, MaximumCrew = 1, DefinedMaximumCrew = 0 });
         crewless.Crew = 0;
 
-        Assert.AreEqual(0, DamageNodes.Showing(Ship(), crewless).Count);
+        DamageNodes.Showing(Ship(), crewless).Count.Should().Be(0);
     }
 
     [TestMethod]
@@ -204,7 +206,7 @@ public class DamageNodesTests
         var unit = Unit(0);
         unit.Derelict = true;
 
-        Assert.AreEqual(5, DamageNodes.Showing(Ship(), unit).Count);
+        DamageNodes.Showing(Ship(), unit).Count.Should().Be(5);
     }
 
     [TestMethod]
@@ -219,7 +221,7 @@ public class DamageNodesTests
             Node("crew", "crew1")
         );
 
-        CollectionAssert.AreEqual(new[] { "crew", "crew1", "crew" }, DamageNodes.Showing(model, Unit(0)).ToArray());
+        DamageNodes.Showing(model, Unit(0)).ToArray().Should().Equal(new[] { "crew", "crew1", "crew" });
     }
 
     [TestMethod]
@@ -239,7 +241,7 @@ public class DamageNodesTests
         var unit = Unit();
         Destroy(unit, SystemNames.Engines);
 
-        CollectionAssert.AreEqual(new[] { "engines", "dup" }, DamageNodes.Showing(model, unit).ToArray());
+        DamageNodes.Showing(model, unit).ToArray().Should().Equal(new[] { "engines", "dup" });
     }
 
     [TestMethod]
@@ -253,9 +255,9 @@ public class DamageNodesTests
 
         var showing = DamageNodes.Showing(Ship(), unit).ToArray();
 
-        Assert.IsTrue(showing.Length > 5, "the other nodes show");
-        CollectionAssert.DoesNotContain(showing, "borg");
-        CollectionAssert.DoesNotContain(showing, "borgfire");
+        (showing.Length > 5).Should().BeTrue("the other nodes show");
+        showing.Should().NotContain("borg");
+        showing.Should().NotContain("borgfire");
     }
 
     [TestMethod]
@@ -276,25 +278,24 @@ public class DamageNodesTests
 
         var showing = DamageNodes.ShowingNodes(model, unit);
 
-        Assert.IsTrue(showing.Contains(targetFire));
-        Assert.IsFalse(showing.Contains(engineFire));
+        showing.Contains(targetFire).Should().BeTrue();
+        showing.Contains(engineFire).Should().BeFalse();
     }
 
     [TestMethod]
     public void TheDecisionIsTheSameOnEveryCall() =>
-        CollectionAssert.AreEqual(
-            DamageNodes.Showing(Ship(), Unit(5)).ToArray(),
-            DamageNodes.Showing(Ship(), Unit(5)).ToArray()
-        );
+        DamageNodes.Showing(Ship(), Unit(5)).ToArray().Should().Equal(DamageNodes.Showing(Ship(), Unit(5)).ToArray());
 
     [TestMethod]
     public void TheBorgSubtreeShowsOnlyForABorgShip()
     {
-        CollectionAssert.AreEqual(
-            new[] { "borg", "borgfire" },
-            DamageNodes.ShowingNodes(Ship(), 1, _ => false, borg: true).Select(n => n.Name).ToArray()
-        );
-        Assert.AreEqual(0, DamageNodes.ShowingNodes(Ship(), 1, _ => false, borg: false).Count);
+        DamageNodes
+            .ShowingNodes(Ship(), 1, _ => false, borg: true)
+            .Select(n => n.Name)
+            .ToArray()
+            .Should()
+            .Equal(new[] { "borg", "borgfire" });
+        DamageNodes.ShowingNodes(Ship(), 1, _ => false, borg: false).Count.Should().Be(0);
     }
 
     [TestMethod]
@@ -302,31 +303,31 @@ public class DamageNodesTests
     {
         var unit = State(Profile(raceName: "klingon"));
         var shown = () => DamageNodes.ShowingNodes(Ship(), unit).Select(n => n.Name).ToArray();
-        CollectionAssert.AreEqual(Array.Empty<string>(), shown(), "a non-Borg unit");
+        shown().Should().Equal(Array.Empty<string>(), "a non-Borg unit");
         unit.RaceName = "borg";
-        CollectionAssert.AreEqual(new[] { "borg", "borgfire" }, shown(), "assimilated");
+        shown().Should().Equal(new[] { "borg", "borgfire" }, "assimilated");
         unit.RaceName = "fed";
-        CollectionAssert.AreEqual(Array.Empty<string>(), shown(), "recaptured");
-        Assert.AreEqual(0, DamageNodes.ShowingNodes(Model(Node("root", "")), State(Profile(raceName: "borg"))).Count);
+        shown().Should().Equal(Array.Empty<string>(), "recaptured");
+        DamageNodes.ShowingNodes(Model(Node("root", "")), State(Profile(raceName: "borg"))).Count.Should().Be(0);
     }
 
     [TestMethod]
     public void AUnitDefinedAsBorgShowsTheBorgSubtreeFromTheStart() =>
-        Assert.AreEqual(2, DamageNodes.ShowingNodes(Ship(), State(Profile(raceName: "borg"))).Count);
+        DamageNodes.ShowingNodes(Ship(), State(Profile(raceName: "borg"))).Count.Should().Be(2);
 
     [TestMethod]
     public void ACrewRatioOfInfinityShowsNoCrewNode() =>
-        Assert.AreEqual(0, DamageNodes.ShowingNodes(Ship(), double.PositiveInfinity, _ => false, false).Count);
+        DamageNodes.ShowingNodes(Ship(), double.PositiveInfinity, _ => false, false).Count.Should().Be(0);
 
     [TestMethod]
     public void EachCrewStageRatioShowsThatManyNodesBelowTheCrewNode()
     {
-        Assert.AreEqual(0, DamageNodes.ShowingNodes(Ship(), DamageNodes.CrewRatioShowing(0), _ => false, false).Count);
+        DamageNodes.ShowingNodes(Ship(), DamageNodes.CrewRatioShowing(0), _ => false, false).Count.Should().Be(0);
         for (var stages = 1; stages <= 4; stages++)
         {
             var shown = DamageNodes.ShowingNodes(Ship(), DamageNodes.CrewRatioShowing(stages), _ => false, false);
 
-            Assert.AreEqual(stages + 1, shown.Count, $"{stages}");
+            shown.Count.Should().Be(stages + 1, $"{stages}");
         }
     }
 
@@ -335,31 +336,29 @@ public class DamageNodesTests
     {
         var art = DamageNodes.Art(Ship(), n => n.Parent != "damage");
 
-        Assert.AreEqual(4, art.CrewStages);
-        CollectionAssert.AreEqual(new[] { SystemNames.Weapons }, art.Systems.ToArray());
-        Assert.IsTrue(art.Borg);
+        art.CrewStages.Should().Be(4);
+        art.Systems.ToArray().Should().Equal(new[] { SystemNames.Weapons });
+        art.Borg.Should().BeTrue();
     }
 
     [TestMethod]
     public void AShortCrewChainHasFewerStages() =>
-        Assert.AreEqual(
-            1,
-            DamageNodes
-                .Art(
-                    Model(Node("root", ""), Node("damage", "root"), Node("crew", "damage"), Node("crew1", "crew")),
-                    _ => true
-                )
-                .CrewStages
-        );
+        DamageNodes
+            .Art(
+                Model(Node("root", ""), Node("damage", "root"), Node("crew", "damage"), Node("crew1", "crew")),
+                _ => true
+            )
+            .CrewStages.Should()
+            .Be(1);
 
     [TestMethod]
     public void AModelWithoutADamageGroupHasNoArt()
     {
         var art = DamageNodes.Art(Model(Node("root", "")), _ => true);
 
-        Assert.AreEqual(0, art.CrewStages);
-        Assert.AreEqual(0, art.Systems.Count);
-        Assert.IsFalse(art.Borg);
+        art.CrewStages.Should().Be(0);
+        art.Systems.Count.Should().Be(0);
+        art.Borg.Should().BeFalse();
     }
 
     [TestMethod]
@@ -368,12 +367,12 @@ public class DamageNodesTests
         // Only crew2 and fire draw: two crew stages reach it, the weapons node holds it, and the borg subtree draws none.
         var art = DamageNodes.Art(Ship(), n => n.Name is "crew2" or "fire");
 
-        Assert.AreEqual(2, art.CrewStages);
-        CollectionAssert.AreEqual(new[] { SystemNames.Weapons }, art.Systems.ToArray());
-        Assert.IsFalse(art.Borg);
+        art.CrewStages.Should().Be(2);
+        art.Systems.ToArray().Should().Equal(new[] { SystemNames.Weapons });
+        art.Borg.Should().BeFalse();
     }
 
     [TestMethod]
     public void ACrewNodeBeyondTheShownStagesDoesNotCount() =>
-        Assert.AreEqual(0, DamageNodes.Art(Ship(), n => n.Name == "crew5").CrewStages);
+        DamageNodes.Art(Ship(), n => n.Name == "crew5").CrewStages.Should().Be(0);
 }

@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.Linq;
+using AwesomeAssertions;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using OpenArmada.Assets;
 using OpenArmada.Sandbox;
@@ -98,14 +99,14 @@ public class SpecialWeaponControlTests
     {
         var r = Build();
         r.Select("cube", "cube2");
-        Assert.IsTrue(r.Control.Pressed(F(4), false));
-        Assert.IsTrue(r.Control.Pending);
-        Assert.IsFalse(r.Running("cube"));
-        Assert.IsTrue(r.Control.Click(r.Units["enemy"]));
-        Assert.IsFalse(r.Control.Pending);
-        Assert.IsTrue(r.Running("cube"));
-        Assert.IsTrue(r.Running("cube2"));
-        CollectionAssert.AreEqual(new[] { r.Units["cube"], r.Units["cube2"] }, r.Selected);
+        r.Control.Pressed(F(4), false).Should().BeTrue();
+        r.Control.Pending.Should().BeTrue();
+        r.Running("cube").Should().BeFalse();
+        r.Control.Click(r.Units["enemy"]).Should().BeTrue();
+        r.Control.Pending.Should().BeFalse();
+        r.Running("cube").Should().BeTrue();
+        r.Running("cube2").Should().BeTrue();
+        r.Selected.Should().Equal(new[] { r.Units["cube"], r.Units["cube2"] });
     }
 
     [TestMethod]
@@ -113,14 +114,14 @@ public class SpecialWeaponControlTests
     {
         var r = Build();
         r.Select("cube");
-        Assert.IsFalse(r.Control.Pressed(F(3), false));
-        Assert.IsFalse(r.Control.Pending);
+        r.Control.Pressed(F(3), false).Should().BeFalse();
+        r.Control.Pending.Should().BeFalse();
         r.Select("enemy");
-        Assert.IsFalse(r.Control.Pressed(F(4), false));
-        Assert.IsFalse(r.Control.Pending);
+        r.Control.Pressed(F(4), false).Should().BeFalse();
+        r.Control.Pending.Should().BeFalse();
         r.Select();
-        Assert.IsFalse(r.Control.Pressed(F(4), false));
-        Assert.IsFalse(r.Control.Pressed(new KeyChord { Key = "T" }, false));
+        r.Control.Pressed(F(4), false).Should().BeFalse();
+        r.Control.Pressed(new KeyChord { Key = "T" }, false).Should().BeFalse();
     }
 
     [TestMethod]
@@ -131,9 +132,9 @@ public class SpecialWeaponControlTests
             var r = Build();
             r.Select("cube");
             r.Control.Pressed(F(4), false);
-            Assert.IsTrue(r.Control.Click(r.Units[target]), target);
-            Assert.IsFalse(r.Control.Pending, target);
-            Assert.IsFalse(r.Running("cube"), target);
+            r.Control.Click(r.Units[target]).Should().BeTrue(target);
+            r.Control.Pending.Should().BeFalse(target);
+            r.Running("cube").Should().BeFalse(target);
         }
     }
 
@@ -143,11 +144,11 @@ public class SpecialWeaponControlTests
         var r = Build();
         r.Select("cube");
         r.Control.Pressed(F(4), false);
-        Assert.IsTrue(r.Control.Click(null));
-        Assert.IsTrue(r.Control.Pending);
-        Assert.IsFalse(r.Running("cube"));
+        r.Control.Click(null).Should().BeTrue();
+        r.Control.Pending.Should().BeTrue();
+        r.Running("cube").Should().BeFalse();
         r.Control.Click(r.Units["enemy"]);
-        Assert.IsTrue(r.Running("cube"));
+        r.Running("cube").Should().BeTrue();
     }
 
     [TestMethod]
@@ -157,10 +158,10 @@ public class SpecialWeaponControlTests
         r.Select("cube");
         r.Control.Pressed(F(4), false);
         r.Control.Click(r.Units["enemy"]);
-        Assert.IsTrue(r.Control.Pressed(F(4), false));
-        Assert.IsFalse(r.Running("cube"));
-        Assert.IsFalse(r.Control.Pending);
-        Assert.AreEqual(950, r.World.State(r.Units["cube"])!.SpecialEnergy, 1e-9);
+        r.Control.Pressed(F(4), false).Should().BeTrue();
+        r.Running("cube").Should().BeFalse();
+        r.Control.Pending.Should().BeFalse();
+        r.World.State(r.Units["cube"])!.SpecialEnergy.Should().BeApproximately(950, 1e-9);
     }
 
     [TestMethod]
@@ -168,16 +169,16 @@ public class SpecialWeaponControlTests
     {
         var r = Build();
         r.Select("cube");
-        Assert.IsFalse(r.Control.Pressed(F(4), true));
-        Assert.IsFalse(r.Control.Pending);
+        r.Control.Pressed(F(4), true).Should().BeFalse();
+        r.Control.Pending.Should().BeFalse();
         r.Control.Pressed(F(4), false);
         r.Control.SelectionChanged();
-        Assert.IsFalse(r.Control.Pending);
+        r.Control.Pending.Should().BeFalse();
         r.Control.Pressed(F(4), false);
-        Assert.IsTrue(r.Control.RightClick());
-        Assert.IsFalse(r.Control.Pending);
-        Assert.IsFalse(r.Control.RightClick());
-        Assert.IsFalse(r.Control.Click(r.Units["enemy"]));
+        r.Control.RightClick().Should().BeTrue();
+        r.Control.Pending.Should().BeFalse();
+        r.Control.RightClick().Should().BeFalse();
+        r.Control.Click(r.Units["enemy"]).Should().BeFalse();
     }
 
     [TestMethod]
@@ -185,7 +186,7 @@ public class SpecialWeaponControlTests
     {
         var r = Build(bound: false);
         r.Select("cube");
-        Assert.IsFalse(r.Control.Pressed(F(4), false));
-        Assert.IsFalse(r.Control.Pending);
+        r.Control.Pressed(F(4), false).Should().BeFalse();
+        r.Control.Pending.Should().BeFalse();
     }
 }

@@ -1,6 +1,7 @@
 using System;
 using System.IO;
 using System.Linq;
+using AwesomeAssertions;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using OpenArmada.Sandbox;
 
@@ -17,12 +18,12 @@ public class PlayScriptTests
             "play/x.play"
         );
 
-        CollectionAssert.AreEqual(Array.Empty<string>(), script.Problems.ToArray());
-        CollectionAssert.AreEqual(new[] { 3, 4, 6 }, script.Steps.Select(s => s.Line).ToArray());
-        Assert.AreEqual(1.5, ((WaitStep)script.Steps[0]).Seconds);
-        Assert.AreEqual("first", ((DumpStep)script.Steps[1]).Name);
+        script.Problems.ToArray().Should().Equal(Array.Empty<string>());
+        script.Steps.Select(s => s.Line).ToArray().Should().Equal(new[] { 3, 4, 6 });
+        ((WaitStep)script.Steps[0]).Seconds.Should().Be(1.5);
+        ((DumpStep)script.Steps[1]).Name.Should().Be("first");
         var expect = (ExpectStep)script.Steps[2];
-        Assert.AreEqual(("a", "shields", ">=", 10.0), (expect.Unit, expect.Field, expect.Op, expect.Number!.Value));
+        ((expect.Unit, expect.Field, expect.Op, expect.Number!.Value)).Should().Be(("a", "shields", ">=", 10.0));
     }
 
     [TestMethod]
@@ -49,26 +50,26 @@ public class PlayScriptTests
             "x.play"
         );
 
-        CollectionAssert.AreEqual(Array.Empty<string>(), script.Problems.ToArray());
-        Assert.AreEqual("kbattle58", ((SelectStep)script.Steps[0]).Unit);
-        Assert.AreEqual("enemy#2", ((AttackStep)script.Steps[1]).Unit);
-        Assert.AreEqual((100.0, -250.5), (((MoveStep)script.Steps[2]).X, ((MoveStep)script.Steps[2]).Z));
+        script.Problems.ToArray().Should().Equal(Array.Empty<string>());
+        ((SelectStep)script.Steps[0]).Unit.Should().Be("kbattle58");
+        ((AttackStep)script.Steps[1]).Unit.Should().Be("enemy#2");
+        ((((MoveStep)script.Steps[2]).X, ((MoveStep)script.Steps[2]).Z)).Should().Be((100.0, -250.5));
         var rect = (BoxRectStep)script.Steps[3];
-        Assert.AreEqual((10f, 20f, 300f, 400f), (rect.Left, rect.Top, rect.Right, rect.Bottom));
-        CollectionAssert.AreEqual(new[] { "a", "b#2" }, ((BoxUnitsStep)script.Steps[4]).Units.ToArray());
-        Assert.AreEqual("Escape", ((PressStep)script.Steps[5]).Key);
+        ((rect.Left, rect.Top, rect.Right, rect.Bottom)).Should().Be((10f, 20f, 300f, 400f));
+        ((BoxUnitsStep)script.Steps[4]).Units.ToArray().Should().Equal(new[] { "a", "b#2" });
+        ((PressStep)script.Steps[5]).Key.Should().Be("Escape");
         var hold = (HoldStep)script.Steps[6];
-        Assert.AreEqual(("Left", 1.5), (hold.Key, hold.Seconds));
-        Assert.AreEqual((true, 1), (((ScrollStep)script.Steps[7]).Up, ((ScrollStep)script.Steps[7]).Count));
-        Assert.AreEqual((false, 3), (((ScrollStep)script.Steps[8]).Up, ((ScrollStep)script.Steps[8]).Count));
-        Assert.AreEqual(-40.0, ((TurnStep)script.Steps[9]).Pixels);
+        ((hold.Key, hold.Seconds)).Should().Be(("Left", 1.5));
+        ((((ScrollStep)script.Steps[7]).Up, ((ScrollStep)script.Steps[7]).Count)).Should().Be((true, 1));
+        ((((ScrollStep)script.Steps[8]).Up, ((ScrollStep)script.Steps[8]).Count)).Should().Be((false, 3));
+        ((TurnStep)script.Steps[9]).Pixels.Should().Be(-40.0);
         var shot = (ShotStep)script.Steps[10];
-        Assert.AreEqual(("after", (string?)null, 1), (shot.Name, shot.Unit, shot.Scale));
+        ((shot.Name, shot.Unit, shot.Scale)).Should().Be(("after", (string?)null, 1));
         var close = (ShotStep)script.Steps[11];
-        Assert.AreEqual(("close", "kbattle58", 1), (close.Name, close.Unit, close.Scale));
+        ((close.Name, close.Unit, close.Scale)).Should().Be(("close", "kbattle58", 1));
         var closer = (ShotStep)script.Steps[12];
-        Assert.AreEqual(("closer", "enemy#2", 3), (closer.Name, closer.Unit, closer.Scale));
-        Assert.AreEqual("enemy#3", ((TransportStep)script.Steps[13]).Unit);
+        ((closer.Name, closer.Unit, closer.Scale)).Should().Be(("closer", "enemy#2", 3));
+        ((TransportStep)script.Steps[13]).Unit.Should().Be("enemy#3");
     }
 
     [TestMethod]
@@ -76,11 +77,11 @@ public class PlayScriptTests
     {
         var script = PlayScript.Parse("special 4 enemy#2\nspecial 4\n", "x.play");
 
-        CollectionAssert.AreEqual(Array.Empty<string>(), script.Problems.ToArray());
+        script.Problems.ToArray().Should().Equal(Array.Empty<string>());
         var order = (SpecialStep)script.Steps[0];
-        Assert.AreEqual((4, "enemy#2"), (order.Slot, order.Unit));
+        ((order.Slot, order.Unit)).Should().Be((4, "enemy#2"));
         var off = (SpecialStep)script.Steps[1];
-        Assert.AreEqual((4, (string?)null), (off.Slot, off.Unit));
+        ((off.Slot, off.Unit)).Should().Be((4, (string?)null));
     }
 
     [TestMethod]
@@ -88,9 +89,9 @@ public class PlayScriptTests
     {
         var script = PlayScript.Parse("hover Vorcha6\nleave\n", "x.play");
 
-        CollectionAssert.AreEqual(Array.Empty<string>(), script.Problems.ToArray());
-        Assert.AreEqual(("Vorcha6", 1), (((HoverStep)script.Steps[0]).Unit, script.Steps[0].Line));
-        Assert.AreEqual(2, ((LeaveStep)script.Steps[1]).Line);
+        script.Problems.ToArray().Should().Equal(Array.Empty<string>());
+        ((((HoverStep)script.Steps[0]).Unit, script.Steps[0].Line)).Should().Be(("Vorcha6", 1));
+        ((LeaveStep)script.Steps[1]).Line.Should().Be(2);
     }
 
     [TestMethod]
@@ -126,13 +127,13 @@ public class PlayScriptTests
     {
         var script = PlayScript.Parse($"wait 1\n{line}\n", "play/x.play");
 
-        Assert.AreEqual(1, script.Steps.Count);
-        CollectionAssert.AreEqual(new[] { $"play/x.play line 2: {reason}" }, script.Problems.ToArray());
+        script.Steps.Count.Should().Be(1);
+        script.Problems.ToArray().Should().Equal(new[] { $"play/x.play line 2: {reason}" });
     }
 
     [TestMethod]
     public void TheStemIsTheFileNameWithoutExtension() =>
-        Assert.AreEqual("duel", PlayScript.Parse("", "play/duel.play").Stem);
+        PlayScript.Parse("", "play/duel.play").Stem.Should().Be("duel");
 
     [TestMethod]
     [DataRow("jump 3", "unknown step 'jump'")]
@@ -175,8 +176,8 @@ public class PlayScriptTests
     {
         var script = PlayScript.Parse($"wait 1\n{line}\n", "play/x.play");
 
-        Assert.AreEqual(1, script.Steps.Count);
-        CollectionAssert.AreEqual(new[] { $"play/x.play line 2: {reason}" }, script.Problems.ToArray());
+        script.Steps.Count.Should().Be(1);
+        script.Problems.ToArray().Should().Equal(new[] { $"play/x.play line 2: {reason}" });
     }
 
     [TestMethod]
@@ -184,8 +185,8 @@ public class PlayScriptTests
     {
         var step = (ExpectStep)PlayScript.Parse("expect a dying = true", "x.play").Steps.Single();
 
-        Assert.AreEqual("dying", step.Field);
-        Assert.AreEqual("true", step.Value);
+        step.Field.Should().Be("dying");
+        step.Value.Should().Be("true");
     }
 
     [TestMethod]
@@ -194,11 +195,11 @@ public class PlayScriptTests
         var step = (FastForwardStep)
             PlayScript.Parse("fast-forward until Mover move = none max 30", "x.play").Steps.Single();
 
-        Assert.AreEqual(30, step.MaxSeconds);
-        Assert.AreEqual("Mover", step.Until.Unit);
-        Assert.AreEqual("move", step.Until.Field);
-        Assert.AreEqual("none", step.Until.Value);
-        Assert.AreEqual(1, step.Until.Line);
+        step.MaxSeconds.Should().Be(30);
+        step.Until.Unit.Should().Be("Mover");
+        step.Until.Field.Should().Be("move");
+        step.Until.Value.Should().Be("none");
+        step.Until.Line.Should().Be(1);
     }
 
     [TestMethod]
@@ -208,7 +209,7 @@ public class PlayScriptTests
     {
         var script = PlayScript.Parse(line, "x.play");
 
-        Assert.AreEqual(field, ((ExpectStep)script.Steps.Single()).Field);
+        ((ExpectStep)script.Steps.Single()).Field.Should().Be(field);
     }
 
     [TestMethod]
@@ -216,9 +217,9 @@ public class PlayScriptTests
     {
         var script = PlayScript.Read(Path.Combine(Path.GetTempPath(), "no-such-dir", "gone.play"));
 
-        Assert.AreEqual(0, script.Steps.Count);
-        Assert.AreEqual(1, script.Problems.Count);
-        StringAssert.Contains(script.Problems[0], "gone.play: script cannot be read");
+        script.Steps.Count.Should().Be(0);
+        script.Problems.Count.Should().Be(1);
+        script.Problems[0].Should().Contain("gone.play: script cannot be read");
     }
 
     [TestMethod]
@@ -228,7 +229,7 @@ public class PlayScriptTests
         File.WriteAllText(path, "wait 2\n");
         try
         {
-            Assert.AreEqual(2.0, ((WaitStep)PlayScript.Read(path).Steps.Single()).Seconds);
+            ((WaitStep)PlayScript.Read(path).Steps.Single()).Seconds.Should().Be(2.0);
         }
         finally
         {
@@ -267,8 +268,8 @@ public class PlayScriptTests
     {
         var script = PlayScript.Parse($"{step} {name}\nwait 1\n", "play/x.play");
 
-        CollectionAssert.AreEqual(new[] { $"play/x.play line 1: '{name}' is no file name" }, script.Problems.ToArray());
-        Assert.AreEqual(2, script.Steps.Single().Line);
+        script.Problems.ToArray().Should().Equal(new[] { $"play/x.play line 1: '{name}' is no file name" });
+        script.Steps.Single().Line.Should().Be(2);
     }
 
     [TestMethod]
@@ -283,7 +284,7 @@ public class PlayScriptTests
     {
         var script = PlayScript.Parse($"dump {name}\nshot {name}\n", "play/x.play");
 
-        Assert.AreEqual(0, script.Problems.Count, string.Join("; ", script.Problems));
+        script.Problems.Count.Should().Be(0, string.Join("; ", script.Problems));
     }
 
     [TestMethod]
@@ -295,8 +296,8 @@ public class PlayScriptTests
         {
             var script = PlayScript.Read(path);
 
-            Assert.AreEqual(1, script.Problems.Count);
-            StringAssert.Contains(script.Problems[0], $"{path} line 2: 'C:x' is no file name");
+            script.Problems.Count.Should().Be(1);
+            script.Problems[0].Should().Contain($"{path} line 2: 'C:x' is no file name");
         }
         finally
         {

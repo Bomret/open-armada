@@ -1,5 +1,6 @@
 using System.IO;
 using System.Linq;
+using AwesomeAssertions;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using OpenArmada.Assets;
 using OpenArmada.Formats;
@@ -26,31 +27,36 @@ public class TechTreeTests
         var tree = TechTree.Parse(
             "fbase.odf    0\r\n\r\nfconst.odf   1 fbase.odf\r\nffreight.odf\t2 fbase.odf fmining.odf \r\n"
         );
-        CollectionAssert.AreEqual(
-            new[] { "fbase.odf", "fconst.odf", "ffreight.odf" },
-            tree.Entries.Select(e => e.Name).ToArray()
-        );
-        CollectionAssert.AreEqual(new[] { "fbase.odf", "fmining.odf" }, tree.Entries[2].Requires.ToArray());
-        Assert.AreEqual(0, tree.Entries[0].Requires.Count);
+        tree.Entries.Select(e => e.Name).ToArray().Should().Equal(new[] { "fbase.odf", "fconst.odf", "ffreight.odf" });
+        tree.Entries[2].Requires.ToArray().Should().Equal(new[] { "fbase.odf", "fmining.odf" });
+        tree.Entries[0].Requires.Count.Should().Be(0);
     }
 
     [TestMethod]
     public void ACountThatDisagreesWithTheNamesIsCorrupt()
     {
-        var e = Assert.ThrowsExactly<InvalidDataException>(() => TechTree.Parse("a.odf 0\r\nb.odf 2 a.odf\r\n"));
-        StringAssert.Contains(e.Message, "line 2");
+        var e = FluentActions
+            .Invoking(() => TechTree.Parse("a.odf 0\r\nb.odf 2 a.odf\r\n"))
+            .Should()
+            .ThrowExactly<InvalidDataException>()
+            .Which;
+        e.Message.Should().Contain("line 2");
     }
 
     [TestMethod]
     public void AOneTokenLineIsCorruptAndNamesItsLine()
     {
-        var e = Assert.ThrowsExactly<InvalidDataException>(() => TechTree.Parse("a.odf 0\r\n\r\nlonely.odf\r\n"));
-        StringAssert.Contains(e.Message, "tech tree line 3");
+        var e = FluentActions
+            .Invoking(() => TechTree.Parse("a.odf 0\r\n\r\nlonely.odf\r\n"))
+            .Should()
+            .ThrowExactly<InvalidDataException>()
+            .Which;
+        e.Message.Should().Contain("tech tree line 3");
     }
 
     [TestMethod]
     public void ALineWithoutACountIsCorrupt() =>
-        Assert.ThrowsExactly<InvalidDataException>(() => TechTree.Parse("b.odf x a.odf"));
+        FluentActions.Invoking(() => TechTree.Parse("b.odf x a.odf")).Should().ThrowExactly<InvalidDataException>();
 
     [TestMethod]
     public void KindListsDefinitionsAndTreesAndLoadsATree()
@@ -60,16 +66,16 @@ public class TechTreeTests
             ("b.odf", "x = 2"),
             ("two.tt", "b.odf 0")
         );
-        CollectionAssert.AreEquivalent(new[] { "a.odf", "b.odf" }, new DefinitionKind().Enumerate(install).ToArray());
-        CollectionAssert.AreEquivalent(new[] { "one.tt", "two.tt" }, new TechTreeKind().Enumerate(install).ToArray());
-        Assert.AreEqual("a.odf", ((TechTree)new TechTreeKind().Load(install, "one.tt")).Entries[0].Name);
+        new DefinitionKind().Enumerate(install).ToArray().Should().BeEquivalentTo(new[] { "a.odf", "b.odf" });
+        new TechTreeKind().Enumerate(install).ToArray().Should().BeEquivalentTo(new[] { "one.tt", "two.tt" });
+        ((TechTree)new TechTreeKind().Load(install, "one.tt")).Entries[0].Name.Should().Be("a.odf");
     }
 
     [TestMethod]
     public void KindsAreFoundByDiscovery()
     {
-        Assert.IsTrue(AssetKind.Discover().Any(k => k is DefinitionKind));
-        Assert.IsTrue(AssetKind.Discover().Any(k => k is TechTreeKind));
+        AssetKind.Discover().Any(k => k is DefinitionKind).Should().BeTrue();
+        AssetKind.Discover().Any(k => k is TechTreeKind).Should().BeTrue();
     }
 
     [TestMethod]
@@ -81,7 +87,7 @@ public class TechTreeTests
             temp.MakeInstall(("assets.zfs", System.Text.Encoding.Latin1.GetString(zfs)), ("startrek.zix", zix))
         );
         var text = DefinitionText.Format(install, TechTree.Parse("zip.odf 0\r\n"));
-        StringAssert.Contains(text, "unknown race");
+        text.Should().Contain("unknown race");
     }
 
     [TestMethod]
@@ -99,19 +105,22 @@ public class TechTreeTests
         );
         var text = DefinitionText.Format(install, (TechTree)new TechTreeKind().Load(install, "t.tt"));
         var lines = text.Split('\n').Select(l => l.TrimEnd('\r')).ToArray();
-        CollectionAssert.AreEqual(
-            new[]
-            {
-                "federation",
-                "  fbase.odf: no requirements",
-                "  fyard.odf: requires fbase.odf",
-                "klingon",
-                "  kbase.odf: no requirements",
-                "unknown race",
-                "  lost.odf: no requirements",
-                "  odd.odf: no requirements",
-            },
-            lines.Where(l => l.Length > 0).ToArray()
-        );
+        lines
+            .Where(l => l.Length > 0)
+            .ToArray()
+            .Should()
+            .Equal(
+                new[]
+                {
+                    "federation",
+                    "  fbase.odf: no requirements",
+                    "  fyard.odf: requires fbase.odf",
+                    "klingon",
+                    "  kbase.odf: no requirements",
+                    "unknown race",
+                    "  lost.odf: no requirements",
+                    "  odd.odf: no requirements",
+                }
+            );
     }
 }

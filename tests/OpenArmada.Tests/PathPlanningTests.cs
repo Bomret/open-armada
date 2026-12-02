@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
 using System.Text;
+using AwesomeAssertions;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using OpenArmada.Assets;
 using OpenArmada.Formats;
@@ -56,25 +57,24 @@ public class PathPlanningTests
             "int IMPASSABLE_TERRAIN = 2.5;" // an int with a fractional literal
         );
 
-        Assert.AreEqual(100f, config.MapEdgeBuffer);
-        Assert.AreEqual(0.1f, config.MapEdgeEpsilon);
-        Assert.AreEqual(1000f, config.AsteroidBeltCost);
-        Assert.AreEqual(1000f, config.BlackholeCost);
-        Assert.AreEqual(-1, config.ImpassableTerrain);
-        Assert.AreEqual(33, config.DefaultTerrainValue, "a well-declared key is read");
-        Assert.AreEqual(0, NamesOf(gaps, Unusable).Length);
-        CollectionAssert.IsSubsetOf(
-            new[]
-            {
-                "MAP_EDGE_BUFFER",
-                "MAP_EDGE_EPSILON",
-                "ASTEROID_BELT_PATHING_COST",
-                "BLACKHOLE_PATHING_COST",
-                "IMPASSABLE_TERRAIN",
-            },
-            NamesOf(gaps, Missing)
-        );
-        Assert.AreEqual(1, gaps.Entries.Count(e => e.Cause == Missing), "one report for the cause");
+        config.MapEdgeBuffer.Should().Be(100f);
+        config.MapEdgeEpsilon.Should().Be(0.1f);
+        config.AsteroidBeltCost.Should().Be(1000f);
+        config.BlackholeCost.Should().Be(1000f);
+        config.ImpassableTerrain.Should().Be(-1);
+        config.DefaultTerrainValue.Should().Be(33, "a well-declared key is read");
+        NamesOf(gaps, Unusable).Length.Should().Be(0);
+        new[]
+        {
+            "MAP_EDGE_BUFFER",
+            "MAP_EDGE_EPSILON",
+            "ASTEROID_BELT_PATHING_COST",
+            "BLACKHOLE_PATHING_COST",
+            "IMPASSABLE_TERRAIN",
+        }
+            .Should()
+            .BeSubsetOf(NamesOf(gaps, Missing));
+        gaps.Entries.Count(e => e.Cause == Missing).Should().Be(1, "one report for the cause");
     }
 
     [TestMethod]
@@ -86,14 +86,13 @@ public class PathPlanningTests
             "float HIGHEST_QUADTREE_GRID_RESOLUTION = 0.0;" // not above 0
         );
 
-        Assert.IsTrue(config.UsePathPlanning, "the default of USE_PATH_PLANNING");
-        Assert.AreEqual(100f, config.MapEdgeBuffer);
-        Assert.AreEqual(100f, config.QuadtreeResolution);
-        Assert.AreEqual(1, gaps.Entries.Count(e => e.Cause == Unusable), "one report for the cause");
-        CollectionAssert.AreEquivalent(
-            new[] { "USE_PATH_PLANNING", "MAP_EDGE_BUFFER", "HIGHEST_QUADTREE_GRID_RESOLUTION" },
-            NamesOf(gaps, Unusable)
-        );
+        config.UsePathPlanning.Should().BeTrue("the default of USE_PATH_PLANNING");
+        config.MapEdgeBuffer.Should().Be(100f);
+        config.QuadtreeResolution.Should().Be(100f);
+        gaps.Entries.Count(e => e.Cause == Unusable).Should().Be(1, "one report for the cause");
+        NamesOf(gaps, Unusable)
+            .Should()
+            .BeEquivalentTo(new[] { "USE_PATH_PLANNING", "MAP_EDGE_BUFFER", "HIGHEST_QUADTREE_GRID_RESOLUTION" });
     }
 
     // A map with no objects over the default bounds, and an install holding the given loose files.
@@ -126,7 +125,7 @@ public class PathPlanningTests
         {
             var planner = PathPlanning.Create(install, plan, 40, [], _ => gapCalls++);
 
-            Assert.IsNotNull(planner);
+            planner.Should().NotBeNull();
             // the planner's observable tunables (the map-edge buffer and epsilon) are the game's defaults: the same
             // clamps as a planner built straight over PathPlanConfig.Game
             var reference = PathPlanner.Create(plan.Bounds, PathPlanConfig.Game with { FormationSpacing = 40 }, [])!;
@@ -134,21 +133,21 @@ public class PathPlanningTests
                 var goal in new[] { new Vector2(-1e6f, 1e6f), new Vector2(1e6f, -1e6f), new Vector2(-1e6f, -1e6f) }
             )
             {
-                Assert.AreEqual(reference.ClampToMapEdge(goal), planner.ClampToMapEdge(goal));
+                planner.ClampToMapEdge(goal).Should().Be(reference.ClampToMapEdge(goal));
             }
 
-            Assert.AreEqual(0, gapCalls);
-            Assert.AreEqual(0, alone.Lines.Count, alone.Text);
+            gapCalls.Should().Be(0);
+            alone.Lines.Count.Should().Be(0, alone.Text);
         }
 
         using var both = new CapturedLog();
         PathPlanning.Create(install, plan, 40, [], _ => gapCalls++);
         CombatPlan.Build(install, plan, [], MovePlan.Build(plan, [], install));
 
-        Assert.AreEqual(0, gapCalls);
+        gapCalls.Should().Be(0);
         var named = both.Lines.Where(l => l.Contains("RTS_CFG.h")).ToArray();
-        Assert.AreEqual(1, named.Length, both.Text);
-        StringAssert.Contains(named[0], " ERROR ");
+        named.Length.Should().Be(1, both.Text);
+        named[0].Should().Contain(" ERROR ");
     }
 
     [TestMethod]
@@ -160,13 +159,11 @@ public class PathPlanningTests
 
         var planner = PathPlanning.Create(install, plan, 40, [], gaps.Add);
 
-        Assert.IsNull(planner);
-        Assert.AreEqual(1, gaps.Count, string.Join("\n", gaps));
-        StringAssert.Contains(gaps[0], "HIGHEST_QUADTREE_GRID_RESOLUTION");
-        Assert.AreEqual(
-            1,
-            log.Lines.Count(l => l.Contains(" WARN ") && l.Contains("HIGHEST_QUADTREE_GRID_RESOLUTION")),
-            log.Text
-        );
+        planner.Should().BeNull();
+        gaps.Count.Should().Be(1, string.Join("\n", gaps));
+        gaps[0].Should().Contain("HIGHEST_QUADTREE_GRID_RESOLUTION");
+        log.Lines.Count(l => l.Contains(" WARN ") && l.Contains("HIGHEST_QUADTREE_GRID_RESOLUTION"))
+            .Should()
+            .Be(1, log.Text);
     }
 }

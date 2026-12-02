@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text.RegularExpressions;
+using AwesomeAssertions;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
 namespace OpenArmada.Tests;
@@ -46,7 +47,7 @@ public class PreviewNotesTests
         var dir = new DirectoryInfo(AppContext.BaseDirectory);
         while (dir != null && !File.Exists(Path.Combine(dir.FullName, "OpenArmada.csproj")))
             dir = dir.Parent;
-        Assert.IsNotNull(dir, "OpenArmada.csproj not found above the test binaries");
+        dir.Should().NotBeNull("OpenArmada.csproj not found above the test binaries");
 
         return Path.Combine(dir.FullName, "src", "Viewer");
     }
@@ -56,13 +57,13 @@ public class PreviewNotesTests
     {
         var root = ViewerRoot();
         var sources = Directory.EnumerateFiles(root, "*Preview.cs").ToList();
-        Assert.IsTrue(sources.Count >= 17, $"only {sources.Count} preview sources under {root}");
+        (sources.Count >= 17).Should().BeTrue($"only {sources.Count} preview sources under {root}");
 
         var violations = sources
             .SelectMany(file => PreviewNotesScan.Violations("Viewer/" + Path.GetFileName(file), File.ReadAllText(file)))
             .ToList();
 
-        Assert.AreEqual(0, violations.Count, string.Join("\n", violations));
+        violations.Count.Should().Be(0, string.Join("\n", violations));
     }
 
     [TestMethod]
@@ -77,17 +78,15 @@ public class PreviewNotesTests
     {
         var found = PreviewNotesScan.Violations("Viewer/CursorPreview.cs", line);
 
-        StringAssert.Contains(Assert.ContainsSingle(found), "Viewer/CursorPreview.cs:1:");
+        found.Should().ContainSingle().Which.Should().Contain("Viewer/CursorPreview.cs:1:");
     }
 
     [TestMethod]
     public void A_texture_failure_is_no_note()
     {
-        Assert.AreEqual(
-            0,
-            PreviewNotesScan
-                .Violations("Viewer/InterfaceConfigPreview.cs", "ViewerLog.TextureFailed(Area.Browser, t, ex, asset);")
-                .Count
-        );
+        PreviewNotesScan
+            .Violations("Viewer/InterfaceConfigPreview.cs", "ViewerLog.TextureFailed(Area.Browser, t, ex, asset);")
+            .Count.Should()
+            .Be(0);
     }
 }

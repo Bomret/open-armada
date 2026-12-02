@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
+using AwesomeAssertions;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using OpenArmada.Assets;
 using OpenArmada.Formats;
@@ -43,15 +44,15 @@ public class ResolvedDefinitionTests
             ("b.odf", "#include \"a.odf\"\r\nspeed = 6\r\nname = \"B\""),
             ("c.odf", "#include \"b.odf\"\r\nname = \"C\"")
         );
-        Assert.AreEqual("C", def.GetString("name"));
-        Assert.AreEqual(6, def.GetInt("speed"));
-        Assert.AreEqual(1, def.GetInt("hull"));
-        CollectionAssert.AreEqual(new[] { "c.odf", "b.odf", "a.odf" }, def.Chain.ToArray());
-        Assert.AreEqual(0, def.Problems.Count);
-        Assert.AreEqual(ValueOrigin.Own, def.Find("name")!.Origin);
-        Assert.AreEqual(ValueOrigin.Inherited, def.Find("speed")!.Origin);
-        Assert.AreEqual("b.odf", def.Find("speed")!.Source);
-        Assert.AreEqual("a.odf", def.Find("hull")!.Source);
+        def.GetString("name").Should().Be("C");
+        def.GetInt("speed").Should().Be(6);
+        def.GetInt("hull").Should().Be(1);
+        def.Chain.ToArray().Should().Equal(new[] { "c.odf", "b.odf", "a.odf" });
+        def.Problems.Count.Should().Be(0);
+        def.Find("name")!.Origin.Should().Be(ValueOrigin.Own);
+        def.Find("speed")!.Origin.Should().Be(ValueOrigin.Inherited);
+        def.Find("speed")!.Source.Should().Be("b.odf");
+        def.Find("hull")!.Source.Should().Be("a.odf");
     }
 
     [TestMethod]
@@ -63,56 +64,60 @@ public class ResolvedDefinitionTests
             ("b.odf", "x = 2"),
             ("c.odf", "#include \"a.odf\"\r\n#include \"b.odf\"")
         );
-        Assert.AreEqual(2, def.GetInt("x"));
+        def.GetInt("x").Should().Be(2);
     }
 
     [TestMethod]
     public void KeysMatchRegardlessOfCase()
     {
         var def = Resolve("a.odf", ("a.odf", "ShotDelay = 2.0f"));
-        Assert.AreEqual(2.0f, def.GetFloat("shotdelay"));
-        Assert.AreEqual(2.0f, def.GetFloat("SHOTDELAY"));
+        def.GetFloat("shotdelay").Should().Be(2.0f);
+        def.GetFloat("SHOTDELAY").Should().Be(2.0f);
     }
 
     [TestMethod]
     public void IncludeNameMatchesRegardlessOfCase() =>
-        Assert.AreEqual(1, Resolve("c.odf", ("a.odf", "x = 1"), ("c.odf", "#include \"A.ODF\"")).GetInt("x"));
+        Resolve("c.odf", ("a.odf", "x = 1"), ("c.odf", "#include \"A.ODF\"")).GetInt("x").Should().Be(1);
 
     [TestMethod]
     public void MissingKeyIsReportedForThatKey()
     {
-        var e = Assert.ThrowsExactly<DefinitionException>(() => Resolve("a.odf", ("a.odf", "x = 1")).GetInt("y"));
-        StringAssert.Contains(e.Message, "a.odf");
-        StringAssert.Contains(e.Message, "'y'");
+        var e = FluentActions
+            .Invoking(() => Resolve("a.odf", ("a.odf", "x = 1")).GetInt("y"))
+            .Should()
+            .ThrowExactly<DefinitionException>()
+            .Which;
+        e.Message.Should().Contain("a.odf");
+        e.Message.Should().Contain("'y'");
     }
 
     [TestMethod]
     public void NonNumericValueAskedAsNumberIsReportedForThatKey()
     {
         var def = Resolve("a.odf", ("a.odf", "x = fast\r\ny = 3"));
-        var e = Assert.ThrowsExactly<DefinitionException>(() => def.GetFloat("x"));
-        StringAssert.Contains(e.Message, "'x'");
-        Assert.ThrowsExactly<DefinitionException>(() => def.GetInt("x"));
-        Assert.AreEqual(3, def.GetInt("y"));
+        var e = FluentActions.Invoking(() => def.GetFloat("x")).Should().ThrowExactly<DefinitionException>().Which;
+        e.Message.Should().Contain("'x'");
+        FluentActions.Invoking(() => def.GetInt("x")).Should().ThrowExactly<DefinitionException>();
+        def.GetInt("y").Should().Be(3);
     }
 
     [TestMethod]
     public void FractionAskedAsIntegerAndManyTokensAskedAsStringAreWrongType()
     {
         var def = Resolve("a.odf", ("a.odf", "x = 2.5\r\nl = 1 2"));
-        Assert.ThrowsExactly<DefinitionException>(() => def.GetInt("x"));
-        Assert.ThrowsExactly<DefinitionException>(() => def.GetString("l"));
+        FluentActions.Invoking(() => def.GetInt("x")).Should().ThrowExactly<DefinitionException>();
+        FluentActions.Invoking(() => def.GetString("l")).Should().ThrowExactly<DefinitionException>();
     }
 
     [TestMethod]
     public void WholeNumberWrittenAsFloatIsAnInteger()
     {
         var def = Resolve("a.odf", ("a.odf", "a = 1.0\r\nb = 1f\r\nc = -2.0f\r\nd = 1.5"));
-        Assert.AreEqual(1, def.GetInt("a"));
-        Assert.AreEqual(1, def.GetInt("b"));
-        Assert.AreEqual(-2, def.GetInt("c"));
-        var e = Assert.ThrowsExactly<DefinitionException>(() => def.GetInt("d"));
-        StringAssert.Contains(e.Message, "is not an integer: 1.5");
+        def.GetInt("a").Should().Be(1);
+        def.GetInt("b").Should().Be(1);
+        def.GetInt("c").Should().Be(-2);
+        var e = FluentActions.Invoking(() => def.GetInt("d")).Should().ThrowExactly<DefinitionException>().Which;
+        e.Message.Should().Contain("is not an integer: 1.5");
     }
 
     [TestMethod]
@@ -122,14 +127,13 @@ public class ResolvedDefinitionTests
             "a.odf",
             ("a.odf", "c = 1.0 0.5f 0\r\nn = \"a b\" \"c\"\r\ntitle = \"Star Base\"\r\nwhen = 2.0f // s")
         );
-        CollectionAssert.AreEqual(new[] { "1.0", "0.5f", "0" }, def.GetList("c").ToArray());
-        CollectionAssert.AreEqual(new[] { "a b", "c" }, def.GetList("n").ToArray());
-        Assert.AreEqual("Star Base", def.GetString("title"));
-        Assert.AreEqual(2.0f, def.GetFloat("when"));
-        Assert.AreEqual(
-            0.5f,
-            float.Parse(def.GetList("c")[1].TrimEnd('f'), System.Globalization.CultureInfo.InvariantCulture)
-        );
+        def.GetList("c").ToArray().Should().Equal(new[] { "1.0", "0.5f", "0" });
+        def.GetList("n").ToArray().Should().Equal(new[] { "a b", "c" });
+        def.GetString("title").Should().Be("Star Base");
+        def.GetFloat("when").Should().Be(2.0f);
+        float.Parse(def.GetList("c")[1].TrimEnd('f'), System.Globalization.CultureInfo.InvariantCulture)
+            .Should()
+            .Be(0.5f);
     }
 
     [TestMethod]
@@ -139,17 +143,17 @@ public class ResolvedDefinitionTests
             "a.odf",
             ("a.odf", "weapon10 = \"j\"\r\nweapon2 = \"b\"\r\nweapon1 = \"a\"\r\nweaponry = \"x\"")
         );
-        CollectionAssert.AreEqual(new[] { "a", "b", "j" }, def.Indexed("weapon").Select(v => v.Tokens[0]).ToArray());
+        def.Indexed("weapon").Select(v => v.Tokens[0]).ToArray().Should().Equal(new[] { "a", "b", "j" });
     }
 
     [TestMethod]
     public void IncludeCycleIsReportedAndTerminates()
     {
         var def = Resolve("a.odf", ("a.odf", "#include \"b.odf\"\r\nx = 1"), ("b.odf", "#include \"a.odf\"\r\ny = 2"));
-        Assert.AreEqual(1, def.Problems.Count);
-        StringAssert.Contains(def.Problems[0], "cycle");
-        Assert.AreEqual(1, def.GetInt("x"));
-        Assert.AreEqual(2, def.GetInt("y"));
+        def.Problems.Count.Should().Be(1);
+        def.Problems[0].Should().Contain("cycle");
+        def.GetInt("x").Should().Be(1);
+        def.GetInt("y").Should().Be(2);
     }
 
     [TestMethod]
@@ -157,37 +161,41 @@ public class ResolvedDefinitionTests
     {
         var install = Install(new[] { ("a.odf", "#include \"gone.odf\"\r\nx = 1"), ("b.odf", "y = 2") });
         var a = ResolvedDefinition.Resolve(install, "a.odf");
-        Assert.AreEqual(1, a.Problems.Count);
-        StringAssert.Contains(a.Problems[0], "gone.odf");
-        Assert.AreEqual(1, a.GetInt("x"));
-        Assert.AreEqual(0, ResolvedDefinition.Resolve(install, "b.odf").Problems.Count);
+        a.Problems.Count.Should().Be(1);
+        a.Problems[0].Should().Contain("gone.odf");
+        a.GetInt("x").Should().Be(1);
+        ResolvedDefinition.Resolve(install, "b.odf").Problems.Count.Should().Be(0);
     }
 
     [TestMethod]
     public void MissingDefinitionThrowsWithItsName()
     {
-        var e = Assert.ThrowsExactly<System.IO.FileNotFoundException>(() => Resolve("nope.odf", ("a.odf", "x = 1")));
-        StringAssert.Contains(e.Message, "nope.odf");
+        var e = FluentActions
+            .Invoking(() => Resolve("nope.odf", ("a.odf", "x = 1")))
+            .Should()
+            .ThrowExactly<System.IO.FileNotFoundException>()
+            .Which;
+        e.Message.Should().Contain("nope.odf");
     }
 
     [TestMethod]
     public void ABadIncludeLineStillResolvesAndIsNoted()
     {
         var def = Resolve("a.odf", ("a.odf", "#include foo.odf\r\nx = 1"));
-        Assert.AreEqual(1, def.GetInt("x"));
-        Assert.AreEqual(0, def.Problems.Count);
-        Assert.AreEqual(1, def.Notes.Count);
-        StringAssert.Contains(def.Notes[0], "line 1");
+        def.GetInt("x").Should().Be(1);
+        def.Problems.Count.Should().Be(0);
+        def.Notes.Count.Should().Be(1);
+        def.Notes[0].Should().Contain("line 1");
     }
 
     [TestMethod]
     public void UnrecognizedLinesOfAnyChainMemberAreNotedWithItsName()
     {
         var def = Resolve("b.odf", ("a.odf", "x = 1\r\ngarbage line"), ("b.odf", "#include \"a.odf\""));
-        Assert.AreEqual(0, def.Problems.Count);
-        Assert.AreEqual(1, def.Notes.Count);
-        StringAssert.Contains(def.Notes[0], "a.odf");
-        StringAssert.Contains(def.Notes[0], "line 2");
+        def.Problems.Count.Should().Be(0);
+        def.Notes.Count.Should().Be(1);
+        def.Notes[0].Should().Contain("a.odf");
+        def.Notes[0].Should().Contain("line 2");
     }
 
     [TestMethod]
@@ -198,11 +206,11 @@ public class ResolvedDefinitionTests
             ("a.odf", "x = 9")
         );
         var def = ResolvedDefinition.Resolve(install, "b.odf");
-        Assert.AreEqual(9, def.GetInt("x"));
-        Assert.AreEqual(ValueOrigin.Overridden, def.Find("x")!.Origin);
-        Assert.AreEqual("a.odf", def.Find("x")!.Source);
-        Assert.AreEqual(ValueOrigin.Own, def.Find("z")!.Origin);
-        Assert.IsFalse(def.Has("y"), "the override file replaces the archive file whole");
+        def.GetInt("x").Should().Be(9);
+        def.Find("x")!.Origin.Should().Be(ValueOrigin.Overridden);
+        def.Find("x")!.Source.Should().Be("a.odf");
+        def.Find("z")!.Origin.Should().Be(ValueOrigin.Own);
+        def.Has("y").Should().BeFalse("the override file replaces the archive file whole");
     }
 
     [TestMethod]
@@ -210,7 +218,7 @@ public class ResolvedDefinitionTests
     {
         var defs = Enumerable.Range(0, 300).Select(i => ($"d{i}.odf", $"#include \"d{i + 1}.odf\"")).ToArray();
         var def = Resolve("d0.odf", defs);
-        Assert.IsTrue(def.Problems.Count > 0);
+        (def.Problems.Count > 0).Should().BeTrue();
     }
 
     [TestMethod, Timeout(10000)]
@@ -223,8 +231,8 @@ public class ResolvedDefinitionTests
             .ToList();
         defs.Add(($"d{depth}.odf", "x = 1"));
         var def = Resolve("d0.odf", defs.ToArray());
-        Assert.AreEqual(depth + 1, def.Chain.Count);
-        Assert.AreEqual(1, def.GetInt("x"));
+        def.Chain.Count.Should().Be(depth + 1);
+        def.GetInt("x").Should().Be(1);
     }
 
     [TestMethod]
@@ -236,9 +244,9 @@ public class ResolvedDefinitionTests
             temp.MakeInstall(("assets.zfs", Encoding.Latin1.GetString(zfs)), ("startrek.zix", zix))
         );
         var def = ResolvedDefinition.Resolve(files, "a.odf");
-        Assert.AreEqual(1, def.Problems.Count);
-        StringAssert.Contains(def.Problems[0], "b.odf");
-        Assert.AreEqual(1, def.GetInt("x"));
+        def.Problems.Count.Should().Be(1);
+        def.Problems[0].Should().Contain("b.odf");
+        def.GetInt("x").Should().Be(1);
     }
 
     [TestMethod]
@@ -258,8 +266,8 @@ public class ResolvedDefinitionTests
         }
 
         var def = Resolve("root.odf", defs.ToArray());
-        Assert.AreEqual(2, def.GetInt("y"));
-        Assert.AreEqual(1, def.Chain.Count(c => c == "mid.odf"));
+        def.GetInt("y").Should().Be(2);
+        def.Chain.Count(c => c == "mid.odf").Should().Be(1);
     }
 
     [TestMethod]
@@ -280,8 +288,8 @@ public class ResolvedDefinitionTests
         }
 
         var def = Resolve("root.odf", defs.ToArray());
-        Assert.AreEqual(3, def.GetInt("z"));
-        Assert.AreEqual(1, def.Problems.Count(p => p.Contains("cycle")));
+        def.GetInt("z").Should().Be(3);
+        def.Problems.Count(p => p.Contains("cycle")).Should().Be(1);
     }
 
     // The long path enters the cycle at mid, the shallower re-walk at deep: one cycle, one line.
@@ -303,10 +311,10 @@ public class ResolvedDefinitionTests
         }
 
         var def = Resolve("root.odf", defs.ToArray());
-        CollectionAssert.AreEqual(
-            new[] { "include cycle deep.odf -> mid.odf -> deep.odf" },
-            def.Problems.Where(p => p.Contains("cycle")).ToArray()
-        );
+        def.Problems.Where(p => p.Contains("cycle"))
+            .ToArray()
+            .Should()
+            .Equal(new[] { "include cycle deep.odf -> mid.odf -> deep.odf" });
     }
 
     // Windows has no POSIX file modes; MSTest reports the test as skipped there.
@@ -330,19 +338,20 @@ public class ResolvedDefinitionTests
         catch (System.UnauthorizedAccessException) { }
 
         var def = ResolvedDefinition.Resolve(new GameFileSystem(root), "a.odf");
-        Assert.AreEqual(1, def.Problems.Count);
-        StringAssert.Contains(def.Problems[0], "x.odf");
-        Assert.AreEqual(1, def.GetInt("x"));
+        def.Problems.Count.Should().Be(1);
+        def.Problems[0].Should().Contain("x.odf");
+        def.GetInt("x").Should().Be(1);
     }
 
     [TestMethod]
     public void IndexedKeyWithOverflowingSuffixIsListedLast()
     {
         var def = Resolve("a.odf", ("a.odf", "weapon99999999999999 = c\r\nweapon2 = b\r\nweapon1 = a"));
-        CollectionAssert.AreEqual(
-            new[] { "weapon1", "weapon2", "weapon99999999999999" },
-            def.Indexed("weapon").Select(v => v.Key).ToArray()
-        );
+        def.Indexed("weapon")
+            .Select(v => v.Key)
+            .ToArray()
+            .Should()
+            .Equal(new[] { "weapon1", "weapon2", "weapon99999999999999" });
     }
 
     [TestMethod]
@@ -355,16 +364,16 @@ public class ResolvedDefinitionTests
             ("r.odf", "#include \"base.odf\""),
             ("base.odf", "x = 1\r\njunk line")
         );
-        Assert.AreEqual(1, def.Chain.Count(c => c == "base.odf"));
-        Assert.AreEqual(1, def.Notes.Count);
-        Assert.AreEqual(0, def.Problems.Count);
+        def.Chain.Count(c => c == "base.odf").Should().Be(1);
+        def.Notes.Count.Should().Be(1);
+        def.Problems.Count.Should().Be(0);
     }
 
     [TestMethod]
     public void NoteOfTheDefinitionItselfDoesNotRepeatItsName()
     {
         var notes = Resolve("a.odf", ("a.odf", "x = 1\r\ngarbage line")).Notes;
-        Assert.AreEqual("line 2: not a key = value line: garbage line", notes[0]);
+        notes[0].Should().Be("line 2: not a key = value line: garbage line");
     }
 
     [TestMethod]
@@ -373,19 +382,21 @@ public class ResolvedDefinitionTests
         var def = Resolve("a.odf", ("a.odf", "a = NaN\r\nb = Infinity\r\nc = -Infinity\r\nd = 1e999\r\ne = 1"));
         foreach (var key in new[] { "a", "b", "c", "d" })
         {
-            StringAssert.Contains(
-                Assert.ThrowsExactly<DefinitionException>(() => def.GetFloat(key)).Message,
-                $"'{key}'"
-            );
+            FluentActions
+                .Invoking(() => def.GetFloat(key))
+                .Should()
+                .ThrowExactly<DefinitionException>()
+                .Which.Message.Should()
+                .Contain($"'{key}'");
         }
 
-        Assert.AreEqual(1f, def.GetFloat("e"));
+        def.GetFloat("e").Should().Be(1f);
     }
 
     // The engine's rule, not confirmed against the game's reader: a repeated key in one file keeps its last value.
     [TestMethod]
     public void RepeatedKeyInOneFileKeepsTheLastValue() =>
-        Assert.AreEqual(2, Resolve("a.odf", ("a.odf", "x = 1\r\nx = 2")).GetInt("x"));
+        Resolve("a.odf", ("a.odf", "x = 1\r\nx = 2")).GetInt("x").Should().Be(2);
 
     // The engine's rule, not confirmed against the game's reader: includes are visited depth first, the
     // last include first, so a later include and everything it pulls in beat an earlier include's.
@@ -400,17 +411,17 @@ public class ResolvedDefinitionTests
             ("b.odf", "#include \"q.odf\"\r\nx = 2"),
             ("q.odf", "y = q")
         );
-        Assert.AreEqual(2, def.GetInt("x"));
-        Assert.AreEqual("q", def.GetString("y"));
-        Assert.AreEqual("p", def.GetString("z"));
+        def.GetInt("x").Should().Be(2);
+        def.GetString("y").Should().Be("q");
+        def.GetString("z").Should().Be("p");
     }
 
     [TestMethod]
     public void IncludeNameWithoutQuotesIncludesNothing()
     {
         var def = Resolve("c.odf", ("a.odf", "x = 1"), ("c.odf", "#include a.odf\r\ny = 2"));
-        Assert.AreEqual(2, def.GetInt("y"));
-        Assert.IsFalse(def.Has("x"));
+        def.GetInt("y").Should().Be(2);
+        def.Has("x").Should().BeFalse();
     }
 
     [TestMethod]
@@ -418,7 +429,7 @@ public class ResolvedDefinitionTests
     {
         var install = Install(new[] { ("a.odf", "x = 1") }, ("b.odf", "x = 2"), ("mods/s.odf", "x = 7"));
         var listed = DefinitionKind.Named(install, ".odf").ToArray();
-        CollectionAssert.AreEquivalent(new[] { "a.odf", "b.odf" }, listed);
+        listed.Should().BeEquivalentTo(new[] { "a.odf", "b.odf" });
         foreach (var name in listed)
         {
             ResolvedDefinition.Resolve(install, name);
@@ -444,9 +455,13 @@ public class ResolvedDefinitionTests
     public void RootDefinitionThatIsACompressedArchiveMemberThrowsItsReadFailureNotNotFound()
     {
         var install = InstallWithCompressed(("a.odf", "x = 1", 2));
-        var e = Assert.ThrowsExactly<UnsupportedFormatException>(() => ResolvedDefinition.Resolve(install, "a.odf"));
-        StringAssert.Contains(e.Message, "a.odf");
-        StringAssert.Contains(e.Message, "compressed");
+        var e = FluentActions
+            .Invoking(() => ResolvedDefinition.Resolve(install, "a.odf"))
+            .Should()
+            .ThrowExactly<UnsupportedFormatException>()
+            .Which;
+        e.Message.Should().Contain("a.odf");
+        e.Message.Should().Contain("compressed");
     }
 
     // The read failure of a root is thrown, never listed: an include that fails the same way is listed in Problems.
@@ -455,27 +470,27 @@ public class ResolvedDefinitionTests
     {
         var install = InstallWithCompressed(("b.odf", "x = 1", 2), ("a.odf", "#include \"b.odf\"\r\ny = 2", 0));
         var def = ResolvedDefinition.Resolve(install, "a.odf");
-        Assert.AreEqual(2, def.GetInt("y"));
-        Assert.AreEqual(1, def.Problems.Count);
-        StringAssert.Contains(def.Problems[0], "include 'b.odf' cannot be read (included by a.odf)");
-        Assert.AreEqual(0, def.MissingIncludes.Count);
+        def.GetInt("y").Should().Be(2);
+        def.Problems.Count.Should().Be(1);
+        def.Problems[0].Should().Contain("include 'b.odf' cannot be read (included by a.odf)");
+        def.MissingIncludes.Count.Should().Be(0);
     }
 
     [TestMethod]
     public void TheReadFailurePredicateAcceptsTheFourReadFailureTypesAndRejectsOthers()
     {
-        Assert.IsTrue(ResolvedDefinition.IsReadFailure(new System.IO.IOException()));
-        Assert.IsTrue(ResolvedDefinition.IsReadFailure(new System.IO.FileNotFoundException()));
-        Assert.IsTrue(ResolvedDefinition.IsReadFailure(new System.UnauthorizedAccessException()));
-        Assert.IsTrue(ResolvedDefinition.IsReadFailure(new OpenArmada.Formats.UnsupportedFormatException("x")));
-        Assert.IsTrue(ResolvedDefinition.IsReadFailure(new System.IO.InvalidDataException()));
-        Assert.IsFalse(ResolvedDefinition.IsReadFailure(new System.InvalidOperationException()));
+        ResolvedDefinition.IsReadFailure(new System.IO.IOException()).Should().BeTrue();
+        ResolvedDefinition.IsReadFailure(new System.IO.FileNotFoundException()).Should().BeTrue();
+        ResolvedDefinition.IsReadFailure(new System.UnauthorizedAccessException()).Should().BeTrue();
+        ResolvedDefinition.IsReadFailure(new OpenArmada.Formats.UnsupportedFormatException("x")).Should().BeTrue();
+        ResolvedDefinition.IsReadFailure(new System.IO.InvalidDataException()).Should().BeTrue();
+        ResolvedDefinition.IsReadFailure(new System.InvalidOperationException()).Should().BeFalse();
     }
 
     [TestMethod]
     public void NameWithWindows1252CharacterKeepsIt()
     {
         var install = new GameFileSystem(temp.MakeInstall(("addon/a.odf", "name = \"Kahless\u0092 Ship\"")));
-        Assert.AreEqual("Kahless’ Ship", ResolvedDefinition.Resolve(install, "a.odf").GetString("name"));
+        ResolvedDefinition.Resolve(install, "a.odf").GetString("name").Should().Be("Kahless’ Ship");
     }
 }

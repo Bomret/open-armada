@@ -2,6 +2,7 @@ using System;
 using System.IO;
 using System.Linq;
 using System.Text.RegularExpressions;
+using AwesomeAssertions;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
 namespace OpenArmada.Tests;
@@ -44,6 +45,6 @@ public class PlacedTeamReadTests
             .Select(l => $"{l.File}:{l.Line}: {l.Text}")
             .ToList();
 
-        Assert.AreEqual(0, reads.Count, string.Join("\n", reads));
+        reads.Count.Should().Be(0, string.Join("\n", reads));
     }
 }

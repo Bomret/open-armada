@@ -3,8 +3,9 @@
 # are unchanged:
 #   sh tools/play-run.sh <stem> (--layout <file> | --map <map>) --fps <n> [--fresh]
 # The input hash covers the content and path of every tracked or untracked, not ignored file under src/ and
-# scenes/, the project files (project.godot, OpenArmada.csproj, global.json, Directory.Build.props), the play
-# script, the layout's content, the map name, the fps, the Godot version and the ARMADA_DIR path. A result is
+# scenes/, the project files (project.godot, OpenArmada.csproj, global.json, Directory.Build.props,
+# Directory.Packages.props), the play script, the layout's content, the map name, the fps, the Godot version and
+# the ARMADA_DIR path. A result is
 # stored in play-out/.cache/<hash>/ only for exit status 0 or 1. Each call past the argument checks appends
 # one line to play-out/runs.log. Bad arguments exit 2 and leave no trace. Calls for one stem run one at a time
 # through the lock play-out/.lock-<stem>, which holds the owner's pid, created there exclusively: a call waits on a
@@ -149,7 +150,7 @@ hash=$(
     done >"$list"
     [ -s "$list" ] && git hash-object --stdin-paths <"$list" | paste -d ' ' "$list" -
     rm -f "$list"
-    for f in project.godot OpenArmada.csproj global.json Directory.Build.props; do
+    for f in project.godot OpenArmada.csproj global.json Directory.Build.props Directory.Packages.props; do
       if [ -f "$f" ]; then echo "$f $(git hash-object -- "$f")"; else echo "$f missing"; fi
     done
     echo "script $(git hash-object -- "$script")"

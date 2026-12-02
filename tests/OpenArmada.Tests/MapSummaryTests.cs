@@ -1,6 +1,7 @@
 using System.Linq;
 using System.Numerics;
 using System.Text;
+using AwesomeAssertions;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using OpenArmada.Assets;
 using OpenArmada.Sandbox;
@@ -65,40 +66,40 @@ public class MapSummaryTests
     public void WarshipsOnTwoTeamsMakeCombatPossibleAtStart()
     {
         var s = Summary([("fbattle", 1), ("fbattle", 2)]);
-        Assert.AreEqual("t1, t2", Line(s, "Teams with a warship"));
-        Assert.AreEqual("yes", Line(s, "Combat at start"));
+        Line(s, "Teams with a warship").Should().Be("t1, t2");
+        Line(s, "Combat at start").Should().Be("yes");
     }
 
     [TestMethod]
     public void WarshipsOnOneTeamMakeNoCombatAtStart()
     {
         var s = Summary([("fbattle", 1), ("fbattle", 1), ("fconst", 2)]);
-        Assert.AreEqual("t1", Line(s, "Teams with a warship"));
-        Assert.AreEqual("no", Line(s, "Combat at start"));
+        Line(s, "Teams with a warship").Should().Be("t1");
+        Line(s, "Combat at start").Should().Be("no");
     }
 
     [TestMethod]
     public void ATeamZeroWarshipNeverMakesCombatPossible()
     {
         var s = Summary([("fbattle", 0), ("fbattle", 1)]);
-        Assert.AreEqual("t1", Line(s, "Teams with a warship"));
-        Assert.AreEqual("no", Line(s, "Combat at start"));
+        Line(s, "Teams with a warship").Should().Be("t1");
+        Line(s, "Combat at start").Should().Be("no");
     }
 
     [TestMethod]
     public void ATeamHoldingOnlyAnUnresolvedClassMakesCombatUnknown()
     {
         var s = Summary([("fbattle", 1), ("gone", 2)]);
-        Assert.AreEqual("unknown", Line(s, "Combat at start"));
-        Assert.AreEqual("gone", Line(s, "Unresolved classes"));
-        Assert.IsTrue(s.HasUnresolved);
+        Line(s, "Combat at start").Should().Be("unknown");
+        Line(s, "Unresolved classes").Should().Be("gone");
+        s.HasUnresolved.Should().BeTrue();
     }
 
     [TestMethod]
     public void AStationOnACombatHullAndAConstructionShipAreNoWarships()
     {
         var s = Summary([("fbase", 1), ("fconst", 2), ("mnebula", 3)]);
-        Assert.AreEqual("none", Line(s, "Teams with a warship"));
+        Line(s, "Teams with a warship").Should().Be("none");
     }
 
     [TestMethod]
@@ -113,7 +114,7 @@ public class MapSummaryTests
             ("addon/kship.odf", $"#include \"{include}\"\r\n" + Physics),
             ("odf/battle.odf", "hull = 1")
         );
-        Assert.AreEqual("t1", Line(s, "Teams with a warship"));
+        Line(s, "Teams with a warship").Should().Be("t1");
     }
 
     [TestMethod]
@@ -123,32 +124,32 @@ public class MapSummaryTests
     public void AClassWithAChainFaultOrAnUnclassifiableDefinitionIsUnresolved(string odf)
     {
         var s = Summary([("bad", 1)], Mdf2, ("addon/bad.odf", odf));
-        Assert.AreEqual("bad", Line(s, "Unresolved classes"));
-        Assert.IsTrue(s.HasUnresolved);
+        Line(s, "Unresolved classes").Should().Be("bad");
+        s.HasUnresolved.Should().BeTrue();
     }
 
     [TestMethod]
     public void AMapWithoutUnresolvedClassesHasNoUnresolvedLine()
     {
         var s = Summary([("fbattle", 1)]);
-        Assert.IsFalse(s.Lines.Any(l => l.StartsWith("Unresolved classes")));
-        Assert.IsFalse(s.HasUnresolved);
+        s.Lines.Any(l => l.StartsWith("Unresolved classes")).Should().BeFalse();
+        s.HasUnresolved.Should().BeFalse();
     }
 
     [TestMethod]
     public void AMapWithAnMdfIsMultiplayerWithItsStartCount()
     {
         var s = Summary([("fbattle", 1)]);
-        Assert.AreEqual("multiplayer", Line(s, "Group"));
-        Assert.AreEqual("2", Line(s, "Start positions"));
+        Line(s, "Group").Should().Be("multiplayer");
+        Line(s, "Start positions").Should().Be("2");
     }
 
     [TestMethod]
     public void AMapWithoutAnMdfIsACampaignOrOtherMapWithNoStartPositions()
     {
         var s = Summary([("fbattle", 1)], mdf: null);
-        Assert.AreEqual("campaign and other", Line(s, "Group"));
-        Assert.AreEqual("none", Line(s, "Start positions"));
+        Line(s, "Group").Should().Be("campaign and other");
+        Line(s, "Start positions").Should().Be("none");
     }
 
     static string Starts(int n) =>
@@ -158,10 +159,10 @@ public class MapSummaryTests
     public void TeamEightObjectsAreMonsterUnitsBelowEightStartPositions()
     {
         (string, int)[] objects = [("fbattle", 0), ("fconst", 8), ("fconst", 8), ("mnebula", 0)];
-        Assert.AreEqual("t0: fbattle; t8: fconst ×2", Line(Summary(objects, Starts(7)), "Neutral and monster units"));
-        Assert.AreEqual("t0: fbattle; t8: fconst ×2", Line(Summary(objects, mdf: null), "Neutral and monster units"));
-        Assert.AreEqual("t0: fbattle", Line(Summary(objects, Starts(8)), "Neutral and monster units"));
-        Assert.AreEqual("none", Line(Summary([("mnebula", 0)]), "Neutral and monster units"));
+        Line(Summary(objects, Starts(7)), "Neutral and monster units").Should().Be("t0: fbattle; t8: fconst ×2");
+        Line(Summary(objects, mdf: null), "Neutral and monster units").Should().Be("t0: fbattle; t8: fconst ×2");
+        Line(Summary(objects, Starts(8)), "Neutral and monster units").Should().Be("t0: fbattle");
+        Line(Summary([("mnebula", 0)]), "Neutral and monster units").Should().Be("none");
     }
 
     [TestMethod]
@@ -169,10 +170,7 @@ public class MapSummaryTests
     {
         var s = Summary([("mnebula", 0), ("fconst", 2), ("fbattle", 2), ("fbattle", 2)]);
         var at = s.Lines.ToList().IndexOf("Objects per team:");
-        CollectionAssert.AreEqual(
-            new[] { "  t0 (1): mnebula", "  t2 (3): fbattle ×2, fconst" },
-            s.Lines.Skip(at + 1).ToArray()
-        );
+        s.Lines.Skip(at + 1).ToArray().Should().Equal(new[] { "  t0 (1): mnebula", "  t2 (3): fbattle ×2, fconst" });
     }
 
     [TestMethod]
@@ -184,13 +182,13 @@ public class MapSummaryTests
             ("addon/mbaku.odf", "x = 1"),
             ("addon/mafield.odf", "x = 1")
         );
-        Assert.AreEqual("  t0 (4): mafield, Mbaku ×2, mnebula", s.Lines[^1]);
+        s.Lines[^1].Should().Be("  t0 (4): mafield, Mbaku ×2, mnebula");
     }
 
     [TestMethod]
     public void TeamEightCountsTowardCombatLikeAnyTeam()
     {
         var s = Summary([("fbattle", 1), ("fbattle", 8)]);
-        Assert.AreEqual("yes", Line(s, "Combat at start"));
+        Line(s, "Combat at start").Should().Be("yes");
     }
 }

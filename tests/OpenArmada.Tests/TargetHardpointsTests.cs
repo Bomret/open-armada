@@ -1,4 +1,5 @@
 using System.Linq;
+using AwesomeAssertions;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using OpenArmada.Formats;
 using OpenArmada.Sandbox;
@@ -24,17 +25,17 @@ public class TargetHardpointsTests
             ]
         );
         var (kept, missing) = TargetHardpoints.Keep(profile, Model("HP01", "hp02"));
-        CollectionAssert.AreEqual(new[] { "hp01", "hp02" }, kept.Systems[0].TargetHardpoints.ToArray());
-        CollectionAssert.AreEqual(new[] { "hp02" }, kept.Systems[1].TargetHardpoints.ToArray());
-        CollectionAssert.AreEqual(new[] { "hp09" }, missing.ToArray());
+        kept.Systems[0].TargetHardpoints.ToArray().Should().Equal(new[] { "hp01", "hp02" });
+        kept.Systems[1].TargetHardpoints.ToArray().Should().Equal(new[] { "hp02" });
+        missing.ToArray().Should().Equal(new[] { "hp09" });
     }
 
     [TestMethod]
     public void AModelWithEveryHardpointOrNoModelLeavesTheProfileAsItIs()
     {
         var profile = Profile(systems: [Sys("Engines", targetHardpoints: ["hp01"])]);
-        Assert.AreSame(profile, TargetHardpoints.Keep(profile, Model("hp01")).Profile);
-        Assert.AreSame(profile, TargetHardpoints.Keep(profile, null).Profile);
-        Assert.AreEqual(0, TargetHardpoints.Keep(profile, null).Missing.Count);
+        TargetHardpoints.Keep(profile, Model("hp01")).Profile.Should().BeSameAs(profile);
+        TargetHardpoints.Keep(profile, null).Profile.Should().BeSameAs(profile);
+        TargetHardpoints.Keep(profile, null).Missing.Count.Should().Be(0);
     }
 }

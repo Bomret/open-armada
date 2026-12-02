@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text;
+using AwesomeAssertions;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using OpenArmada.Formats;
 
@@ -24,27 +25,30 @@ public class InterfaceBinaryFormatTests
     public void SettingsListTheirLinesInOrderIncludingNone()
     {
         var s = SettingsFile.Read("m.set", Encoding.ASCII.GetBytes("fed1.bzn\r\nnone \r\nfed2.bzn"));
-        CollectionAssert.AreEqual(new[] { "fed1.bzn", "none", "fed2.bzn" }, s.Entries.Select(e => e.Text).ToArray());
-        Assert.AreEqual(2, s.Entries[1].Line);
-        Assert.AreEqual(0, s.Notes.Count);
+        s.Entries.Select(e => e.Text).ToArray().Should().Equal(new[] { "fed1.bzn", "none", "fed2.bzn" });
+        s.Entries[1].Line.Should().Be(2);
+        s.Notes.Count.Should().Be(0);
     }
 
     [TestMethod]
     public void SettingsLineThatIsNeitherAMissionNorNoneIsANote()
     {
         var s = SettingsFile.Read("m.set", Encoding.ASCII.GetBytes("fed1.bzn\nwhat is this\n"));
-        Assert.AreEqual(2, s.Entries.Count);
-        StringAssert.StartsWith(s.Notes.Single(), "m.set:2:");
+        s.Entries.Count.Should().Be(2);
+        s.Notes.Single().Should().StartWith("m.set:2:");
     }
 
     [TestMethod]
     public void BinarySettingsAreUnsupportedNotCorrupt() =>
-        Assert.ThrowsExactly<UnsupportedFormatException>(() =>
-            SettingsFile.Read(
-                "shell.set",
-                U32(0, 0, 0, 1).Concat(Encoding.ASCII.GetBytes("Player")).Concat(new byte[10]).ToArray()
+        FluentActions
+            .Invoking(() =>
+                SettingsFile.Read(
+                    "shell.set",
+                    U32(0, 0, 0, 1).Concat(Encoding.ASCII.GetBytes("Player")).Concat(new byte[10]).ToArray()
+                )
             )
-        );
+            .Should()
+            .ThrowExactly<UnsupportedFormatException>();
 
     [TestMethod]
     [DataRow((byte)8)]
@@ -52,10 +56,12 @@ public class InterfaceBinaryFormatTests
     [DataRow((byte)31)]
     public void SettingsWithAControlByteOutsideTheWhitespaceSetAreUnsupported(byte control)
     {
-        var e = Assert.ThrowsExactly<UnsupportedFormatException>(() =>
-            SettingsFile.Read("s.set", Encoding.ASCII.GetBytes("fed1.bzn").Append(control).ToArray())
-        );
-        StringAssert.Contains(e.Message, "s.set");
+        var e = FluentActions
+            .Invoking(() => SettingsFile.Read("s.set", Encoding.ASCII.GetBytes("fed1.bzn").Append(control).ToArray()))
+            .Should()
+            .ThrowExactly<UnsupportedFormatException>()
+            .Which;
+        e.Message.Should().Contain("s.set");
     }
 
     [TestMethod]
@@ -64,15 +70,15 @@ public class InterfaceBinaryFormatTests
     public void SettingsWithATabOrCarriageReturnRead(byte control)
     {
         var s = SettingsFile.Read("s.set", Encoding.ASCII.GetBytes("fed1.bzn").Append(control).ToArray());
-        Assert.AreEqual("fed1.bzn", s.Entries.Single().Text);
+        s.Entries.Single().Text.Should().Be("fed1.bzn");
     }
 
     [TestMethod]
     public void EmptySettingsFileReadsWithNoEntries()
     {
         var s = SettingsFile.Read("s.set", []);
-        Assert.AreEqual(0, s.Entries.Count);
-        Assert.AreEqual(0, s.Notes.Count);
+        s.Entries.Count.Should().Be(0);
+        s.Notes.Count.Should().Be(0);
     }
 
     // --- fonts ---
@@ -115,59 +121,84 @@ public class InterfaceBinaryFormatTests
     public void FontDecodesGlyphsByCode()
     {
         var f = BitmapFont.Read("f.fnt", Font());
-        Assert.AreEqual(2, f.Height);
-        Assert.AreEqual(256, f.Glyphs.Count);
+        f.Height.Should().Be(2);
+        f.Glyphs.Count.Should().Be(256);
         var a = f.Glyphs[65];
-        Assert.AreEqual(3, a.Width);
-        CollectionAssert.AreEqual(new byte[] { 0, 255, 255, 255, 255, 0 }, a.Pixels);
-        Assert.AreEqual(255, f.Transparent);
-        Assert.AreEqual(0, f.Glyphs[66].Width);
+        a.Width.Should().Be(3);
+        a.Pixels.Should().Equal(new byte[] { 0, 255, 255, 255, 255, 0 });
+        f.Transparent.Should().Be(255);
+        f.Glyphs[66].Width.Should().Be(0);
     }
 
     [TestMethod]
     public void FontWithMoreGlyphsThanOneByteHoldsIsUnsupported() =>
-        Assert.ThrowsExactly<UnsupportedFormatException>(() => BitmapFont.Read("j.fnt", Font(count: 300)));
+        FluentActions
+            .Invoking(() => BitmapFont.Read("j.fnt", Font(count: 300)))
+            .Should()
+            .ThrowExactly<UnsupportedFormatException>();
 
     [TestMethod]
     public void FontWithACorruptGlyphCountIsCorruptNotUnsupported()
     {
-        Assert.ThrowsExactly<InvalidDataException>(() => BitmapFont.Read("f.fnt", Font(count: 0)));
-        Assert.ThrowsExactly<InvalidDataException>(() =>
-            BitmapFont.Read("f.fnt", U32(0x2e31, 0xFFFFFFF0, 2, 0xff).Concat(new byte[64]).ToArray())
-        );
+        FluentActions
+            .Invoking(() => BitmapFont.Read("f.fnt", Font(count: 0)))
+            .Should()
+            .ThrowExactly<InvalidDataException>();
+        FluentActions
+            .Invoking(() => BitmapFont.Read("f.fnt", U32(0x2e31, 0xFFFFFFF0, 2, 0xff).Concat(new byte[64]).ToArray()))
+            .Should()
+            .ThrowExactly<InvalidDataException>();
     }
 
     [TestMethod]
     public void TruncatedFontIsCorrupt() =>
-        Assert.ThrowsExactly<InvalidDataException>(() => BitmapFont.Read("f.fnt", Font(truncate: 3)));
+        FluentActions
+            .Invoking(() => BitmapFont.Read("f.fnt", Font(truncate: 3)))
+            .Should()
+            .ThrowExactly<InvalidDataException>();
 
     [TestMethod]
     public void FontTallerThan64IsCorrupt()
     {
-        var e = Assert.ThrowsExactly<InvalidDataException>(() => BitmapFont.Read("f.fnt", Font(height: 65)));
-        StringAssert.Contains(e.Message, "f.fnt");
-        Assert.AreEqual(64, BitmapFont.Read("f.fnt", Font(height: 64, aWidth: 0)).Height);
+        var e = FluentActions
+            .Invoking(() => BitmapFont.Read("f.fnt", Font(height: 65)))
+            .Should()
+            .ThrowExactly<InvalidDataException>()
+            .Which;
+        e.Message.Should().Contain("f.fnt");
+        BitmapFont.Read("f.fnt", Font(height: 64, aWidth: 0)).Height.Should().Be(64);
     }
 
     [TestMethod]
     public void FontWithAGlyphWiderThan64IsCorrupt()
     {
-        var e = Assert.ThrowsExactly<InvalidDataException>(() => BitmapFont.Read("f.fnt", Font(aWidth: 65)));
-        StringAssert.Contains(e.Message, "glyph 65");
-        Assert.AreEqual(64, BitmapFont.Read("f.fnt", Font(aWidth: 64)).Glyphs[65].Width);
+        var e = FluentActions
+            .Invoking(() => BitmapFont.Read("f.fnt", Font(aWidth: 65)))
+            .Should()
+            .ThrowExactly<InvalidDataException>()
+            .Which;
+        e.Message.Should().Contain("glyph 65");
+        BitmapFont.Read("f.fnt", Font(aWidth: 64)).Glyphs[65].Width.Should().Be(64);
     }
 
     [TestMethod]
     public void FontWithAPixelRunPastTheEndIsCorrupt()
     {
-        var e = Assert.ThrowsExactly<InvalidDataException>(() => BitmapFont.Read("f.fnt", Font(lastWidth: 64)));
-        StringAssert.Contains(e.Message, "glyph 255");
-        StringAssert.Contains(e.Message, "runs past the end of the file");
+        var e = FluentActions
+            .Invoking(() => BitmapFont.Read("f.fnt", Font(lastWidth: 64)))
+            .Should()
+            .ThrowExactly<InvalidDataException>()
+            .Which;
+        e.Message.Should().Contain("glyph 255");
+        e.Message.Should().Contain("runs past the end of the file");
     }
 
     [TestMethod]
     public void FontWithoutItsVersionIsCorrupt() =>
-        Assert.ThrowsExactly<InvalidDataException>(() => BitmapFont.Read("f.fnt", new byte[40]));
+        FluentActions
+            .Invoking(() => BitmapFont.Read("f.fnt", new byte[40]))
+            .Should()
+            .ThrowExactly<InvalidDataException>();
 
     // --- cursors ---
 
@@ -243,11 +274,12 @@ public class InterfaceBinaryFormatTests
     {
         foreach (var size in new uint[] { 0xFFFFFF00, 0x7FFFFFF0, 39, 5000 })
         {
-            var e = Assert.ThrowsExactly<InvalidDataException>(
-                () => CursorImage.Read("c.cur", Cursor(headerSize: size)),
-                $"header size {size}"
-            );
-            StringAssert.Contains(e.Message, "c.cur");
+            var e = FluentActions
+                .Invoking(() => CursorImage.Read("c.cur", Cursor(headerSize: size)))
+                .Should()
+                .ThrowExactly<InvalidDataException>($"header size {size}")
+                .Which;
+            e.Message.Should().Contain("c.cur");
         }
     }
 
@@ -256,11 +288,13 @@ public class InterfaceBinaryFormatTests
     [TestMethod]
     public void CursorWithAHighBitColorCountIsCutOffNotAnIndexError()
     {
-        var e = Assert.ThrowsExactly<InvalidDataException>(() =>
-            CursorImage.Read("c.cur", Cursor(rows: 1, colorCount: 0xFFFFFFF0))
-        );
-        StringAssert.Contains(e.Message, "c.cur");
-        StringAssert.Contains(e.Message, "image data is cut off");
+        var e = FluentActions
+            .Invoking(() => CursorImage.Read("c.cur", Cursor(rows: 1, colorCount: 0xFFFFFFF0)))
+            .Should()
+            .ThrowExactly<InvalidDataException>()
+            .Which;
+        e.Message.Should().Contain("c.cur");
+        e.Message.Should().Contain("image data is cut off");
     }
 
     [TestMethod]
@@ -268,75 +302,96 @@ public class InterfaceBinaryFormatTests
     {
         foreach (var count in new uint[] { 0, 257, 0x80000000, 0xFFFFFFFF })
         {
-            var e = Assert.ThrowsExactly<InvalidDataException>(
-                () => CursorImage.Read("c.cur", Cursor(rows: 1, colorCount: count)),
-                $"count {count}"
-            );
-            StringAssert.Contains(e.Message, "image data is cut off");
+            var e = FluentActions
+                .Invoking(() => CursorImage.Read("c.cur", Cursor(rows: 1, colorCount: count)))
+                .Should()
+                .ThrowExactly<InvalidDataException>($"count {count}")
+                .Which;
+            e.Message.Should().Contain("image data is cut off");
         }
 
-        Assert.AreEqual(2, CursorImage.Read("c.cur", Cursor(rows: 1, colorCount: 2)).Width);
+        CursorImage.Read("c.cur", Cursor(rows: 1, colorCount: 2)).Width.Should().Be(2);
     }
 
     [TestMethod]
     public void CursorShorterThanItsFirstEntryIsCorrupt()
     {
-        var e = Assert.ThrowsExactly<InvalidDataException>(() =>
-            CursorImage.Read("c.cur", Cursor().Take(21).ToArray())
-        );
-        StringAssert.Contains(e.Message, "c.cur");
-        StringAssert.Contains(e.Message, "cut off before the first image entry");
+        var e = FluentActions
+            .Invoking(() => CursorImage.Read("c.cur", Cursor().Take(21).ToArray()))
+            .Should()
+            .ThrowExactly<InvalidDataException>()
+            .Which;
+        e.Message.Should().Contain("c.cur");
+        e.Message.Should().Contain("cut off before the first image entry");
     }
 
     [TestMethod]
     public void CursorWithNoImagesIsCorrupt()
     {
-        var e = Assert.ThrowsExactly<InvalidDataException>(() => CursorImage.Read("c.cur", Cursor(images: 0)));
-        StringAssert.Contains(e.Message, "c.cur");
-        StringAssert.Contains(e.Message, "no images");
+        var e = FluentActions
+            .Invoking(() => CursorImage.Read("c.cur", Cursor(images: 0)))
+            .Should()
+            .ThrowExactly<InvalidDataException>()
+            .Which;
+        e.Message.Should().Contain("c.cur");
+        e.Message.Should().Contain("no images");
     }
 
     [TestMethod]
     public void CursorWhoseBitmapSizeDiffersFromItsDirectoryEntryIsCorrupt()
     {
-        var e = Assert.ThrowsExactly<InvalidDataException>(() => CursorImage.Read("c.cur", Cursor(dibWidth: 3)));
-        StringAssert.Contains(e.Message, "c.cur");
-        StringAssert.Contains(e.Message, "image size differs from its directory entry");
+        var e = FluentActions
+            .Invoking(() => CursorImage.Read("c.cur", Cursor(dibWidth: 3)))
+            .Should()
+            .ThrowExactly<InvalidDataException>()
+            .Which;
+        e.Message.Should().Contain("c.cur");
+        e.Message.Should().Contain("image size differs from its directory entry");
     }
 
     [TestMethod]
     public void CursorPixelPastItsPaletteIsCorrupt()
     {
-        var e = Assert.ThrowsExactly<InvalidDataException>(() => CursorImage.Read("c.cur", Cursor(pixelIndex: 2)));
-        StringAssert.Contains(e.Message, "c.cur");
-        StringAssert.Contains(e.Message, "palette index 2 of 2");
+        var e = FluentActions
+            .Invoking(() => CursorImage.Read("c.cur", Cursor(pixelIndex: 2)))
+            .Should()
+            .ThrowExactly<InvalidDataException>()
+            .Which;
+        e.Message.Should().Contain("c.cur");
+        e.Message.Should().Contain("palette index 2 of 2");
     }
 
     [TestMethod]
     public void CursorWithACutOffMaskIsCorrupt()
     {
-        var e = Assert.ThrowsExactly<InvalidDataException>(() => CursorImage.Read("c.cur", Cursor(truncate: 4)));
-        StringAssert.Contains(e.Message, "c.cur");
-        StringAssert.Contains(e.Message, "image data is cut off");
+        var e = FluentActions
+            .Invoking(() => CursorImage.Read("c.cur", Cursor(truncate: 4)))
+            .Should()
+            .ThrowExactly<InvalidDataException>()
+            .Which;
+        e.Message.Should().Contain("c.cur");
+        e.Message.Should().Contain("image data is cut off");
     }
 
     [TestMethod]
     public void CompressedCursorIsUnsupported()
     {
-        var e = Assert.ThrowsExactly<UnsupportedFormatException>(() =>
-            CursorImage.Read("c.cur", Cursor(compression: 1))
-        );
-        StringAssert.Contains(e.Message, "c.cur");
-        StringAssert.Contains(e.Message, "only uncompressed 8-bit is decoded");
+        var e = FluentActions
+            .Invoking(() => CursorImage.Read("c.cur", Cursor(compression: 1)))
+            .Should()
+            .ThrowExactly<UnsupportedFormatException>()
+            .Which;
+        e.Message.Should().Contain("c.cur");
+        e.Message.Should().Contain("only uncompressed 8-bit is decoded");
     }
 
     [TestMethod]
     public void CursorSizeByteOfZeroReadsAs256()
     {
         var wide = CursorImage.Read("c.cur", Cursor(width: 256, rows: 1));
-        Assert.AreEqual((256, 1), (wide.Width, wide.Height));
+        ((wide.Width, wide.Height)).Should().Be((256, 1));
         var tall = CursorImage.Read("c.cur", Cursor(rows: 256));
-        Assert.AreEqual((2, 256), (tall.Width, tall.Height));
+        ((tall.Width, tall.Height)).Should().Be((2, 256));
     }
 
     [TestMethod]
@@ -346,46 +401,55 @@ public class InterfaceBinaryFormatTests
             ("cursors/bad.cur", Encoding.Latin1.GetString(Cursor(rows: 1, colorCount: 0xFFFFFFF0)))
         );
         using var log = new CapturedLog();
-        Assert.AreEqual(1, OpenArmada.Assets.AssetCheck.Run(game, [new OpenArmada.Assets.CursorKind()]));
+        OpenArmada.Assets.AssetCheck.Run(game, [new OpenArmada.Assets.CursorKind()]).Should().Be(1);
         var fails = log.Lines.Where(l => l.Contains("FAIL cursors/")).ToList();
-        Assert.AreEqual(1, fails.Count, log.Text);
-        StringAssert.Contains(fails[0], "cursors/bad.cur");
-        StringAssert.Contains(fails[0], "image data is cut off");
+        fails.Count.Should().Be(1, log.Text);
+        fails[0].Should().Contain("cursors/bad.cur");
+        fails[0].Should().Contain("image data is cut off");
     }
 
     [TestMethod]
     public void CursorWithSeveralImagesNotesThatOnlyTheFirstIsRead()
     {
         var c = CursorImage.Read("c.cur", Cursor(twoImages: true));
-        StringAssert.Contains(c.Notes.Single(), "2 images");
-        Assert.AreEqual(0, CursorImage.Read("c.cur", Cursor()).Notes.Count);
+        c.Notes.Single().Should().Contain("2 images");
+        CursorImage.Read("c.cur", Cursor()).Notes.Count.Should().Be(0);
     }
 
     [TestMethod]
     public void CursorHotspotOutsideTheImageIsANote() =>
-        StringAssert.Contains(CursorImage.Read("c.cur", Cursor(hotX: 5)).Notes.Single(), "hotspot");
+        CursorImage.Read("c.cur", Cursor(hotX: 5)).Notes.Single().Should().Contain("hotspot");
 
     [TestMethod]
     public void CursorDecodesPixelsMaskAndHotspot()
     {
         var c = CursorImage.Read("c.cur", Cursor());
-        Assert.AreEqual((2, 2, 1, 0), (c.Width, c.Height, c.HotspotX, c.HotspotY));
+        ((c.Width, c.Height, c.HotspotX, c.HotspotY)).Should().Be((2, 2, 1, 0));
         // csharpier-ignore
-        CollectionAssert.AreEqual(new byte[]
+        c.Rgba.Should().Equal(new byte[]
         {
             255, 0, 0, 255,  255, 0, 0, 0,   // top row: red, red but transparent
             0, 0, 255, 255,  255, 0, 0, 255, // bottom row: blue, red
-        }, c.Rgba);
+        });
     }
 
     [TestMethod]
     public void CursorOfAnotherDepthIsUnsupported() =>
-        Assert.ThrowsExactly<UnsupportedFormatException>(() => CursorImage.Read("c.cur", Cursor(bits: 24)));
+        FluentActions
+            .Invoking(() => CursorImage.Read("c.cur", Cursor(bits: 24)))
+            .Should()
+            .ThrowExactly<UnsupportedFormatException>();
 
     [TestMethod]
     public void IconIsNotACursorAndTruncationIsCorrupt()
     {
-        Assert.ThrowsExactly<InvalidDataException>(() => CursorImage.Read("c.cur", Cursor(type: 1)));
-        Assert.ThrowsExactly<InvalidDataException>(() => CursorImage.Read("c.cur", Cursor().Take(60).ToArray()));
+        FluentActions
+            .Invoking(() => CursorImage.Read("c.cur", Cursor(type: 1)))
+            .Should()
+            .ThrowExactly<InvalidDataException>();
+        FluentActions
+            .Invoking(() => CursorImage.Read("c.cur", Cursor().Take(60).ToArray()))
+            .Should()
+            .ThrowExactly<InvalidDataException>();
     }
 }

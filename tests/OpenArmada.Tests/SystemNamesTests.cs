@@ -1,3 +1,4 @@
+using AwesomeAssertions;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using OpenArmada.Formats;
 using OpenArmada.Sandbox;
@@ -15,12 +16,12 @@ public class SystemNamesTests
     [DataRow(HitLocation.Sensors)]
     public void TheSystemAtTheIndexOfAHitLocationIsNamedAfterIt(HitLocation location)
     {
-        Assert.AreEqual(location.ToString(), SystemNames.All[(int)location]);
+        SystemNames.All[(int)location].Should().Be(location.ToString());
     }
 
     [TestMethod]
     public void ThereIsOneNameForEachShipSystemLocation()
     {
-        Assert.AreEqual((int)HitLocation.Hull, SystemNames.All.Length);
+        SystemNames.All.Length.Should().Be((int)HitLocation.Hull);
     }
 }

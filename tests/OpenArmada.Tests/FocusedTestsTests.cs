@@ -4,6 +4,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Text.RegularExpressions;
+using AwesomeAssertions;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
 namespace OpenArmada.Tests;
@@ -46,7 +47,7 @@ public sealed class FocusedTestsTests
             using var process = Process.Start(info)!;
             process.StandardOutput.ReadToEnd();
             process.WaitForExit();
-            Assert.AreEqual(0, process.ExitCode);
+            process.ExitCode.Should().Be(0);
 
             return File.Exists(args) ? File.ReadAllLines(args) : [];
         }
@@ -78,16 +79,13 @@ public sealed class FocusedTestsTests
     {
         var classes = DeclaredClasses(file);
         // A [TestClass] the oracle cannot parse would yield no name here and in the script alike.
-        Assert.AreEqual(
-            Regex.Matches(Source(file), @"^[ \t]*\[TestClass\]", RegexOptions.Multiline).Count,
-            classes.Length
-        );
+        classes.Length.Should().Be(Regex.Matches(Source(file), @"^[ \t]*\[TestClass\]", RegexOptions.Multiline).Count);
         var expected =
             classes.Length == 0
                 ? Unit
                 : $"({string.Join("|", classes.Select(c => $"FullyQualifiedName~OpenArmada.Tests.{c}."))})&{Unit}";
 
-        Assert.AreEqual(expected, Filter(Dotnet($"tests/OpenArmada.Tests/{file}")));
+        Filter(Dotnet($"tests/OpenArmada.Tests/{file}")).Should().Be(expected);
     }
 
     [TestMethod]
@@ -96,16 +94,15 @@ public sealed class FocusedTestsTests
         var filtered = Dotnet("tests/OpenArmada.Tests/FocusedTestsTests.cs");
         var index = Array.IndexOf(filtered, "--ignore-exit-code");
 
-        Assert.IsTrue(index >= 0 && filtered[index + 1] == "8", "the class-filtered run lacks --ignore-exit-code 8");
-        CollectionAssert.DoesNotContain(Dotnet("src/Anything.cs"), "--ignore-exit-code");
+        (index >= 0 && filtered[index + 1] == "8").Should().BeTrue("the class-filtered run lacks --ignore-exit-code 8");
+        Dotnet("src/Anything.cs").Should().NotContain("--ignore-exit-code");
     }
 
     [TestMethod]
-    public void AnOnlyMarkdownChangeRunsNoTest() =>
-        CollectionAssert.AreEqual(Array.Empty<string>(), Dotnet("README.md"));
+    public void AnOnlyMarkdownChangeRunsNoTest() => Dotnet("README.md").Should().Equal(Array.Empty<string>());
 
     [TestMethod]
-    public void ANonTestSourcePathRunsEveryUnitTest() => Assert.AreEqual(Unit, Filter(Dotnet("src/Anything.cs")));
+    public void ANonTestSourcePathRunsEveryUnitTest() => Filter(Dotnet("src/Anything.cs")).Should().Be(Unit);
 
     [TestMethod]
     public void AFileWithSeveralTestClassesSelectsEach()
@@ -125,10 +122,11 @@ public sealed class FocusedTestsTests
                     + "[TestClass]\n// class Other\npublic class SecondTests\n{\n}\n"
             );
 
-            Assert.AreEqual(
-                $"(FullyQualifiedName~OpenArmada.Tests.FirstTests.|FullyQualifiedName~OpenArmada.Tests.SecondTests.)&{Unit}",
-                Filter(Dotnet(dir.FullName, ["tests/OpenArmada.Tests/TwoTests.cs"]))
-            );
+            Filter(Dotnet(dir.FullName, ["tests/OpenArmada.Tests/TwoTests.cs"]))
+                .Should()
+                .Be(
+                    $"(FullyQualifiedName~OpenArmada.Tests.FirstTests.|FullyQualifiedName~OpenArmada.Tests.SecondTests.)&{Unit}"
+                );
         }
         finally
         {

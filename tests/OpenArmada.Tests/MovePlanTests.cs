@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
 using System.Text.RegularExpressions;
+using AwesomeAssertions;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using OpenArmada.Assets;
 using OpenArmada.Formats;
@@ -142,11 +143,11 @@ public class MovePlanTests
     {
         var plan = One(Odf());
         var values = plan.Physics.Values.Single();
-        Assert.AreEqual(12.5, values.ImpulseSpeed);
-        Assert.AreEqual(40, values.TooCloseToTurn);
-        Assert.AreEqual(150, values.PathLeadDistance);
-        Assert.AreEqual(FlightCoefficients.Derive(Keys()), values.Coefficients);
-        Assert.AreEqual(0, plan.Reports.Count);
+        values.ImpulseSpeed.Should().Be(12.5);
+        values.TooCloseToTurn.Should().Be(40);
+        values.PathLeadDistance.Should().Be(150);
+        values.Coefficients.Should().Be(FlightCoefficients.Derive(Keys()));
+        plan.Reports.Count.Should().Be(0);
     }
 
     [TestMethod]
@@ -157,20 +158,20 @@ public class MovePlanTests
             fastphys: Odf(with: [("impulseSpeed", "20"), ("turnRadius", "9"), ("tooCloseToTurn", "5")])
         );
         var values = plan.Physics.Values.Single();
-        Assert.AreEqual(FlightCoefficients.Derive(Keys(("impulseSpeed", 20), ("turnRadius", 9))), values.Fast);
-        Assert.AreEqual(12.5, values.ImpulseSpeed);
-        Assert.AreEqual(40, values.TooCloseToTurn);
-        Assert.AreEqual(0, plan.Reports.Count);
+        values.Fast.Should().Be(FlightCoefficients.Derive(Keys(("impulseSpeed", 20), ("turnRadius", 9))));
+        values.ImpulseSpeed.Should().Be(12.5);
+        values.TooCloseToTurn.Should().Be(40);
+        plan.Reports.Count.Should().Be(0);
     }
 
     [TestMethod]
     public void AMissingFastphysIsReportedOnceAndTheShipsKeepTheirOwnCoefficients()
     {
         var plan = Plan(["a", "b", "a"], [("a", Ship), ("b", Ship)], Odf(), noFast: true);
-        Assert.IsTrue(plan.Physics.Values.All(p => p.Fast == null));
+        plan.Physics.Values.All(p => p.Fast == null).Should().BeTrue();
         var report = plan.Reports.Single();
-        CollectionAssert.AreEqual(new[] { "fastphys.odf" }, report.Names.ToArray());
-        StringAssert.Contains(report.Text, "fastphys.odf missing");
+        report.Names.ToArray().Should().Equal(new[] { "fastphys.odf" });
+        report.Text.Should().Contain("fastphys.odf missing");
     }
 
     [TestMethod]
@@ -183,9 +184,9 @@ public class MovePlanTests
             fastphys: Odf(["turnRadius"], ("impulseSpeed", "20"))
         );
         var report = plan.Reports.Single();
-        StringAssert.Contains(report.Text, "fastphys.odf lacks turnRadius");
-        StringAssert.Contains(report.Text, "25");
-        Assert.AreEqual(25, plan.Physics.Values.First().Fast!.TurnRadius);
+        report.Text.Should().Contain("fastphys.odf lacks turnRadius");
+        report.Text.Should().Contain("25");
+        plan.Physics.Values.First().Fast!.TurnRadius.Should().Be(25);
     }
 
     [TestMethod]
@@ -218,9 +219,9 @@ public class MovePlanTests
         };
         var plan = SandboxPlan.Build(asset, SandboxPlan.Definitions(install, asset), _ => true);
         var moves = MovePlan.Build(plan, UnitPlan.Build(install, plan, _ => true).Units, install);
-        Assert.IsNull(moves.Physics.Values.Single().Fast);
+        moves.Physics.Values.Single().Fast.Should().BeNull();
         var entries = log.Lines.Where(l => l.Contains("fastphys.odf")).ToList();
-        StringAssert.Matches(entries.Single(), new Regex(@" ERROR sandbox: physics definition fastphys\.odf: \S"));
+        entries.Single().Should().MatchRegex(new Regex(@" ERROR sandbox: physics definition fastphys\.odf: \S"));
     }
 
     // The Borg keys of the stock bbatphys.odf: the yaw spring's and tooSlowToTurn.
@@ -234,18 +235,18 @@ public class MovePlanTests
     public void ABorgPhysicsFlagIsReadFromThePhysicsDefinitionAndNeedsNoReport(string key, bool borg)
     {
         var plan = One(Odf() + key);
-        Assert.AreEqual(borg, plan.Physics.Values.Single().BorgPhysics);
-        Assert.AreEqual(0, plan.Reports.Count);
+        plan.Physics.Values.Single().BorgPhysics.Should().Be(borg);
+        plan.Reports.Count.Should().Be(0);
     }
 
     [TestMethod]
     public void ABorgShipReadsItsYawSpringKeysAndTooSlowToTurn()
     {
         var values = One(Odf() + "\r\nborgPhysics = 1" + BorgKeys).Physics.Values.Single();
-        Assert.AreEqual(5, values.TooSlowToTurn);
-        Assert.AreEqual(2.5, values.RotationAcceleration);
-        Assert.AreEqual(0.75, values.MaxRotationSpeed);
-        Assert.AreEqual(1.5, values.RotationStiffness);
+        values.TooSlowToTurn.Should().Be(5);
+        values.RotationAcceleration.Should().Be(2.5);
+        values.MaxRotationSpeed.Should().Be(0.75);
+        values.RotationStiffness.Should().Be(1.5);
     }
 
     [TestMethod]
@@ -253,14 +254,14 @@ public class MovePlanTests
     {
         var plan = One(Odf() + "\r\nborgPhysics = 1\r\nrotationStiffness = 0");
         var values = plan.Physics.Values.Single();
-        Assert.AreEqual(PhysicsValues.DefaultTooSlowToTurn, values.TooSlowToTurn);
-        Assert.AreEqual(PhysicsValues.DefaultRotationAcceleration, values.RotationAcceleration);
-        Assert.AreEqual(PhysicsValues.DefaultMaxRotationSpeed, values.MaxRotationSpeed);
-        Assert.AreEqual(PhysicsValues.DefaultRotationStiffness, values.RotationStiffness);
+        values.TooSlowToTurn.Should().Be(PhysicsValues.DefaultTooSlowToTurn);
+        values.RotationAcceleration.Should().Be(PhysicsValues.DefaultRotationAcceleration);
+        values.MaxRotationSpeed.Should().Be(PhysicsValues.DefaultMaxRotationSpeed);
+        values.RotationStiffness.Should().Be(PhysicsValues.DefaultRotationStiffness);
         var text = string.Join("\n", plan.Reports.Select(r => r.Text));
         foreach (var key in new[] { "tooSlowToTurn", "rotationAcceleration", "maxRotationSpeed", "rotationStiffness" })
         {
-            StringAssert.Contains(text, key);
+            text.Should().Contain(key);
         }
     }
 
@@ -268,39 +269,38 @@ public class MovePlanTests
     public void ABorgPhysicsValueThatIsNoNumberIsReportedAndLeftOff()
     {
         var plan = One(Odf() + "\r\nborgPhysics = yes");
-        Assert.IsFalse(plan.Physics.Values.Single().BorgPhysics);
-        StringAssert.Contains(plan.Reports.Single().Text, "borgPhysics");
+        plan.Physics.Values.Single().BorgPhysics.Should().BeFalse();
+        plan.Reports.Single().Text.Should().Contain("borgPhysics");
     }
 
     [TestMethod]
     public void ADefinitionWithoutYawRotationRateMovesToo()
     {
         var plan = One(Odf());
-        Assert.AreEqual(1, plan.Physics.Count);
-        Assert.IsFalse(plan.Reports.Any(r => r.Text.Contains("yawRotationRate")));
+        plan.Physics.Count.Should().Be(1);
+        plan.Reports.Any(r => r.Text.Contains("yawRotationRate")).Should().BeFalse();
     }
 
     [TestMethod]
     public void StationsGetNoMovementValues()
     {
         var plan = Plan(["base"], [("base", Ship + "is_starbase = 1")], Odf());
-        Assert.AreEqual(0, plan.Physics.Count);
+        plan.Physics.Count.Should().Be(0);
     }
 
     [TestMethod]
     public void AMissingKeyTakesTheGamesDefaultAndIsReportedOncePerCauseWithNamesAndACount()
     {
         var plan = Plan(["a", "b", "a"], [("a", Ship), ("b", Ship)], Odf(["velocWhenCoeffHalf"]));
-        Assert.AreEqual(3, plan.Physics.Count);
+        plan.Physics.Count.Should().Be(3);
         var report = plan.Reports.Single();
-        CollectionAssert.AreEqual(new[] { "a", "b" }, report.Names.ToArray());
-        Assert.AreEqual(3, report.Count);
-        StringAssert.Contains(report.Text, "velocWhenCoeffHalf");
-        StringAssert.Contains(report.Text, "7.5");
-        Assert.AreEqual(
-            FlightCoefficients.Derive(Keys(("velocWhenCoeffHalf", 7.5))),
-            plan.Physics.Values.First().Coefficients
-        );
+        report.Names.ToArray().Should().Equal(new[] { "a", "b" });
+        report.Count.Should().Be(3);
+        report.Text.Should().Contain("velocWhenCoeffHalf");
+        report.Text.Should().Contain("7.5");
+        plan.Physics.Values.First()
+            .Coefficients.Should()
+            .Be(FlightCoefficients.Derive(Keys(("velocWhenCoeffHalf", 7.5))));
     }
 
     [TestMethod]
@@ -308,8 +308,8 @@ public class MovePlanTests
     {
         using var log = new CapturedLog();
         var plan = Plan(["a", "b", "a"], [("a", Ship), ("b", Ship)], Odf(["maxPitch"]));
-        var line = Assert.ContainsSingle(log.Lines);
-        StringAssert.EndsWith(line, " WARN sandbox: " + plan.Reports.Single().Text);
+        var line = log.Lines.Should().ContainSingle().Which;
+        line.Should().EndWith(" WARN sandbox: " + plan.Reports.Single().Text);
     }
 
     [TestMethod]
@@ -317,26 +317,23 @@ public class MovePlanTests
     {
         var plan = One(Odf(["impulseSpeed"], ("maxForwardSpeed", "15")));
         var values = plan.Physics.Values.Single();
-        Assert.AreEqual(15, values.ImpulseSpeed);
-        Assert.AreEqual(
-            FlightCoefficients.Derive(Keys(("impulseSpeed", -1), ("maxForwardSpeed", 15))),
-            values.Coefficients
-        );
-        StringAssert.Contains(plan.Reports.Single(r => r.Text.Contains("impulseSpeed")).Text, "impulseSpeed");
+        values.ImpulseSpeed.Should().Be(15);
+        values.Coefficients.Should().Be(FlightCoefficients.Derive(Keys(("impulseSpeed", -1), ("maxForwardSpeed", 15))));
+        plan.Reports.Single(r => r.Text.Contains("impulseSpeed")).Text.Should().Contain("impulseSpeed");
     }
 
     [TestMethod]
     public void MaxForwardSpeedIsReadOnlyWithoutAnImpulseSpeed()
     {
         var plan = One(Odf());
-        Assert.AreEqual(0, plan.Reports.Count, "no report for maxForwardSpeed, which the game does not read here");
+        plan.Reports.Count.Should().Be(0, "no report for maxForwardSpeed, which the game does not read here");
     }
 
     [TestMethod]
     public void EachMissingKeyIsItsOwnCause()
     {
         var plan = One("");
-        Assert.AreEqual(AllKeys.Length + 1, plan.Reports.Count); // maxForwardSpeed is read too, with no impulseSpeed
+        plan.Reports.Count.Should().Be(AllKeys.Length + 1); // maxForwardSpeed is read too, with no impulseSpeed
     }
 
     [TestMethod]
@@ -357,10 +354,10 @@ public class MovePlanTests
     {
         var plan = One(Odf(with: (key, value)));
         var report = plan.Reports.Single();
-        StringAssert.Contains(report.Text, key);
-        StringAssert.Contains(report.Text, "stand-in");
-        Assert.IsTrue(plan.Physics.Values.Single().Coefficients.IsUsable);
-        Assert.IsTrue(plan.Physics.Values.Single().Fast!.IsUsable);
+        report.Text.Should().Contain(key);
+        report.Text.Should().Contain("stand-in");
+        plan.Physics.Values.Single().Coefficients.IsUsable.Should().BeTrue();
+        plan.Physics.Values.Single().Fast!.IsUsable.Should().BeTrue();
     }
 
     [TestMethod]
@@ -368,9 +365,9 @@ public class MovePlanTests
     {
         var plan = Plan(["a", "b", "a"], [("a", Ship), ("b", Ship)], Odf(with: ("maxRoll", "-30")));
         var report = plan.Reports.Single();
-        CollectionAssert.AreEqual(new[] { "a", "b" }, report.Names.ToArray());
-        Assert.AreEqual(3, report.Count);
-        StringAssert.Contains(report.Text, "maxRoll");
+        report.Names.ToArray().Should().Equal(new[] { "a", "b" });
+        report.Count.Should().Be(3);
+        report.Text.Should().Contain("maxRoll");
     }
 
     [TestMethod]
@@ -379,9 +376,9 @@ public class MovePlanTests
         // the loader's own default of -1 gives the roll negative damping: the roll would grow without bound
         var plan = One(Odf(["rollRotationSpeed"]));
         var report = plan.Reports.Single();
-        StringAssert.Contains(report.Text, "rollRotationSpeed");
-        StringAssert.Contains(report.Text, "stand-in");
-        Assert.IsTrue(plan.Physics.Values.Single().Coefficients.RollRate > 0);
+        report.Text.Should().Contain("rollRotationSpeed");
+        report.Text.Should().Contain("stand-in");
+        (plan.Physics.Values.Single().Coefficients.RollRate > 0).Should().BeTrue();
     }
 
     [TestMethod]
@@ -401,8 +398,8 @@ public class MovePlanTests
             ship.Step(0.02, false, true);
         }
 
-        Assert.IsTrue(Math.Abs(ship.Pose.Roll) < 0.01f, "the roll settles");
-        Assert.IsTrue(ship.Speed < 1, "and the ship is at rest");
+        (Math.Abs(ship.Pose.Roll) < 0.01f).Should().BeTrue("the roll settles");
+        (ship.Speed < 1).Should().BeTrue("and the ship is at rest");
     }
 
     [TestMethod]
@@ -411,11 +408,12 @@ public class MovePlanTests
         // velocCoeffStill 0.95 gives the control gain a negative slope: 20 - 2.06 v is zero near v = 10
         var plan = One(Odf(with: ("velocCoeffStill", "0.95")));
         var report = plan.Reports.Single();
-        StringAssert.Contains(report.Text, "no usable flight coefficients");
+        report.Text.Should().Contain("no usable flight coefficients");
         Near(1 / (1 - 0.1), plan.Physics.Values.Single().Coefficients.GainBase, 1e-4);
     }
 
-    static void Near(double expected, double actual, double tolerance) => Assert.AreEqual(expected, actual, tolerance);
+    static void Near(double expected, double actual, double tolerance) =>
+        actual.Should().BeApproximately(expected, tolerance);
 
     [TestMethod]
     public void AShipWithADegenerateValueFliesWithAFinitePose()
@@ -430,7 +428,7 @@ public class MovePlanTests
         }
 
         var p = ship.Pose;
-        Assert.IsTrue(float.IsFinite(p.Position.X + p.Position.Y + p.Position.Z + p.Pitch + p.Yaw + p.Roll));
+        float.IsFinite(p.Position.X + p.Position.Y + p.Position.Z + p.Pitch + p.Yaw + p.Roll).Should().BeTrue();
     }
 
     [TestMethod]
@@ -469,8 +467,8 @@ public class MovePlanTests
         };
         var plan = SandboxPlan.Build(asset, SandboxPlan.Definitions(install, asset), _ => true);
         var moves = MovePlan.Build(plan, UnitPlan.Build(install, plan, _ => true).Units, install);
-        CollectionAssert.AreEqual(new[] { 40.0, 50.0 }, moves.Physics.Values.Select(p => p.TooCloseToTurn).ToArray());
-        Assert.AreEqual(0, moves.Reports.Count);
+        moves.Physics.Values.Select(p => p.TooCloseToTurn).ToArray().Should().Equal(new[] { 40.0, 50.0 });
+        moves.Reports.Count.Should().Be(0);
     }
 
     [TestMethod]
@@ -485,11 +483,11 @@ public class MovePlanTests
             [("a", Ship), ("b", Ship)],
             value == "" ? Odf(["tooCloseToTurn"]) : Odf(with: ("tooCloseToTurn", value))
         );
-        Assert.IsTrue(plan.Physics.Values.All(p => p.TooCloseToTurn == 25));
+        plan.Physics.Values.All(p => p.TooCloseToTurn == 25).Should().BeTrue();
         var report = plan.Reports.Single();
-        CollectionAssert.AreEqual(new[] { "a", "b" }, report.Names.ToArray());
-        Assert.AreEqual(3, report.Count);
-        StringAssert.Contains(report.Text, "tooCloseToTurn");
+        report.Names.ToArray().Should().Equal(new[] { "a", "b" });
+        report.Count.Should().Be(3);
+        report.Text.Should().Contain("tooCloseToTurn");
     }
 
     [TestMethod]
@@ -499,8 +497,8 @@ public class MovePlanTests
     public void APathLeadDistanceThatIsMissingOrNoPositiveNumberTakesTheRootOf30AndIsReportedOnce(string value)
     {
         var plan = One(value == "" ? Odf(["pathLeadDistance"]) : Odf(with: ("pathLeadDistance", value)));
-        Assert.AreEqual(Math.Sqrt(30), plan.Physics.Values.Single().PathLeadDistance);
-        StringAssert.Contains(plan.Reports.Single().Text, "pathLeadDistance");
+        plan.Physics.Values.Single().PathLeadDistance.Should().Be(Math.Sqrt(30));
+        plan.Reports.Single().Text.Should().Contain("pathLeadDistance");
     }
 
     [TestMethod]
@@ -511,11 +509,11 @@ public class MovePlanTests
             ZfsBuilder.Build(0, ZfsBuilder.M("p.odf", "impulseSpeed = 1", 2))
         );
         var plan = Plan(["a", "b", "a"], [("a", Ship), ("b", Ship)], archive, "addon/x.zfs");
-        Assert.AreEqual(0, plan.Physics.Count);
+        plan.Physics.Count.Should().Be(0);
         var report = plan.Reports.Single();
-        CollectionAssert.AreEqual(new[] { "a", "b" }, report.Names.ToArray());
-        Assert.AreEqual(3, report.Count);
-        StringAssert.Contains(report.Text, "physics definition cannot be read");
+        report.Names.ToArray().Should().Equal(new[] { "a", "b" });
+        report.Count.Should().Be(3);
+        report.Text.Should().Contain("physics definition cannot be read");
     }
 
     [TestMethod]
@@ -528,7 +526,7 @@ public class MovePlanTests
         using var log = new CapturedLog();
         Plan(["a", "b"], [("a", Ship), ("b", Ship)], archive, "addon/x.zfs");
         var entries = log.Lines.Where(l => l.Contains("physics definition")).ToList();
-        StringAssert.Matches(entries.Single(), new Regex(@" ERROR sandbox: physics definition p\.odf: \S"));
+        entries.Single().Should().MatchRegex(new Regex(@" ERROR sandbox: physics definition p\.odf: \S"));
     }
 
     [TestMethod]
@@ -538,16 +536,16 @@ public class MovePlanTests
         using var log = new CapturedLog();
         Plan(["a", "b"], [("a", Ship), ("b", Ship)], null, movable: true);
         // the unit plan's own "units cannot move" line is its report, not this plan's
-        var line = Assert.ContainsSingle(log.Lines.Where(l => !l.Contains("units cannot move")));
-        StringAssert.Contains(line, " WARN sandbox: physics definition missing, ships cannot move");
+        var line = log.Lines.Where(l => !l.Contains("units cannot move")).Should().ContainSingle().Which;
+        line.Should().Contain(" WARN sandbox: physics definition missing, ships cannot move");
     }
 
     [TestMethod]
     public void AShipWithoutAPhysicsDefinitionIsLeftToTheUnitPlansReport()
     {
         var plan = Plan(["a"], [("a", Ship)], null);
-        Assert.AreEqual(0, plan.Physics.Count);
-        Assert.AreEqual(0, plan.Reports.Count);
+        plan.Physics.Count.Should().Be(0);
+        plan.Reports.Count.Should().Be(0);
     }
 
     // The map holds two objects of the same class, team, position, and label.
@@ -555,8 +553,8 @@ public class MovePlanTests
     public void TwoIdenticalShipsGetAPhysicsEntryEach()
     {
         var plan = Plan(["ship", "ship"], [("ship", Ship)], Odf());
-        Assert.AreEqual(2, plan.Physics.Count);
+        plan.Physics.Count.Should().Be(2);
         var keys = plan.Physics.Keys.ToArray();
-        Assert.AreNotSame(keys[0], keys[1]);
+        keys[1].Should().NotBeSameAs(keys[0]);
     }
 }

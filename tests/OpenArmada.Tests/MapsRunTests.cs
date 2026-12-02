@@ -2,6 +2,7 @@ using System;
 using System.Linq;
 using System.Numerics;
 using System.Text;
+using AwesomeAssertions;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using OpenArmada.Assets;
 using OpenArmada.Sandbox;
@@ -57,18 +58,19 @@ public class MapsRunTests
         var code = MapsRun.Run(Install());
         var entries = log.Lines.Select(Entry).ToList();
 
-        Assert.AreEqual(0, code);
-        Assert.IsTrue(entries.All(e => e.Area == "maps"), log.Text);
-        CollectionAssert.AreEqual(
-            new[] { "a", "b", "c" },
-            entries.Select(e => e.Text.Split(':')[0]).Distinct().ToArray(),
-            log.Text
-        );
-        Assert.IsTrue(entries.Where(e => e.Text.StartsWith("a: ")).All(e => e.Level == "INFO"), log.Text);
-        Assert.IsTrue(entries.Where(e => e.Text.StartsWith("b: ")).All(e => e.Level == "WARN"), log.Text);
+        code.Should().Be(0);
+        entries.All(e => e.Area == "maps").Should().BeTrue(log.Text);
+        entries
+            .Select(e => e.Text.Split(':')[0])
+            .Distinct()
+            .ToArray()
+            .Should()
+            .Equal(new[] { "a", "b", "c" }, log.Text);
+        entries.Where(e => e.Text.StartsWith("a: ")).All(e => e.Level == "INFO").Should().BeTrue(log.Text);
+        entries.Where(e => e.Text.StartsWith("b: ")).All(e => e.Level == "WARN").Should().BeTrue(log.Text);
         var c = entries.Where(e => e.Text.StartsWith("c: ")).ToList();
-        Assert.AreEqual(1, c.Count, log.Text);
-        Assert.AreEqual("ERROR", c[0].Level);
+        c.Count.Should().Be(1, log.Text);
+        c[0].Level.Should().Be("ERROR");
     }
 
     // The same level per cause as the asset check (INV-0005): a format the reader does not read is one WARN.
@@ -81,9 +83,9 @@ public class MapsRunTests
         using var log = new CapturedLog();
         var code = MapsRun.Run(root);
 
-        Assert.AreEqual(0, code);
+        code.Should().Be(0);
         var entry = Entry(log.Lines.Single());
-        Assert.AreEqual(("WARN", "maps", "save: BZN save game (missionSave false) is not read"), entry);
+        entry.Should().Be(("WARN", "maps", "save: BZN save game (missionSave false) is not read"));
     }
 
     [TestMethod]
@@ -96,10 +98,12 @@ public class MapsRunTests
         using var log = new CapturedLog();
         MapsRun.Run(root);
 
-        CollectionAssert.AreEqual(
-            summary.Lines.ToArray(),
-            log.Lines.Select(Entry).Where(e => e.Text.StartsWith("a: ")).Select(e => e.Text[3..]).ToArray()
-        );
+        log.Lines.Select(Entry)
+            .Where(e => e.Text.StartsWith("a: "))
+            .Select(e => e.Text[3..])
+            .ToArray()
+            .Should()
+            .Equal(summary.Lines.ToArray());
     }
 
     [TestMethod]
@@ -117,8 +121,8 @@ public class MapsRunTests
         using var log = new CapturedLog();
         var code = MapsRun.Run(game);
 
-        Assert.AreEqual(1, code);
+        code.Should().Be(1);
         var entry = Entry(log.Lines.Single());
-        Assert.AreEqual(("ERROR", "maps", expected), entry);
+        entry.Should().Be(("ERROR", "maps", expected));
     }
 }

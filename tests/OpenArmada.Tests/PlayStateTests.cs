@@ -2,6 +2,7 @@ using System;
 using System.IO;
 using System.Linq;
 using System.Numerics;
+using AwesomeAssertions;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using OpenArmada.Formats;
 using OpenArmada.Sandbox;
@@ -63,23 +64,24 @@ public class PlayStateTests
 
         var lines = scene.Play.Dump().Split('\n');
 
-        Assert.AreEqual(
-            "a team=1 pos=1.50,0.00,2.00 vel=0.00,0.00,0.00 pitch=0.00 yaw=0.00 roll=0.00 race=none shields=100.00 crew=40.50 special=0.00/0.00 Engines=6.00/6.00/intact "
-                + "Weapons=5.00/5.00/intact Sensors=4.00/4.00/intact "
-                + "derelict=false immobile=false coasting=false destroyed=false dying=false alert=Red order=b target=none move=none shieldDown=false damage=crew",
-            lines[0]
-        );
-        Assert.AreEqual(5, lines.Length); // three units, the debris line, and the empty rest after the last newline
-        Assert.AreEqual("", lines[4]);
+        lines[0]
+            .Should()
+            .Be(
+                "a team=1 pos=1.50,0.00,2.00 vel=0.00,0.00,0.00 pitch=0.00 yaw=0.00 roll=0.00 race=none shields=100.00 crew=40.50 special=0.00/0.00 Engines=6.00/6.00/intact "
+                    + "Weapons=5.00/5.00/intact Sensors=4.00/4.00/intact "
+                    + "derelict=false immobile=false coasting=false destroyed=false dying=false alert=Red order=b target=none move=none shieldDown=false damage=crew"
+            );
+        lines.Length.Should().Be(5); // three units, the debris line, and the empty rest after the last newline
+        lines[4].Should().Be("");
     }
 
     [TestMethod]
     public void TheDumpShowsTheUnitsCurrentRaceNameBeforeItsShields()
     {
         var scene = new Scene();
-        StringAssert.Contains(scene.Play.Dump().Split('\n')[0], " roll=0.00 race=none shields=100.00 ");
+        scene.Play.Dump().Split('\n')[0].Should().Contain(" roll=0.00 race=none shields=100.00 ");
         scene.StateA.RaceName = "borg";
-        StringAssert.Contains(scene.Play.Dump().Split('\n')[0], " roll=0.00 race=borg shields=100.00 ");
+        scene.Play.Dump().Split('\n')[0].Should().Contain(" roll=0.00 race=borg shields=100.00 ");
     }
 
     [TestMethod]
@@ -87,10 +89,10 @@ public class PlayStateTests
     {
         var scene = new Scene();
         var lines = scene.Play.Dump().Split('\n');
-        StringAssert.Contains(lines[0], " crew=40.50 special=0.00/0.00 ");
-        StringAssert.Contains(lines[1], " special=0.00/0.00 ");
+        lines[0].Should().Contain(" crew=40.50 special=0.00/0.00 ");
+        lines[1].Should().Contain(" special=0.00/0.00 ");
         scene.StateA.SpecialEnergy = 12.5;
-        StringAssert.Contains(scene.Play.Dump().Split('\n')[0], " special=12.50/0.00 ");
+        scene.Play.Dump().Split('\n')[0].Should().Contain(" special=12.50/0.00 ");
     }
 
     [TestMethod]
@@ -98,12 +100,12 @@ public class PlayStateTests
     {
         var scene = new Scene();
         scene.StateA.SpecialEnergy = 12.5;
-        Assert.IsNull(scene.Play.Expect(Scene.Expect("a", "special", "=", "12.5")));
-        Assert.IsNull(scene.Play.Expect(Scene.Expect("a", "special", ">=", "10")));
-        Assert.AreEqual(
-            "expectation failed: a special: expected = 13, actual 12.50",
-            scene.Play.Expect(Scene.Expect("a", "special", "=", "13"))
-        );
+        scene.Play.Expect(Scene.Expect("a", "special", "=", "12.5")).Should().BeNull();
+        scene.Play.Expect(Scene.Expect("a", "special", ">=", "10")).Should().BeNull();
+        scene
+            .Play.Expect(Scene.Expect("a", "special", "=", "13"))
+            .Should()
+            .Be("expectation failed: a special: expected = 13, actual 12.50");
     }
 
     [TestMethod]
@@ -111,11 +113,11 @@ public class PlayStateTests
     {
         var scene = new Scene();
         scene.StateA.RaceName = "fed";
-        Assert.IsNull(scene.Play.Expect(Scene.Expect("a", "race", "=", "fed")));
-        Assert.AreEqual(
-            "expectation failed: a race: expected = borg, actual fed",
-            scene.Play.Expect(Scene.Expect("a", "race", "=", "borg"))
-        );
+        scene.Play.Expect(Scene.Expect("a", "race", "=", "fed")).Should().BeNull();
+        scene
+            .Play.Expect(Scene.Expect("a", "race", "=", "borg"))
+            .Should()
+            .Be("expectation failed: a race: expected = borg, actual fed");
     }
 
     [TestMethod]
@@ -168,10 +170,10 @@ public class PlayStateTests
         world.ChangeTeam(target, 1, "borg", captorRace);
         var line = play.Dump().Split('\n')[1];
 
-        Assert.AreEqual(captorRace, world.State(target)!.Race);
-        StringAssert.Contains(line, " race=borg ");
-        StringAssert.Contains(line, " damage=borg");
-        Assert.IsNull(play.Expect(Scene.Expect("t", "race", "=", "borg")));
+        world.State(target)!.Race.Should().Be(captorRace);
+        line.Should().Contain(" race=borg ");
+        line.Should().Contain(" damage=borg");
+        play.Expect(Scene.Expect("t", "race", "=", "borg")).Should().BeNull();
     }
 
     [TestMethod]
@@ -180,7 +182,7 @@ public class PlayStateTests
         var scene = new Scene();
         scene.StateA.PlayerMove = (12.345f, -7);
 
-        StringAssert.Contains(scene.Play.Dump().Split('\n')[0], " target=none move=12.35,-7.00 shieldDown=");
+        scene.Play.Dump().Split('\n')[0].Should().Contain(" target=none move=12.35,-7.00 shieldDown=");
     }
 
     [TestMethod]
@@ -189,12 +191,11 @@ public class PlayStateTests
         var count = 0;
         var a = Placed("a", 1, 1.5f, 2);
         var play = new PlayState(new UnitNames([a]), new UnitPoses([a]).Pose, [], debris: () => count);
-        StringAssert.EndsWith(play.Dump(), "\ndebris=0\n");
+        play.Dump().Should().EndWith("\ndebris=0\n");
         count = 7;
-        Assert.AreEqual(
-            "a team=1 pos=1.50,0.00,2.00 vel=0.00,0.00,0.00 pitch=0.00 yaw=0.00 roll=0.00 state=none\ndebris=7\n",
-            play.Dump()
-        );
+        play.Dump()
+            .Should()
+            .Be("a team=1 pos=1.50,0.00,2.00 vel=0.00,0.00,0.00 pitch=0.00 yaw=0.00 roll=0.00 state=none\ndebris=7\n");
     }
 
     [TestMethod]
@@ -203,16 +204,17 @@ public class PlayStateTests
         var scene = new Scene();
         scene.StateA.Velocity = new System.Numerics.Vector3(1.234f, -0.006f, 20);
 
-        StringAssert.Contains(scene.Play.Dump().Split('\n')[0], "pos=1.50,0.00,2.00 vel=1.23,-0.01,20.00 pitch=");
-        StringAssert.Contains(scene.Play.Dump().Split('\n')[1], " vel=0.00,0.00,0.00 pitch=");
+        scene.Play.Dump().Split('\n')[0].Should().Contain("pos=1.50,0.00,2.00 vel=1.23,-0.01,20.00 pitch=");
+        scene.Play.Dump().Split('\n')[1].Should().Contain(" vel=0.00,0.00,0.00 pitch=");
     }
 
     [TestMethod]
     public void TheDumpListsAUnitWithoutCombatState() =>
-        Assert.AreEqual(
-            "rock team=0 pos=50.00,0.00,0.00 vel=0.00,0.00,0.00 pitch=0.00 yaw=0.00 roll=0.00 state=none",
-            new Scene().Play.Dump().Split('\n')[2]
-        );
+        new Scene()
+            .Play.Dump()
+            .Split('\n')[2]
+            .Should()
+            .Be("rock team=0 pos=50.00,0.00,0.00 vel=0.00,0.00,0.00 pitch=0.00 yaw=0.00 roll=0.00 state=none");
 
     [TestMethod]
     public void TheDumpShowsEachUnitsPitchYawAndRollInRadiansWithTwoDecimals()
@@ -227,7 +229,7 @@ public class PlayStateTests
         };
         var play = new PlayState(new UnitNames([a]), _ => pose, []);
 
-        StringAssert.Contains(play.Dump(), " vel=0.00,0.00,0.00 pitch=-0.30 yaw=2.47 roll=0.00 state=none");
+        play.Dump().Should().Contain(" vel=0.00,0.00,0.00 pitch=-0.30 yaw=2.47 roll=0.00 state=none");
     }
 
     [TestMethod]
@@ -242,7 +244,7 @@ public class PlayStateTests
         };
         var play = new PlayState(new UnitNames([a]), new UnitPoses([a]).Pose, []);
 
-        StringAssert.Contains(play.Dump(), " pitch=0.30 yaw=0.00 roll=0.00 state=none");
+        play.Dump().Should().Contain(" pitch=0.30 yaw=0.00 roll=0.00 state=none");
     }
 
     [TestMethod]
@@ -251,7 +253,7 @@ public class PlayStateTests
         var scene = new Scene();
         scene.StateB.Destroyed = true;
 
-        StringAssert.Contains(scene.Play.Dump().Split('\n')[1], "immobile=false coasting=false destroyed=true");
+        scene.Play.Dump().Split('\n')[1].Should().Contain("immobile=false coasting=false destroyed=true");
     }
 
     [TestMethod]
@@ -260,10 +262,7 @@ public class PlayStateTests
         var scene = new Scene();
         scene.StateB.Dying = true;
 
-        StringAssert.Contains(
-            scene.Play.Dump().Split('\n')[1],
-            "immobile=true coasting=true destroyed=false dying=true"
-        );
+        scene.Play.Dump().Split('\n')[1].Should().Contain("immobile=true coasting=true destroyed=false dying=true");
     }
 
     [TestMethod]
@@ -271,10 +270,10 @@ public class PlayStateTests
     {
         var scene = new Scene();
 
-        Assert.IsNull(scene.Play.Expect(Scene.Expect("b", "dying", "=", "false")));
-        Assert.IsNotNull(scene.Play.Expect(Scene.Expect("b", "dying", "=", "true")));
+        scene.Play.Expect(Scene.Expect("b", "dying", "=", "false")).Should().BeNull();
+        scene.Play.Expect(Scene.Expect("b", "dying", "=", "true")).Should().NotBeNull();
         scene.StateB.Dying = true;
-        Assert.IsNull(scene.Play.Expect(Scene.Expect("b", "dying", "=", "true")));
+        scene.Play.Expect(Scene.Expect("b", "dying", "=", "true")).Should().BeNull();
     }
 
     [TestMethod]
@@ -287,9 +286,9 @@ public class PlayStateTests
 
         var line = scene.Play.Dump().Split('\n')[0];
 
-        StringAssert.Contains(line, "Engines=0.00/6.00/destroyed");
-        StringAssert.Contains(line, "immobile=true");
-        StringAssert.Contains(line, "coasting=true");
+        line.Should().Contain("Engines=0.00/6.00/destroyed");
+        line.Should().Contain("immobile=true");
+        line.Should().Contain("coasting=true");
     }
 
     [TestMethod]
@@ -301,13 +300,13 @@ public class PlayStateTests
 
         var line = scene.Play.Dump().Split('\n')[0];
 
-        Assert.IsTrue(line.EndsWith(" damage=crew,crew1,engines"), line);
-        Assert.AreEqual(line, scene.Play.Dump().Split('\n')[0]);
+        line.EndsWith(" damage=crew,crew1,engines").Should().BeTrue(line);
+        scene.Play.Dump().Split('\n')[0].Should().Be(line);
     }
 
     [TestMethod]
     public void TheDumpShowsNoDamageForAUnitWhoseModelIsUnknown() =>
-        Assert.IsTrue(new Scene().Play.Dump().Split('\n')[1].EndsWith(" damage=none"));
+        new Scene().Play.Dump().Split('\n')[1].EndsWith(" damage=none").Should().BeTrue();
 
     [TestMethod]
     public void TheDumpShowsTheShieldDownOverlayOfADestroyedShieldGenerator()
@@ -317,11 +316,11 @@ public class PlayStateTests
         var play = new PlayState(new UnitNames([unit.Unit]), new UnitPoses([unit.Unit]).Pose, [unit]);
         unit.DestroySystem(SystemNames.ShieldGenerator);
 
-        StringAssert.Contains(play.Dump(), " shieldDown=true damage=none\n");
+        play.Dump().Should().Contain(" shieldDown=true damage=none\n");
 
         unit.Derelict = true;
 
-        StringAssert.Contains(play.Dump(), " shieldDown=false damage=none\n");
+        play.Dump().Should().Contain(" shieldDown=false damage=none\n");
     }
 
     [TestMethod]
@@ -332,10 +331,12 @@ public class PlayStateTests
         System.Globalization.CultureInfo.CurrentCulture = new System.Globalization.CultureInfo("de-DE");
         try
         {
-            StringAssert.Contains(
-                scene.Play.Dump(),
-                "pos=1.50,0.00,2.00 vel=0.00,0.00,0.00 pitch=0.00 yaw=0.00 roll=0.00 race=none shields=100.00"
-            );
+            scene
+                .Play.Dump()
+                .Should()
+                .Contain(
+                    "pos=1.50,0.00,2.00 vel=0.00,0.00,0.00 pitch=0.00 yaw=0.00 roll=0.00 race=none shields=100.00"
+                );
         }
         finally
         {
@@ -353,34 +354,34 @@ public class PlayStateTests
     [DataRow("a", "target", "=", "none")]
     [DataRow("b", "destroyed", "=", "false")]
     public void AnExpectationThatHoldsGivesNoProblem(string unit, string field, string op, string value) =>
-        Assert.IsNull(new Scene().Play.Expect(Scene.Expect(unit, field, op, value)));
+        new Scene().Play.Expect(Scene.Expect(unit, field, op, value)).Should().BeNull();
 
     [TestMethod]
     public void TheDumpPrintsAndTheTeamExpectationChecksTheCurrentTeam()
     {
         var scene = new Scene();
         scene.StateA.Team = 3;
-        StringAssert.Contains(scene.Play.Dump(), "a team=3 pos=");
-        Assert.IsNull(scene.Play.Expect(Scene.Expect("a", "team", "=", "3")));
-        Assert.AreEqual(
-            "expectation failed: a team: expected = 1, actual 3",
-            scene.Play.Expect(Scene.Expect("a", "team", "=", "1"))
-        );
+        scene.Play.Dump().Should().Contain("a team=3 pos=");
+        scene.Play.Expect(Scene.Expect("a", "team", "=", "3")).Should().BeNull();
+        scene
+            .Play.Expect(Scene.Expect("a", "team", "=", "1"))
+            .Should()
+            .Be("expectation failed: a team: expected = 1, actual 3");
     }
 
     [TestMethod]
     public void AMoveExpectationTellsAnOpenMoveOrderFromNone()
     {
         var scene = new Scene();
-        Assert.IsNull(scene.Play.Expect(Scene.Expect("a", "move", "=", "none")));
+        scene.Play.Expect(Scene.Expect("a", "move", "=", "none")).Should().BeNull();
 
         scene.StateA.PlayerMove = (100, -200);
 
-        Assert.IsNull(scene.Play.Expect(Scene.Expect("a", "move", "=", "open")));
-        Assert.AreEqual(
-            "expectation failed: a move: expected = none, actual open",
-            scene.Play.Expect(Scene.Expect("a", "move", "=", "none"))
-        );
+        scene.Play.Expect(Scene.Expect("a", "move", "=", "open")).Should().BeNull();
+        scene
+            .Play.Expect(Scene.Expect("a", "move", "=", "none"))
+            .Should()
+            .Be("expectation failed: a move: expected = none, actual open");
     }
 
     [TestMethod]
@@ -389,8 +390,8 @@ public class PlayStateTests
         var scene = new Scene();
         scene.StateA.Target = scene.StateB;
 
-        Assert.IsNull(scene.Play.Expect(Scene.Expect("a", "target", "=", "b")));
-        Assert.IsNotNull(scene.Play.Expect(Scene.Expect("a", "target", "=", "none")));
+        scene.Play.Expect(Scene.Expect("a", "target", "=", "b")).Should().BeNull();
+        scene.Play.Expect(Scene.Expect("a", "target", "=", "none")).Should().NotBeNull();
     }
 
     [TestMethod]
@@ -399,10 +400,10 @@ public class PlayStateTests
         var scene = new Scene();
         scene.StateA.Shields = 40;
 
-        Assert.AreEqual(
-            "expectation failed: a shields: expected >= 50, actual 40.00",
-            scene.Play.Expect(Scene.Expect("a", "shields", ">=", "50"))
-        );
+        scene
+            .Play.Expect(Scene.Expect("a", "shields", ">=", "50"))
+            .Should()
+            .Be("expectation failed: a shields: expected >= 50, actual 40.00");
     }
 
     [TestMethod]
@@ -411,10 +412,10 @@ public class PlayStateTests
         var scene = new Scene();
         scene.StateA.Target = scene.StateB;
 
-        Assert.AreEqual(
-            "expectation failed: a target: expected = none, actual b",
-            scene.Play.Expect(Scene.Expect("a", "target", "=", "none"))
-        );
+        scene
+            .Play.Expect(Scene.Expect("a", "target", "=", "none"))
+            .Should()
+            .Be("expectation failed: a target: expected = none, actual b");
     }
 
     [TestMethod]
@@ -423,7 +424,7 @@ public class PlayStateTests
         var scene = new Scene();
         scene.StateB.Destroyed = true;
 
-        Assert.IsNull(scene.Play.Expect(Scene.Expect("b", "destroyed", "=", "true")));
+        scene.Play.Expect(Scene.Expect("b", "destroyed", "=", "true")).Should().BeNull();
     }
 
     [TestMethod]
@@ -432,7 +433,7 @@ public class PlayStateTests
         var scene = new Scene();
         scene.StateB.Destroyed = true;
 
-        Assert.IsNull(scene.Play.Expect(Scene.Expect("b", "dying", "=", "false")));
+        scene.Play.Expect(Scene.Expect("b", "dying", "=", "false")).Should().BeNull();
     }
 
     [TestMethod]
@@ -441,10 +442,7 @@ public class PlayStateTests
         var scene = new Scene();
         scene.StateB.Destroyed = true;
 
-        Assert.AreEqual(
-            "unit 'b' was destroyed and removed",
-            scene.Play.Expect(Scene.Expect("b", "shields", ">", "0"))
-        );
+        scene.Play.Expect(Scene.Expect("b", "shields", ">", "0")).Should().Be("unit 'b' was destroyed and removed");
     }
 
     [TestMethod]
@@ -452,11 +450,11 @@ public class PlayStateTests
     [DataRow("rock", "shields", "unit 'rock' has no combat state")]
     [DataRow("b", "Engines", "unit 'b' has no system 'Engines'")]
     public void AnExpectationThatCannotBeAskedIsAProblem(string unit, string field, string problem) =>
-        Assert.AreEqual(problem, new Scene().Play.Expect(Scene.Expect(unit, field, "=", "1")));
+        new Scene().Play.Expect(Scene.Expect(unit, field, "=", "1")).Should().Be(problem);
 
     [TestMethod]
     public void AnUnknownTargetNameIsAProblem() =>
-        Assert.AreEqual("unknown unit 'zed'", new Scene().Play.Expect(Scene.Expect("a", "target", "=", "zed")));
+        new Scene().Play.Expect(Scene.Expect("a", "target", "=", "zed")).Should().Be("unknown unit 'zed'");
 
     [TestMethod]
     public void WritingCreatesTheFolderAndKeepsOtherFiles()
@@ -464,11 +462,11 @@ public class PlayStateTests
         var folder = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"), "out");
         try
         {
-            Assert.IsNull(PlayState.Write(folder, "one", "1\n"));
-            Assert.IsNull(PlayState.Write(folder, "two", "2\n"));
+            PlayState.Write(folder, "one", "1\n").Should().BeNull();
+            PlayState.Write(folder, "two", "2\n").Should().BeNull();
 
-            Assert.AreEqual("1\n", File.ReadAllText(Path.Combine(folder, "one.txt")));
-            Assert.AreEqual(2, Directory.GetFiles(folder).Length);
+            File.ReadAllText(Path.Combine(folder, "one.txt")).Should().Be("1\n");
+            Directory.GetFiles(folder).Length.Should().Be(2);
         }
         finally
         {
@@ -485,8 +483,8 @@ public class PlayStateTests
         {
             var problem = PlayState.Write(Path.Combine(blocker, "out"), "x", "1");
 
-            StringAssert.StartsWith(problem, "cannot write '");
-            StringAssert.Contains(problem, "x.txt");
+            problem.Should().StartWith("cannot write '");
+            problem.Should().Contain("x.txt");
         }
         finally
         {

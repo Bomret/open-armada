@@ -1,5 +1,6 @@
 using System.Linq;
 using System.Text;
+using AwesomeAssertions;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using OpenArmada.Assets;
 using static OpenArmada.Tests.ZfsBuilder;
@@ -26,19 +27,20 @@ public class ObjectiveTextKindTests
 
     [TestMethod]
     public void ListsEveryObjectiveTextOfTheArchive() =>
-        CollectionAssert.AreEquivalent(
-            new[] { "b1ob1.txt", "b1ob2.txt" },
-            new ObjectiveTextKind().Enumerate(Install()).ToArray()
-        );
+        new ObjectiveTextKind()
+            .Enumerate(Install())
+            .ToArray()
+            .Should()
+            .BeEquivalentTo(new[] { "b1ob1.txt", "b1ob2.txt" });
 
     [TestMethod]
     public void LoadsTextAsWindows1252() =>
-        Assert.AreEqual("Destroy the “Enterprise”", new ObjectiveTextKind().Load(Install(), "B1OB1.TXT"));
+        new ObjectiveTextKind().Load(Install(), "B1OB1.TXT").Should().Be("Destroy the “Enterprise”");
 
     [TestMethod]
-    public void IsFoundByDiscovery() => Assert.IsTrue(AssetKind.Discover().Any(k => k is ObjectiveTextKind));
+    public void IsFoundByDiscovery() => AssetKind.Discover().Any(k => k is ObjectiveTextKind).Should().BeTrue();
 
     [TestMethod]
     public void EmptyWhenInstallHasNoObjectiveArchive() =>
-        Assert.AreEqual(0, new ObjectiveTextKind().Enumerate(new GameFileSystem(temp.MakeInstall())).Count());
+        new ObjectiveTextKind().Enumerate(new GameFileSystem(temp.MakeInstall())).Count().Should().Be(0);
 }

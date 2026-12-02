@@ -76,8 +76,9 @@ exits 4 and is not stored. Godot does not build C# itself, so without the build 
 or none.
 
 - The hash covers every tracked or untracked, not ignored file under `src/` and `scenes/` (content and
-  path), `project.godot`, `OpenArmada.csproj`, `global.json`, `Directory.Build.props`, the play script,
-  the layout's content, the map name, the frame rate, the Godot version, and the `ARMADA_DIR` path.
+  path), `project.godot`, `OpenArmada.csproj`, `global.json`, `Directory.Build.props`,
+  `Directory.Packages.props`, the play script, the layout's content, the map name, the frame rate, the Godot
+  version, and the `ARMADA_DIR` path.
 - It leaves out the install's content, `.godot/`, and the display. After a change to the install, run
   with `--fresh`.
 - A fix cycle runs only the play scripts its findings map to. The scope review runs every script the

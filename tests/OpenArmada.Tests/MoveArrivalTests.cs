@@ -1,5 +1,6 @@
 using System.Linq;
 using System.Numerics;
+using AwesomeAssertions;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using OpenArmada.Sandbox;
 using static OpenArmada.Tests.CombatFixtures;
@@ -66,11 +67,11 @@ public class MoveArrivalTests
         var rig = Build();
         rig.World.Move(rig.Unit, 0, 100);
         Run(rig, 1);
-        Assert.AreEqual((0f, 100f), rig.State.PlayerMove);
+        rig.State.PlayerMove.Should().Be((0f, 100f));
         Run(rig, 59);
-        Assert.IsNull(rig.State.PlayerMove);
-        Assert.IsTrue(Vector3.Distance(rig.Position, new Vector3(0, 38.5f, 100)) < 25, $"at {rig.Position}");
-        Assert.IsTrue(rig.State.Speed < 5, "slower than half the impulse speed");
+        rig.State.PlayerMove.Should().BeNull();
+        (Vector3.Distance(rig.Position, new Vector3(0, 38.5f, 100)) < 25).Should().BeTrue($"at {rig.Position}");
+        (rig.State.Speed < 5).Should().BeTrue("slower than half the impulse speed");
     }
 
     [TestMethod]
@@ -81,13 +82,13 @@ public class MoveArrivalTests
         Run(rig, 0.02);
         rig.World.Push(rig.Unit, new Vector3(0, 38.5f, 80)); // 20 from the point, 3D
         var stoppedAt = rig.Position;
-        Assert.IsNull(rig.State.PlayerMove);
-        Assert.AreEqual(stoppedAt, rig.State.Tether); // its height included
-        Assert.AreEqual(38.5f, rig.State.Tether.Y, 0.1);
+        rig.State.PlayerMove.Should().BeNull();
+        rig.State.Tether.Should().Be(stoppedAt); // its height included
+        rig.State.Tether.Y.Should().BeApproximately(38.5f, 0.1f);
         Run(rig, 10);
-        Assert.IsTrue(rig.State.Speed < 0.1, "it brakes to rest");
-        Assert.IsTrue(Vector3.Distance(stoppedAt, rig.Position) < 3, "within a few units of where it was pushed");
-        Assert.IsNull(rig.State.PlayerMove);
+        (rig.State.Speed < 0.1).Should().BeTrue("it brakes to rest");
+        (Vector3.Distance(stoppedAt, rig.Position) < 3).Should().BeTrue("within a few units of where it was pushed");
+        rig.State.PlayerMove.Should().BeNull();
     }
 
     [TestMethod]
@@ -98,10 +99,10 @@ public class MoveArrivalTests
             var rig = Build();
             rig.World.Move(rig.Unit, 0, 100);
             rig.World.Push(rig.Unit, new Vector3(0, 38.5f, z));
-            Assert.IsNotNull(rig.State.PlayerMove, $"push to {z}");
+            rig.State.PlayerMove.Should().NotBeNull($"push to {z}");
             Run(rig, 1);
-            Assert.IsTrue(rig.Position.Z > z + 1, $"it flies on from {z}: {rig.Position.Z}");
-            Assert.IsNotNull(rig.State.PlayerMove);
+            (rig.Position.Z > z + 1).Should().BeTrue($"it flies on from {z}: {rig.Position.Z}");
+            rig.State.PlayerMove.Should().NotBeNull();
         }
     }
 
@@ -113,7 +114,7 @@ public class MoveArrivalTests
             var rig = Build(tooClose);
             rig.World.Move(rig.Unit, 0, 100);
             rig.World.Push(rig.Unit, new Vector3(0, 38.5f, 55)); // 45 from the point
-            Assert.AreEqual(ends, rig.State.PlayerMove == null, $"tooCloseToTurn {tooClose}");
+            (rig.State.PlayerMove == null).Should().Be(ends, $"tooCloseToTurn {tooClose}");
         }
     }
 
@@ -123,10 +124,10 @@ public class MoveArrivalTests
         var rig = Build();
         rig.World.Move(rig.Unit, 0, 1000);
         Run(rig, 5);
-        Assert.IsTrue(rig.State.Speed > 5, "the ship flies faster than half its impulse speed");
+        (rig.State.Speed > 5).Should().BeTrue("the ship flies faster than half its impulse speed");
         var goal = new Vector3(0, 38.5f, 1000);
         rig.World.Push(rig.Unit, goal - new Vector3(0, 0, 10) - rig.Position); // 10 from the point
-        Assert.IsNotNull(rig.State.PlayerMove, "near but fast: the order stays open (0x428170)");
+        rig.State.PlayerMove.Should().NotBeNull("near but fast: the order stays open (0x428170)");
     }
 
     [TestMethod]
@@ -136,9 +137,9 @@ public class MoveArrivalTests
         rig.World.Move(rig.Unit, 0, 1000);
         Run(rig, 1);
         rig.World.Push(rig.Unit, new Vector3(0, 0, 100));
-        Assert.AreEqual(rig.Position, rig.State.Position);
-        Assert.AreEqual(rig.Position.Z, rig.State.Position!.Value.Z);
-        Assert.IsTrue(rig.State.Velocity.Z > 5);
+        rig.State.Position.Should().Be(rig.Position);
+        rig.State.Position!.Value.Z.Should().Be(rig.Position.Z);
+        (rig.State.Velocity.Z > 5).Should().BeTrue();
     }
 
     [TestMethod]
@@ -158,11 +159,11 @@ public class MoveArrivalTests
             rig.State.Alert = alert;
             rig.World.Push(rig.Unit, new Vector3(0, 0, 60));
             Run(rig, 40);
-            Assert.IsTrue(Vector3.Distance(rig.Position, Vector3.Zero) < 25, $"{name}: at {rig.Position}");
-            Assert.IsFalse(rig.State.Returning, name);
+            (Vector3.Distance(rig.Position, Vector3.Zero) < 25).Should().BeTrue($"{name}: at {rig.Position}");
+            rig.State.Returning.Should().BeFalse(name);
             Run(rig, 20);
-            Assert.IsTrue(rig.State.Speed < 0.1, name);
-            Assert.IsTrue(Vector3.Distance(rig.Position, Vector3.Zero) < 25, $"{name}: at {rig.Position}");
+            (rig.State.Speed < 0.1).Should().BeTrue(name);
+            (Vector3.Distance(rig.Position, Vector3.Zero) < 25).Should().BeTrue($"{name}: at {rig.Position}");
         }
     }
 
@@ -183,7 +184,7 @@ public class MoveArrivalTests
             rig.State.Alert = alert;
             rig.World.Push(rig.Unit, new Vector3(0, 0, 20));
             Run(rig, 10);
-            Assert.AreEqual(20, rig.Position.Z, 1e-3, name);
+            rig.Position.Z.Should().BeApproximately(20f, 1e-3f, name);
         }
     }
 
@@ -193,16 +194,16 @@ public class MoveArrivalTests
         var rig = Build();
         rig.World.Push(rig.Unit, new Vector3(0, 0, 60));
         Run(rig, 0.5); // starts to turn around
-        Assert.IsTrue(rig.State.Returning);
-        Assert.IsTrue(rig.State.Speed < 5);
+        rig.State.Returning.Should().BeTrue();
+        (rig.State.Speed < 5).Should().BeTrue();
         var z = rig.Position.Z;
         rig.World.Push(rig.Unit, new Vector3(0, 3, 12 - z)); // 12 from the tether point, 3 above it
-        Assert.IsFalse(rig.State.Returning);
-        Assert.AreEqual(rig.Position, rig.State.Tether);
+        rig.State.Returning.Should().BeFalse();
+        rig.State.Tether.Should().Be(rig.Position);
         var tether = rig.State.Tether;
         Run(rig, 20);
-        Assert.IsTrue(rig.State.Speed < 0.1);
-        Assert.IsTrue(Vector3.Distance(rig.Position, tether) < 5, $"at {rig.Position}, tether {tether}");
+        (rig.State.Speed < 0.1).Should().BeTrue();
+        (Vector3.Distance(rig.Position, tether) < 5).Should().BeTrue($"at {rig.Position}, tether {tether}");
     }
 
     [TestMethod]
@@ -215,8 +216,8 @@ public class MoveArrivalTests
         Run(rig, 1);
         rig.State.Alert = AlertStance.Green;
         Run(rig, 40);
-        Assert.IsTrue(Vector3.Distance(rig.Position, Vector3.Zero) < 25, $"at {rig.Position}");
-        Assert.IsFalse(rig.State.Returning);
+        (Vector3.Distance(rig.Position, Vector3.Zero) < 25).Should().BeTrue($"at {rig.Position}");
+        rig.State.Returning.Should().BeFalse();
     }
 
     [TestMethod]
@@ -226,17 +227,17 @@ public class MoveArrivalTests
         var rig = Build(weapon: true, others: (hostile, 0f));
         rig.World.Push(rig.Unit, new Vector3(30, 0, 0)); // beyond tooCloseToTurn from the tether point
         Run(rig, 0.02);
-        Assert.AreEqual(
-            new MoveIntent
-            {
-                Kind = MoveKind.Dogfight,
-                X = 100,
-                Y = 0,
-                Z = 0,
-            },
-            rig.State.Intent
-        );
-        Assert.IsFalse(rig.State.Returning);
+        rig.State.Intent.Should()
+            .Be(
+                new MoveIntent
+                {
+                    Kind = MoveKind.Dogfight,
+                    X = 100,
+                    Y = 0,
+                    Z = 0,
+                }
+            );
+        rig.State.Returning.Should().BeFalse();
     }
 
     [TestMethod]
@@ -246,16 +247,16 @@ public class MoveArrivalTests
         var attacker = Build(weapon: true, others: (hostile, 0f));
         attacker.World.Attack(attacker.Unit, hostile);
         attacker.World.Push(attacker.Unit, new Vector3(0, 0, 5));
-        Assert.AreEqual("h", attacker.State.Order!.Unit.Label);
-        Assert.IsFalse(attacker.State.Returning);
+        attacker.State.Order!.Unit.Label.Should().Be("h");
+        attacker.State.Returning.Should().BeFalse();
 
         var coaster = Build(engines: true);
         coaster.State.DestroySystem("Engines");
         Run(coaster, 0.02);
         coaster.World.Push(coaster.Unit, new Vector3(0, 0, 5));
-        Assert.IsNull(coaster.State.PlayerMove);
-        Assert.IsFalse(coaster.State.Returning);
-        Assert.AreEqual(Vector3.Zero, coaster.State.Tether);
+        coaster.State.PlayerMove.Should().BeNull();
+        coaster.State.Returning.Should().BeFalse();
+        coaster.State.Tether.Should().Be(Vector3.Zero);
     }
 
     [TestMethod]
@@ -265,9 +266,9 @@ public class MoveArrivalTests
         rig.World.Move(rig.Unit, 0, 100);
         rig.State.Derelict = true;
         rig.World.Push(rig.Unit, new Vector3(0, 0, 80));
-        Assert.AreEqual((0f, 100f), rig.State.PlayerMove);
-        Assert.IsFalse(rig.State.Returning);
-        Assert.AreEqual(new Vector3(0, rig.World.Band.Middle, 100), rig.State.Tether); // the move order's goal, as the order set it
+        rig.State.PlayerMove.Should().Be((0f, 100f));
+        rig.State.Returning.Should().BeFalse();
+        rig.State.Tether.Should().Be(new Vector3(0, rig.World.Band.Middle, 100)); // the move order's goal, as the order set it
     }
 
     [TestMethod]
@@ -283,10 +284,10 @@ public class MoveArrivalTests
             rig.World.Push(rig.Unit, new Vector3(0, 0, bad));
         }
 
-        Assert.AreEqual(Vector3.Zero, rig.Position);
-        Assert.AreEqual((0f, 100f), rig.State.PlayerMove);
-        Assert.AreEqual(1, lines.Count);
-        StringAssert.Contains(lines[0], "ERROR");
+        rig.Position.Should().Be(Vector3.Zero);
+        rig.State.PlayerMove.Should().Be((0f, 100f));
+        lines.Count.Should().Be(1);
+        lines[0].Should().Contain("ERROR");
     }
 
     [TestMethod]
@@ -302,7 +303,7 @@ public class MoveArrivalTests
             }
         }
 
-        Assert.AreEqual(1, lines.Count);
+        lines.Count.Should().Be(1);
     }
 
     [TestMethod]
@@ -334,7 +335,7 @@ public class MoveArrivalTests
             world.Push(second, new Vector3(0, 0, float.NaN));
         }
 
-        Assert.AreEqual(2, lines.Count);
+        lines.Count.Should().Be(2);
     }
 
     [TestMethod]
@@ -346,11 +347,11 @@ public class MoveArrivalTests
         Run(rig, 0.02);
         rig.World.Push(rig.Unit, new Vector3(0, 0, 50));
         Run(rig, 2);
-        Assert.IsTrue(rig.Position.Z > 50);
+        (rig.Position.Z > 50).Should().BeTrue();
         rig.State.Systems["Engines"].HitPoints = rig.State.Systems["Engines"].Max;
         rig.State.RestoreSystem("Engines");
         Run(rig, 40);
-        Assert.IsTrue(Vector3.Distance(rig.Position, Vector3.Zero) < 25, $"at {rig.Position}");
+        (Vector3.Distance(rig.Position, Vector3.Zero) < 25).Should().BeTrue($"at {rig.Position}");
     }
 
     [TestMethod]
@@ -375,6 +376,6 @@ public class MoveArrivalTests
             (_, _, pose) => pose.Position
         );
         world.Push(unit, new Vector3(5, 0, 5));
-        Assert.AreEqual(Vector3.Zero, poses.Pose(unit).Position);
+        poses.Pose(unit).Position.Should().Be(Vector3.Zero);
     }
 }

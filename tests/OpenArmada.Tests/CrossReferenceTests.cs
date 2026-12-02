@@ -2,6 +2,7 @@ using System.IO;
 using System.Linq;
 using System.Numerics;
 using System.Text;
+using AwesomeAssertions;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using OpenArmada.Assets;
 using static OpenArmada.Tests.SodBytes;
@@ -59,7 +60,7 @@ public class CrossReferenceTests
     public void MapNamesAMissingDefinition()
     {
         var fs = Install(("bzn/m.bzn", Map("ghost", "real")), ("addon/real.odf", "x = 1"));
-        CollectionAssert.AreEqual(new[] { "ghost.odf" }, new MapKind().Unresolved(fs, "bzn/m.bzn").ToArray());
+        new MapKind().Unresolved(fs, "bzn/m.bzn").ToArray().Should().Equal(new[] { "ghost.odf" });
     }
 
     [TestMethod]
@@ -73,11 +74,12 @@ public class CrossReferenceTests
             ("SOD/here.sod", Model("")),
             ("addon/p.odf", "baseName = \"here\"\r\nphysicsFile = \"p.odf\"")
         );
-        CollectionAssert.AreEquivalent(
-            new[] { "nomodel", "nophys.odf", "nosound.wav" },
-            new DefinitionKind().Unresolved(fs, "d.odf").ToArray()
-        );
-        Assert.AreEqual(0, new DefinitionKind().Unresolved(fs, "p.odf").Count);
+        new DefinitionKind()
+            .Unresolved(fs, "d.odf")
+            .ToArray()
+            .Should()
+            .BeEquivalentTo(new[] { "nomodel", "nophys.odf", "nosound.wav" });
+        new DefinitionKind().Unresolved(fs, "p.odf").Count.Should().Be(0);
     }
 
     [TestMethod]
@@ -88,18 +90,19 @@ public class CrossReferenceTests
             ("addon/e.odf", "dbName = \"here\"\r\nparticleArt = \"here\"\r\nworkerBeeName = \"here\"\r\n"),
             ("SOD/here.sod", Model(""))
         );
-        CollectionAssert.AreEquivalent(
-            new[] { "nodb", "noart", "nobee" },
-            new DefinitionKind().Unresolved(fs, "d.odf").ToArray()
-        );
-        Assert.AreEqual(0, new DefinitionKind().Unresolved(fs, "e.odf").Count);
+        new DefinitionKind()
+            .Unresolved(fs, "d.odf")
+            .ToArray()
+            .Should()
+            .BeEquivalentTo(new[] { "nodb", "noart", "nobee" });
+        new DefinitionKind().Unresolved(fs, "e.odf").Count.Should().Be(0);
     }
 
     [TestMethod]
     public void ShotGeometryWithASodSuffixResolves()
     {
         var fs = Install(("addon/d.odf", "shotGeometry = \"here.sod\"\r\n"), ("SOD/here.sod", Model("")));
-        Assert.AreEqual(0, new DefinitionKind().Unresolved(fs, "d.odf").Count);
+        new DefinitionKind().Unresolved(fs, "d.odf").Count.Should().Be(0);
     }
 
     [TestMethod]
@@ -109,7 +112,7 @@ public class CrossReferenceTests
             ("addon/d.odf", "fireSound = \"x.wav\"\r\nhitSound = \"gone.wav\"\r\n"),
             ("sounds/effects/x.wav", "")
         );
-        CollectionAssert.AreEqual(new[] { "gone.wav" }, new DefinitionKind().Unresolved(fs, "d.odf").ToArray());
+        new DefinitionKind().Unresolved(fs, "d.odf").ToArray().Should().Equal(new[] { "gone.wav" });
     }
 
     [TestMethod]
@@ -119,7 +122,7 @@ public class CrossReferenceTests
             ("addon/d.odf", "fireSound = \"effects/x.wav\"\r\nhitSound = \"other/x.wav\"\r\n"),
             ("sounds/effects/x.wav", "")
         );
-        CollectionAssert.AreEqual(new[] { "other/x.wav" }, new DefinitionKind().Unresolved(fs, "d.odf").ToArray());
+        new DefinitionKind().Unresolved(fs, "d.odf").ToArray().Should().Equal(new[] { "other/x.wav" });
     }
 
     [TestMethod]
@@ -131,9 +134,9 @@ public class CrossReferenceTests
             ("misc/p.odf", "#include \"gone.odf\"\r\n"),
             ("startrek.zix", "000001\n0 d:\\x x 'Disc\n----\nDIR: misc\n----\n1 p.odf\n")
         );
-        Assert.IsNotNull(fs.Find("p.odf"));
+        fs.Find("p.odf").Should().NotBeNull();
         var all = new DefinitionKind().Enumerate(fs).SelectMany(d => new DefinitionKind().Unresolved(fs, d)).ToList();
-        CollectionAssert.AreEqual(new[] { "gone.odf" }, all);
+        all.Should().Equal(new[] { "gone.odf" });
     }
 
     [TestMethod]
@@ -143,9 +146,9 @@ public class CrossReferenceTests
         using var w = new CapturedLog();
         var code = AssetCheck.Run(root, new AssetKind[] { new DefinitionKind() });
         var output = w.ToString();
-        StringAssert.Contains(output, "UNRESOLVED definitions/c.odf: gone.odf");
-        StringAssert.Contains(output, "UNRESOLVED definitions/c.odf: nomodel");
-        Assert.AreEqual(0, code, output);
+        output.Should().Contain("UNRESOLVED definitions/c.odf: gone.odf");
+        output.Should().Contain("UNRESOLVED definitions/c.odf: nomodel");
+        code.Should().Be(0, output);
     }
 
     [TestMethod]
@@ -156,7 +159,7 @@ public class CrossReferenceTests
             ("addon/b.odf", "#include \"a.odf\"\r\n")
         );
         using var w = new CapturedLog();
-        Assert.AreEqual(1, AssetCheck.Run(root, new AssetKind[] { new DefinitionKind() }), w.ToString());
+        AssetCheck.Run(root, new AssetKind[] { new DefinitionKind() }).Should().Be(1, w.ToString());
     }
 
     [TestMethod]
@@ -166,20 +169,17 @@ public class CrossReferenceTests
             ("addon/p.odf", "#include \"gone.odf\"\r\nbaseName = \"nomodel\"\r\n"),
             ("addon/c.odf", "#include \"p.odf\"\r\n")
         );
-        CollectionAssert.AreEquivalent(
-            new[] { "gone.odf", "nomodel" },
-            new DefinitionKind().Unresolved(fs, "p.odf").ToArray()
-        );
-        Assert.AreEqual(0, new DefinitionKind().Unresolved(fs, "c.odf").Count);
+        new DefinitionKind().Unresolved(fs, "p.odf").ToArray().Should().BeEquivalentTo(new[] { "gone.odf", "nomodel" });
+        new DefinitionKind().Unresolved(fs, "c.odf").Count.Should().Be(0);
     }
 
     [TestMethod]
     public void MissingIncludeOfAnEnumeratedParentIncludedWithAFolderPrefixIsListedForTheParentOnly()
     {
         var fs = Install(("addon/p.odf", "#include \"gone.odf\"\r\n"), ("addon/c.odf", "#include \"addon/p.odf\"\r\n"));
-        Assert.IsNotNull(fs.Find("addon/p.odf"));
+        fs.Find("addon/p.odf").Should().NotBeNull();
         var all = new[] { "c.odf", "p.odf" }.SelectMany(d => new DefinitionKind().Unresolved(fs, d)).ToList();
-        CollectionAssert.AreEqual(new[] { "gone.odf" }, all);
+        all.Should().Equal(new[] { "gone.odf" });
     }
 
     [TestMethod]
@@ -189,9 +189,9 @@ public class CrossReferenceTests
             ("addon/p.odf", "#include \"gone.odf\"\r\n"),
             ("addon/c.odf", "#include \"addon\\p.odf\"\r\n")
         );
-        Assert.IsNotNull(fs.Find("addon\\p.odf"));
+        fs.Find("addon\\p.odf").Should().NotBeNull();
         var all = new[] { "c.odf", "p.odf" }.SelectMany(d => new DefinitionKind().Unresolved(fs, d)).ToList();
-        CollectionAssert.AreEqual(new[] { "gone.odf" }, all);
+        all.Should().Equal(new[] { "gone.odf" });
     }
 
     // misc/p.odf shares its bare name with the enumerated addon/p.odf, which does not hold the include.
@@ -206,7 +206,7 @@ public class CrossReferenceTests
         var all = new[] { "c.odf", "p.odf" }
             .SelectMany(d => new DefinitionKind().Unresolved(fs, d).Select(u => $"{d}: {u}"))
             .ToList();
-        CollectionAssert.AreEqual(new[] { "c.odf: gone.odf" }, all);
+        all.Should().Equal(new[] { "c.odf: gone.odf" });
     }
 
     [TestMethod]
@@ -218,7 +218,7 @@ public class CrossReferenceTests
             ("addon/c.odf", "#include \"p.odf\"\r\n")
         );
         var all = new[] { "c.odf", "p.odf", "g.odf" }.SelectMany(d => new DefinitionKind().Unresolved(fs, d)).ToList();
-        CollectionAssert.AreEqual(new[] { "gone.odf" }, all);
+        all.Should().Equal(new[] { "gone.odf" });
     }
 
     [TestMethod]
@@ -230,8 +230,8 @@ public class CrossReferenceTests
             ("misc/p.odf", "#include \"gone.odf\"\r\n"),
             ("startrek.zix", "000001\n0 d:\\x x 'Disc\n----\nDIR: misc\n----\n1 p.odf\n")
         );
-        CollectionAssert.AreEqual(new[] { "gone.odf" }, new DefinitionKind().Unresolved(fs, "a.odf").ToArray());
-        CollectionAssert.AreEqual(new[] { "gone.odf" }, new DefinitionKind().Unresolved(fs, "b.odf").ToArray());
+        new DefinitionKind().Unresolved(fs, "a.odf").ToArray().Should().Equal(new[] { "gone.odf" });
+        new DefinitionKind().Unresolved(fs, "b.odf").ToArray().Should().Equal(new[] { "gone.odf" });
     }
 
     [TestMethod]
@@ -244,8 +244,8 @@ public class CrossReferenceTests
         using var w = new CapturedLog();
         AssetCheck.Run(root, new AssetKind[] { new ModelKind(), new SpriteTableKind() });
         var lines = w.Lines;
-        Assert.AreEqual(1, lines.Count(l => l.Contains("'spin'") || l.Contains(": spin")), w.ToString());
-        Assert.AreEqual(1, lines.Count(l => l.Contains("'gone'") || l.Contains(": gone")), w.ToString());
+        lines.Count(l => l.Contains("'spin'") || l.Contains(": spin")).Should().Be(1, w.ToString());
+        lines.Count(l => l.Contains("'gone'") || l.Contains(": gone")).Should().Be(1, w.ToString());
     }
 
     [TestMethod]
@@ -256,7 +256,7 @@ public class CrossReferenceTests
             ("Textures/RGB/puff.tga", ""),
             ("Sprites/t.spr", "sprite_table\n@reference=128\nflash puff 0 0 32 32\n")
         );
-        CollectionAssert.AreEqual(new[] { "nowhere" }, new DefinitionKind().Unresolved(fs, "d.odf").ToArray());
+        new DefinitionKind().Unresolved(fs, "d.odf").ToArray().Should().Equal(new[] { "nowhere" });
     }
 
     // Sprite tables and definitions decode the same Windows-1252 bytes the same way (0x80 is the euro sign).
@@ -268,28 +268,28 @@ public class CrossReferenceTests
             ("Textures/RGB/puff.tga", ""),
             ("Sprites/t.spr", "sprite_table\n@reference=128\na\u0080 puff 0 0 32 32\n")
         );
-        Assert.AreEqual(0, new DefinitionKind().Unresolved(fs, "d.odf").Count);
+        new DefinitionKind().Unresolved(fs, "d.odf").Count.Should().Be(0);
     }
 
     [TestMethod]
     public void ModelNamesAMissingTextureAndAMissingAnimation()
     {
         var fs = Install(("SOD/m.sod", Model("notex", (4, "hull", "spin", 0f))), ("Textures/RGB/ok.tga", ""));
-        CollectionAssert.AreEquivalent(new[] { "notex", "spin" }, new ModelKind().Unresolved(fs, "m.sod").ToArray());
+        new ModelKind().Unresolved(fs, "m.sod").ToArray().Should().BeEquivalentTo(new[] { "notex", "spin" });
     }
 
     [TestMethod]
     public void ModelTextureThatExistsIsResolved()
     {
         var fs = Install(("SOD/m.sod", Model("ok")), ("Textures/Index8/ok.tga", ""));
-        Assert.AreEqual(0, new ModelKind().Unresolved(fs, "m.sod").Count);
+        new ModelKind().Unresolved(fs, "m.sod").Count.Should().Be(0);
     }
 
     [TestMethod]
     public void ModelTextureAlreadyEndingInTgaIsResolved()
     {
         var fs = Install(("SOD/m.sod", Model("ok.TGA")), ("Textures/RGB/ok.tga", ""));
-        Assert.AreEqual(0, new ModelKind().Unresolved(fs, "m.sod").Count);
+        new ModelKind().Unresolved(fs, "m.sod").Count.Should().Be(0);
     }
 
     [TestMethod]
@@ -299,7 +299,7 @@ public class CrossReferenceTests
             ("addon/d.odf", "fireSound = \"effects\\x.wav\"\r\nhitSound = \"other\\x.wav\"\r\n"),
             ("sounds/effects/x.wav", "")
         );
-        CollectionAssert.AreEqual(new[] { "other\\x.wav" }, new DefinitionKind().Unresolved(fs, "d.odf").ToArray());
+        new DefinitionKind().Unresolved(fs, "d.odf").ToArray().Should().Equal(new[] { "other\\x.wav" });
     }
 
     [TestMethod]
@@ -309,7 +309,7 @@ public class CrossReferenceTests
             ("Sprites/t.spr", "sprite_table\n@reference=128\na gone 0 0 32 32\nb here 0 0 32 32\n"),
             ("Textures/RGB/here.tga", "")
         );
-        CollectionAssert.AreEqual(new[] { "gone" }, new SpriteTableKind().Unresolved(fs, "Sprites/t.spr").ToArray());
+        new SpriteTableKind().Unresolved(fs, "Sprites/t.spr").ToArray().Should().Equal(new[] { "gone" });
     }
 
     [TestMethod]
@@ -323,11 +323,11 @@ public class CrossReferenceTests
         using var w = new CapturedLog();
         var code = AssetCheck.Run(root, new AssetKind[] { new MapKind(), new DefinitionKind(), new ModelKind() });
         var output = w.ToString();
-        StringAssert.Contains(output, "UNRESOLVED maps/bzn/m.bzn: ghost.odf");
-        StringAssert.Contains(output, "UNRESOLVED definitions/real.odf: nomodel");
-        StringAssert.Contains(output, "UNRESOLVED models/mod.sod: notex");
-        StringAssert.Contains(output, "3 unresolved references");
-        Assert.AreEqual(0, code, output);
+        output.Should().Contain("UNRESOLVED maps/bzn/m.bzn: ghost.odf");
+        output.Should().Contain("UNRESOLVED definitions/real.odf: nomodel");
+        output.Should().Contain("UNRESOLVED models/mod.sod: notex");
+        output.Should().Contain("3 unresolved references");
+        code.Should().Be(0, output);
     }
 
     [TestMethod]
@@ -336,9 +336,9 @@ public class CrossReferenceTests
         var root = temp.MakeInstall(("SOD/a.sod", Model("")), ("help/h.htm", ""), ("giddi/j.std", ""));
         using var w = new CapturedLog();
         var code = AssetCheck.Run(root, new AssetKind[] { new ModelKind() });
-        StringAssert.Contains(w.ToString(), "files: 1 loaded, 1 out of scope, 1 known but not loaded, 0 unclassified");
-        StringAssert.Contains(w.ToString(), "NOT LOADED giddi/j.std");
-        Assert.AreEqual(0, code);
+        w.ToString().Should().Contain("files: 1 loaded, 1 out of scope, 1 known but not loaded, 0 unclassified");
+        w.ToString().Should().Contain("NOT LOADED giddi/j.std");
+        code.Should().Be(0);
     }
 
     [TestMethod]
@@ -347,7 +347,7 @@ public class CrossReferenceTests
         var root = temp.MakeInstall(("SOD/a.sod", Model("")), ("mystery/new.thing", ""));
         using var w = new CapturedLog();
         var code = AssetCheck.Run(root, new AssetKind[] { new ModelKind() });
-        Assert.AreEqual(1, code);
-        StringAssert.Contains(w.ToString(), "UNCLASSIFIED mystery/new.thing");
+        code.Should().Be(1);
+        w.ToString().Should().Contain("UNCLASSIFIED mystery/new.thing");
     }
 }

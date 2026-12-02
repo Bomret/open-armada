@@ -3,6 +3,7 @@ using System.IO;
 using System.Linq;
 using System.Numerics;
 using System.Text;
+using AwesomeAssertions;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using OpenArmada.Assets;
 using OpenArmada.Formats;
@@ -82,8 +83,8 @@ public class CombatArtTests
             new[] { WithOrdnance(Beam(label: "photontorpedo")), WithOrdnance(Beam(label: "photontorpedo")) }
         );
 
-        CollectionAssert.AreEqual(new[] { "xshldx01" }, art.ShieldGeometries.ToArray());
-        Assert.AreEqual(0, art.Reports.Count);
+        art.ShieldGeometries.ToArray().Should().Equal(new[] { "xshldx01" });
+        art.Reports.Count.Should().Be(0);
     }
 
     [TestMethod]
@@ -91,8 +92,8 @@ public class CombatArtTests
     {
         var art = CombatArt.Build(Install(), new[] { WithOrdnance(Beam(shieldGeometry: "xnone", ignoreShield: true)) });
 
-        Assert.AreEqual(0, art.ShieldGeometries.Count());
-        Assert.AreEqual(0, art.Reports.Count);
+        art.ShieldGeometries.Count().Should().Be(0);
+        art.Reports.Count.Should().Be(0);
     }
 
     [TestMethod]
@@ -103,10 +104,10 @@ public class CombatArtTests
             new[] { WithOrdnance(Beam(shieldGeometry: "xnone")), WithOrdnance(Beam(shieldGeometry: "xnone")) }
         );
 
-        Assert.AreEqual(0, art.ShieldGeometries.Count());
+        art.ShieldGeometries.Count().Should().Be(0);
         var gap = art.Reports.Single();
-        CollectionAssert.AreEqual(new[] { "xnone" }, gap.Names.ToArray());
-        Assert.AreEqual(2, gap.Count);
+        gap.Names.ToArray().Should().Equal(new[] { "xnone" });
+        gap.Count.Should().Be(2);
     }
 
     // wshldadd is in the game's shield table; the test install holds no wshldadd.sod.
@@ -118,11 +119,11 @@ public class CombatArtTests
             new[] { WithOrdnance(Beam(shieldGeometry: "wshldadd")), WithOrdnance(Beam(shieldGeometry: "wshldadd")) }
         );
 
-        CollectionAssert.DoesNotContain(art.ShieldGeometries.ToArray(), "wshldadd");
+        art.ShieldGeometries.ToArray().Should().NotContain("wshldadd");
         var gap = art.Reports.Single();
-        StringAssert.Contains(gap.Cause, "shield geometry missing from the install");
-        CollectionAssert.AreEqual(new[] { "wshldadd" }, gap.Names.ToArray());
-        Assert.AreEqual(2, gap.Count);
+        gap.Cause.Should().Contain("shield geometry missing from the install");
+        gap.Names.ToArray().Should().Equal(new[] { "wshldadd" });
+        gap.Count.Should().Be(2);
     }
 
     [TestMethod]
@@ -133,10 +134,10 @@ public class CombatArtTests
             new[] { WithOrdnance(Beam(shieldGeometry: "xnone")) }
         );
 
-        Assert.AreEqual(0, art.ShieldGeometries.Count());
+        art.ShieldGeometries.Count().Should().Be(0);
         var gap = art.Reports.Single();
-        StringAssert.Contains(gap.Cause, "names no model of the game's shield table");
-        CollectionAssert.AreEqual(new[] { "xnone" }, gap.Names.ToArray());
+        gap.Cause.Should().Contain("names no model of the game's shield table");
+        gap.Names.ToArray().Should().Equal(new[] { "xnone" });
     }
 
     [TestMethod]
@@ -144,8 +145,8 @@ public class CombatArtTests
     {
         var art = CombatArt.Build(Install(("SOD/xshlddie.sod", Model("root"))), new[] { WithOrdnance(Beam(), true) });
 
-        Assert.AreEqual("xshlddie", art.ShieldDownModel);
-        Assert.AreEqual(0, art.Reports.Count);
+        art.ShieldDownModel.Should().Be("xshlddie");
+        art.Reports.Count.Should().Be(0);
     }
 
     [TestMethod]
@@ -153,13 +154,13 @@ public class CombatArtTests
     {
         var art = CombatArt.Build(Install(), new[] { WithOrdnance(Beam(), true), WithOrdnance(Beam(), true) });
 
-        Assert.IsNull(art.ShieldDownModel);
-        CollectionAssert.AreEqual(new[] { "xshlddie" }, art.Reports.Single().Names.ToArray());
+        art.ShieldDownModel.Should().BeNull();
+        art.Reports.Single().Names.ToArray().Should().Equal(new[] { "xshlddie" });
     }
 
     [TestMethod]
     public void NoShieldDownOverlayModelIsNeededWithoutAShieldGenerator() =>
-        Assert.IsNull(CombatArt.Build(Install(), new[] { WithOrdnance(Beam()) }).ShieldDownModel);
+        CombatArt.Build(Install(), new[] { WithOrdnance(Beam()) }).ShieldDownModel.Should().BeNull();
 
     [TestMethod]
     public void HullHitSpriteMissingFromTheTablesIsAGapForABeam()
@@ -178,23 +179,27 @@ public class CombatArtTests
 
         var art = CombatArt.Build(files, new[] { WithOrdnance(Beam()) });
 
-        Assert.IsNull(art.Sprite(HullHitSprite.SpriteName));
-        CollectionAssert.AreEqual(new[] { "explosion1" }, art.Reports.Single().Names.ToArray());
+        art.Sprite(HullHitSprite.SpriteName).Should().BeNull();
+        art.Reports.Single().Names.ToArray().Should().Equal(new[] { "explosion1" });
     }
 
     [TestMethod]
     public void HullHitSpriteIsResolvedForABeam() =>
-        Assert.IsNotNull(CombatArt.Build(Install(), new[] { WithOrdnance(Beam()) }).Sprite(HullHitSprite.SpriteName));
+        CombatArt
+            .Build(Install(), new[] { WithOrdnance(Beam()) })
+            .Sprite(HullHitSprite.SpriteName)
+            .Should()
+            .NotBeNull();
 
     [TestMethod]
     public void SpriteHasItsBlendAndItsFlipbookFrames()
     {
         var art = CombatArt.Build(Install(), new[] { Unit(Armed("torp", "ph.wav", "hp01")) });
         var sprite = art.Sprite("torp")!;
-        Assert.AreEqual("additive", sprite.Sprite.Material);
-        Assert.AreEqual(4, sprite.Frames.Count);
-        Assert.AreEqual(0.125, sprite.FrameSeconds, 1e-9);
-        Assert.AreEqual(0, art.Reports.Count);
+        sprite.Sprite.Material.Should().Be("additive");
+        sprite.Frames.Count.Should().Be(4);
+        sprite.FrameSeconds.Should().BeApproximately(0.125, 1e-9);
+        art.Reports.Count.Should().Be(0);
     }
 
     // The shot draws the frame for its age, as it did before sprite nodes shared SpriteArt.
@@ -203,10 +208,11 @@ public class CombatArtTests
     {
         var art = CombatArt.Build(Install(), new[] { Unit(Armed("torp", "ph.wav", "hp01")) });
         var torp = art.Sprite("torp")!; // four frames of 0.125 s
-        CollectionAssert.AreEqual(
-            new[] { torp.Frames[0], torp.Frames[1], torp.Frames[3], torp.Frames[0], torp.Frames[2] },
-            new[] { 0, 0.13, 0.4, 0.5, 0.8 }.Select(torp.FrameAt).ToArray()
-        );
+        new[] { 0, 0.13, 0.4, 0.5, 0.8 }
+            .Select(torp.FrameAt)
+            .ToArray()
+            .Should()
+            .Equal(new[] { torp.Frames[0], torp.Frames[1], torp.Frames[3], torp.Frames[0], torp.Frames[2] });
     }
 
     [TestMethod]
@@ -215,25 +221,27 @@ public class CombatArtTests
         var a = Unit(Armed("nosuch", "ph.wav", "hp01"));
         var b = Unit(Armed("nosuch", "ph.wav", "hp01"));
         var art = CombatArt.Build(Install(), new[] { a, b });
-        Assert.IsNull(art.Sprite("nosuch"));
+        art.Sprite("nosuch").Should().BeNull();
         var gap = art.Reports.Single();
-        CollectionAssert.AreEqual(new[] { "nosuch" }, gap.Names.ToArray());
-        Assert.AreEqual(2, gap.Count);
+        gap.Names.ToArray().Should().Equal(new[] { "nosuch" });
+        gap.Count.Should().Be(2);
     }
 
     [TestMethod]
     public void OrdnanceWithoutASpriteNameIsAGapNamingItsWeapon() =>
-        CollectionAssert.AreEqual(
-            new[] { "w" },
-            CombatArt.Build(Install(), new[] { Unit(Armed("", "ph.wav", "hp01")) }).Reports.Single().Names.ToArray()
-        );
+        CombatArt
+            .Build(Install(), new[] { Unit(Armed("", "ph.wav", "hp01")) })
+            .Reports.Single()
+            .Names.ToArray()
+            .Should()
+            .Equal(new[] { "w" });
 
     [TestMethod]
     public void FireSoundTheInstallLacksIsOneGapAndNotListed()
     {
         var art = CombatArt.Build(Install(), new[] { Unit(Armed("phaser", "gone.wav", "hp01")) });
-        CollectionAssert.DoesNotContain(art.Sounds.ToArray(), "gone.wav");
-        CollectionAssert.AreEqual(new[] { "gone.wav" }, art.Reports.Single().Names.ToArray());
+        art.Sounds.ToArray().Should().NotContain("gone.wav");
+        art.Reports.Single().Names.ToArray().Should().Equal(new[] { "gone.wav" });
     }
 
     static SpecialWeaponProfile Special(string sound, string geometry, params string[] hardpoints) =>
@@ -263,29 +271,26 @@ public class CombatArtTests
             Install(("addon/swbhb.wav", "x"), ("SOD/wholdbm.sod", Model("root"))),
             new[] { Caster(Special("swbhb.wav", "wholdbm.sod", "hp01")) }
         );
-        CollectionAssert.Contains(art.Sounds.ToArray(), "swbhb.wav");
-        CollectionAssert.AreEqual(new[] { "wholdbm" }, art.BeamModels.ToArray());
-        Assert.AreEqual(0, art.Reports.Count);
+        art.Sounds.ToArray().Should().Contain("swbhb.wav");
+        art.BeamModels.ToArray().Should().Equal(new[] { "wholdbm" });
+        art.Reports.Count.Should().Be(0);
     }
 
     [TestMethod]
     public void ASpecialWeaponSoundAndModelTheInstallLacksAreOneGapEachAndNotListed()
     {
         var art = CombatArt.Build(Install(), new[] { Caster(Special("swbhb.wav", "wholdbm.sod", "hp01")) });
-        CollectionAssert.DoesNotContain(art.Sounds.ToArray(), "swbhb.wav");
-        Assert.AreEqual(0, art.BeamModels.Count());
-        CollectionAssert.AreEquivalent(
-            new[] { "swbhb.wav", "wholdbm.sod" },
-            art.Reports.SelectMany(r => r.Names).ToArray()
-        );
+        art.Sounds.ToArray().Should().NotContain("swbhb.wav");
+        art.BeamModels.Count().Should().Be(0);
+        art.Reports.SelectMany(r => r.Names).ToArray().Should().BeEquivalentTo(new[] { "swbhb.wav", "wholdbm.sod" });
     }
 
     [TestMethod]
     public void ASpecialWeaponNamingNoSoundOrModelIsAGapNamingItsWeapon()
     {
         var art = CombatArt.Build(Install(), new[] { Caster(Special("", "", "hp01")) });
-        CollectionAssert.AreEqual(new[] { "gholdbm" }, art.Reports.SelectMany(r => r.Names).Distinct().ToArray());
-        Assert.AreEqual(2, art.Reports.Count);
+        art.Reports.SelectMany(r => r.Names).Distinct().ToArray().Should().Equal(new[] { "gholdbm" });
+        art.Reports.Count.Should().Be(2);
     }
 
     [TestMethod]
@@ -295,7 +300,7 @@ public class CombatArtTests
             Install(("addon/swbhb.wav", "x"), ("SOD/wholdbm.sod", Model("root"))),
             new[] { Caster(Special("swbhb.wav", "wholdbm.sod", "hp01", "hp99")) }
         );
-        CollectionAssert.AreEqual(new[] { "hp99" }, art.Reports.Single().Names.ToArray());
+        art.Reports.Single().Names.ToArray().Should().Equal(new[] { "hp99" });
     }
 
     [TestMethod]
@@ -303,9 +308,9 @@ public class CombatArtTests
     {
         var unit = Unit(Armed("phaser", "ph.wav", "hp01", "hp99"));
         var art = CombatArt.Build(Install(), new[] { unit });
-        Assert.AreEqual("hp01", art.Hardpoint(unit.Unit, "hp01"));
-        Assert.IsNull(art.Hardpoint(unit.Unit, "hp99"));
-        CollectionAssert.AreEqual(new[] { "hp99" }, art.Reports.Single().Names.ToArray());
+        art.Hardpoint(unit.Unit, "hp01").Should().Be("hp01");
+        art.Hardpoint(unit.Unit, "hp99").Should().BeNull();
+        art.Reports.Single().Names.ToArray().Should().Equal(new[] { "hp99" });
     }
 
     [TestMethod]
@@ -313,8 +318,8 @@ public class CombatArtTests
     {
         var unit = Unit(Armed("phaser", "ph.wav", "HP01"));
         var art = CombatArt.Build(Install(), new[] { unit });
-        Assert.AreEqual("hp01", art.Hardpoint(unit.Unit, "HP01"));
-        Assert.AreEqual(0, art.Reports.Count);
+        art.Hardpoint(unit.Unit, "HP01").Should().Be("hp01");
+        art.Reports.Count.Should().Be(0);
     }
 
     [TestMethod]
@@ -323,8 +328,8 @@ public class CombatArtTests
         var unit = Unit(Armed("phaser", "ph.wav", "hp.01"));
         unit = (unit.Unit with { Model = "dotted" }, unit.Profile);
         var art = CombatArt.Build(Install(("SOD/dotted.sod", Model("root", "hp.01"))), new[] { unit });
-        Assert.AreEqual("hp_01", art.Hardpoint(unit.Unit, "hp.01"));
-        Assert.AreEqual(0, art.Reports.Count);
+        art.Hardpoint(unit.Unit, "hp.01").Should().Be("hp_01");
+        art.Reports.Count.Should().Be(0);
     }
 
     [TestMethod]
@@ -341,8 +346,8 @@ public class CombatArtTests
             }
         );
         var art = CombatArt.Build(Install(), new[] { unit });
-        Assert.IsNull(art.Hardpoint(unit.Item1, "hp01"));
-        CollectionAssert.AreEqual(new[] { "hp01" }, art.Reports.Single().Names.ToArray());
+        art.Hardpoint(unit.Item1, "hp01").Should().BeNull();
+        art.Reports.Single().Names.ToArray().Should().Equal(new[] { "hp01" });
     }
 
     static Vector3 WorldOf(CombatArt art, (PlacedObject Unit, CombatProfile Profile) unit, string hardpoint) =>
@@ -368,7 +373,7 @@ public class CombatArtTests
                 .End()
         );
         var art = CombatArt.Build(Install(("SOD/placed.sod", model)), new[] { unit });
-        Assert.IsTrue(Vector3.Distance(new Vector3(12, 0, -3), WorldOf(art, unit, "HP01")) < 1e-4f);
+        (Vector3.Distance(new Vector3(12, 0, -3), WorldOf(art, unit, "HP01")) < 1e-4f).Should().BeTrue();
     }
 
     [TestMethod]
@@ -392,8 +397,8 @@ public class CombatArtTests
                 .End()
         );
         var art = CombatArt.Build(Install(("SOD/placed.sod", model)), new[] { plain, scaled });
-        Assert.IsTrue(Vector3.Distance(new Vector3(12, 0, -3), WorldOf(art, plain, "hp01")) < 1e-4f);
-        Assert.IsTrue(Vector3.Distance(new Vector3(13, 0, -4.5f), WorldOf(art, scaled, "hp01")) < 1e-4f);
+        (Vector3.Distance(new Vector3(12, 0, -3), WorldOf(art, plain, "hp01")) < 1e-4f).Should().BeTrue();
+        (Vector3.Distance(new Vector3(13, 0, -4.5f), WorldOf(art, scaled, "hp01")) < 1e-4f).Should().BeTrue();
     }
 
     [TestMethod]
@@ -401,8 +406,8 @@ public class CombatArtTests
     {
         var unit = Unit(Armed("phaser", "ph.wav", "hp99"));
         var art = CombatArt.Build(Install(), new[] { unit });
-        Assert.AreEqual(unit.Unit.Position, WorldOf(art, unit, "hp99"));
-        CollectionAssert.AreEqual(new[] { "hp99" }, art.Reports.Single().Names.ToArray());
+        WorldOf(art, unit, "hp99").Should().Be(unit.Unit.Position);
+        art.Reports.Single().Names.ToArray().Should().Equal(new[] { "hp99" });
     }
 
     [TestMethod]
@@ -411,7 +416,7 @@ public class CombatArtTests
         var unit = Unit(Armed("phaser", "ph.wav", "hp01"));
         unit = (unit.Unit with { Model = "nomodel" }, unit.Profile);
         var art = CombatArt.Build(Install(), new[] { unit });
-        Assert.AreEqual(unit.Unit.Position, WorldOf(art, unit, "hp01"));
+        WorldOf(art, unit, "hp01").Should().Be(unit.Unit.Position);
     }
 
     [TestMethod]
@@ -430,8 +435,8 @@ public class CombatArtTests
             ),
             new[] { Unit(Armed("torp", "ph.wav", "hp01")) }
         );
-        Assert.AreEqual(4, art.Sprite("torp")!.Frames.Count);
-        Assert.AreEqual(0.125, art.Sprite("torp")!.FrameSeconds, 1e-9);
+        art.Sprite("torp")!.Frames.Count.Should().Be(4);
+        art.Sprite("torp")!.FrameSeconds.Should().BeApproximately(0.125, 1e-9);
     }
 
     [TestMethod]
@@ -444,7 +449,7 @@ public class CombatArtTests
             ),
             new[] { Unit(Armed("phaser", "ph.wav", "hp01")) }
         );
-        Assert.AreEqual("texa", art.Sprite("phaser")!.Sprite.Texture);
+        art.Sprite("phaser")!.Sprite.Texture.Should().Be("texa");
     }
 
     [TestMethod]
@@ -452,9 +457,9 @@ public class CombatArtTests
     {
         var unit = Unit(Armed("phaser", "ph.wav", "hp01"));
         var explosion = CombatArt.Build(Install(), new[] { unit }).Explosion(unit.Unit)!;
-        Assert.AreEqual("boom.wav", explosion.Sound);
-        Assert.AreEqual("xplode", explosion.Model);
-        Assert.AreEqual(3.5f, explosion.Length);
+        explosion.Sound.Should().Be("boom.wav");
+        explosion.Model.Should().Be("xplode");
+        explosion.Length.Should().Be(3.5f);
     }
 
     // A second sprite table with the seven small explosion sprites of a dying unit (the install's weapon.spr has them).
@@ -472,9 +477,9 @@ public class CombatArtTests
         var art = CombatArt.Build(Install(SmallExplosionTable()), new[] { unit });
         art.AddSmallExplosions();
         var sprite = art.Sprite("systemexpl3")!;
-        Assert.AreEqual(4, sprite.Frames.Count);
-        Assert.AreEqual(0.125, sprite.FrameSeconds, 1e-9);
-        Assert.AreEqual(0, art.Reports.Count);
+        sprite.Frames.Count.Should().Be(4);
+        sprite.FrameSeconds.Should().BeApproximately(0.125, 1e-9);
+        art.Reports.Count.Should().Be(0);
     }
 
     [TestMethod]
@@ -485,12 +490,12 @@ public class CombatArtTests
         var art = CombatArt.Build(Install(), new[] { unit });
         log.Lines.Clear();
         art.AddSmallExplosions();
-        Assert.IsNull(art.Sprite("systemexpl1"));
+        art.Sprite("systemexpl1").Should().BeNull();
         var gap = art.Reports.Single();
-        StringAssert.Contains(gap.Cause, "small explosion");
-        Assert.AreEqual(7, gap.Names.Count);
-        Assert.AreEqual(1, log.Lines.Count, log.Text);
-        StringAssert.Contains(log.Lines[0], " WARN combat: " + gap.Text);
+        gap.Cause.Should().Contain("small explosion");
+        gap.Names.Count.Should().Be(7);
+        log.Lines.Count.Should().Be(1, log.Text);
+        log.Lines[0].Should().Contain(" WARN combat: " + gap.Text);
     }
 
     [TestMethod]
@@ -498,8 +503,8 @@ public class CombatArtTests
     {
         var unit = Unit(Armed("phaser", "ph.wav", "hp01"), "nofire");
         var art = CombatArt.Build(Install(), new[] { unit });
-        Assert.IsNull(art.Explosion(unit.Unit));
-        CollectionAssert.AreEqual(new[] { "nofire" }, art.Reports.Single().Names.ToArray());
+        art.Explosion(unit.Unit).Should().BeNull();
+        art.Reports.Single().Names.ToArray().Should().Equal(new[] { "nofire" });
     }
 
     [TestMethod]
@@ -507,10 +512,10 @@ public class CombatArtTests
     {
         var unit = Unit(Armed("phaser", "ph.wav", "hp01"), "");
         var art = CombatArt.Build(Install(), new[] { unit });
-        Assert.IsNull(art.Explosion(unit.Unit));
+        art.Explosion(unit.Unit).Should().BeNull();
         var gap = art.Reports.Single();
-        StringAssert.Contains(gap.Cause, "fireball");
-        CollectionAssert.AreEqual(new[] { unit.Unit.Class }, gap.Names.ToArray());
+        gap.Cause.Should().Contain("fireball");
+        gap.Names.ToArray().Should().Equal(new[] { unit.Unit.Class });
     }
 
     [TestMethod]
@@ -522,11 +527,11 @@ public class CombatArtTests
             new[] { unit }
         );
         var explosion = art.Explosion(unit.Unit)!;
-        Assert.IsNull(explosion.Sound);
-        Assert.AreEqual("xplode", explosion.Model);
+        explosion.Sound.Should().BeNull();
+        explosion.Model.Should().Be("xplode");
         var gap = art.Reports.Single();
-        StringAssert.Contains(gap.Cause, "explosion");
-        CollectionAssert.AreEqual(new[] { "none.wav" }, gap.Names.ToArray());
+        gap.Cause.Should().Contain("explosion");
+        gap.Names.ToArray().Should().Equal(new[] { "none.wav" });
     }
 
     [TestMethod]
@@ -538,13 +543,13 @@ public class CombatArtTests
             new[] { unit }
         );
         var explosion = art.Explosion(unit.Unit)!;
-        Assert.IsNull(explosion.Model);
-        Assert.AreEqual("boom.wav", explosion.Sound);
-        Assert.AreEqual(2f, explosion.Length);
+        explosion.Model.Should().BeNull();
+        explosion.Sound.Should().Be("boom.wav");
+        explosion.Length.Should().Be(2f);
         var gap = art.Reports.Single();
-        StringAssert.Contains(gap.Cause, "explosion names no model");
-        CollectionAssert.AreEqual(new[] { "gone" }, gap.Names.ToArray());
-        Assert.AreEqual(0, art.ExplosionModels.Count());
+        gap.Cause.Should().Contain("explosion names no model");
+        gap.Names.ToArray().Should().Equal(new[] { "gone" });
+        art.ExplosionModels.Count().Should().Be(0);
     }
 
     [TestMethod]
@@ -556,12 +561,12 @@ public class CombatArtTests
             new[] { unit }
         );
         var explosion = art.Explosion(unit.Unit)!;
-        Assert.IsNull(explosion.Model);
-        Assert.AreEqual("boom.wav", explosion.Sound);
-        Assert.AreEqual(2f, explosion.Length);
+        explosion.Model.Should().BeNull();
+        explosion.Sound.Should().Be("boom.wav");
+        explosion.Length.Should().Be(2f);
         var gap = art.Reports.Single();
-        StringAssert.Contains(gap.Cause, "explosion names no model");
-        CollectionAssert.AreEqual(new[] { "xfb" }, gap.Names.ToArray());
+        gap.Cause.Should().Contain("explosion names no model");
+        gap.Names.ToArray().Should().Equal(new[] { "xfb" });
     }
 
     [TestMethod]
@@ -569,8 +574,8 @@ public class CombatArtTests
     {
         var unit = Unit(Armed("phaser", "", "hp01"));
         var art = CombatArt.Build(Install(("addon/xfb.odf", "dbName = \"xplode\"\r\nlength = 2\r\n")), new[] { unit });
-        Assert.AreEqual(2, art.Reports.Count); // the weapon's silence and the explosion's are two causes
-        StringAssert.Contains(art.Reports.Single(r => r.Cause.Contains("explosion")).Cause, "sound");
+        art.Reports.Count.Should().Be(2); // the weapon's silence and the explosion's are two causes
+        art.Reports.Single(r => r.Cause.Contains("explosion")).Cause.Should().Contain("sound");
     }
 
     [TestMethod]
@@ -579,9 +584,9 @@ public class CombatArtTests
         var a = Unit(Armed("phaser", "ph.wav", "hp01"));
         var b = Unit(Armed("phaser", "ph.wav", "hp01"));
         var art = CombatArt.Build(Install(), new[] { a, b });
-        Assert.AreEqual(2, art.Sprites.Count()); // the shot sprite and the beams' hull hit sprite
-        CollectionAssert.AreEquivalent(new[] { "ph.wav", "boom.wav" }, art.Sounds.ToArray());
-        CollectionAssert.AreEqual(new[] { "xplode" }, art.ExplosionModels.ToArray());
+        art.Sprites.Count().Should().Be(2); // the shot sprite and the beams' hull hit sprite
+        art.Sounds.ToArray().Should().BeEquivalentTo(new[] { "ph.wav", "boom.wav" });
+        art.ExplosionModels.ToArray().Should().Equal(new[] { "xplode" });
     }
 
     // A table the install cannot read adds no sprites and keeps none of the others from loading (INV-0002).
@@ -608,7 +613,7 @@ public class CombatArtTests
             catch (UnauthorizedAccessException) { }
 
             var art = CombatArt.Build(files, new[] { Unit(Armed("torp", "ph.wav", "hp01")) });
-            Assert.IsNotNull(art.Sprite("torp"));
+            art.Sprite("torp").Should().NotBeNull();
         }
         finally
         {
@@ -624,7 +629,7 @@ public class CombatArtTests
             Install(("addon/xfb.odf", Explosion.Replace("boom.wav", "BOOM.WAV"))),
             new[] { unit }
         );
-        Assert.AreEqual(1, art.Sounds.Count());
+        art.Sounds.Count().Should().Be(1);
     }
 
     [TestMethod]
@@ -633,7 +638,7 @@ public class CombatArtTests
         var art = CombatArt.Build(Install(), new[] { Unit(Armed("phaser", "ph.wav", "hp01")) });
         art.Report("sound cannot be decoded", "ph.wav");
         art.Report("sound cannot be decoded", "ph.wav");
-        Assert.AreEqual(2, art.Reports.Single().Count);
+        art.Reports.Single().Count.Should().Be(2);
     }
 
     [TestMethod]
@@ -645,11 +650,11 @@ public class CombatArtTests
             new[] { Unit(Armed("phaser", "gone.wav", "hp01", "hp99")), Unit(Armed("phaser", "gone2.wav", "hp99")) }
         );
 
-        Assert.IsTrue(art.Reports.Count >= 2);
-        Assert.AreEqual(art.Reports.Count, log.Lines.Count, log.Text);
+        (art.Reports.Count >= 2).Should().BeTrue();
+        log.Lines.Count.Should().Be(art.Reports.Count, log.Text);
         for (var i = 0; i < log.Lines.Count; i++)
         {
-            StringAssert.Contains(log.Lines[i], " WARN combat: " + art.Reports[i].Text);
+            log.Lines[i].Should().Contain(" WARN combat: " + art.Reports[i].Text);
         }
     }
 
@@ -664,10 +669,12 @@ public class CombatArtTests
         var art = CombatArt.Build(Install(("addon/x.zfs", archive)), new[] { a, b });
 
         var entry = log.Lines.Single(l => l.Contains("xfc"));
-        StringAssert.Contains(entry, " ERROR combat: explosion definition xfc: ");
-        Assert.IsTrue(entry.Split("xfc: ")[1].Length > 0, entry);
-        Assert.IsFalse(log.Lines.Any(l => l.Contains(" WARN ") && l.Contains("explosion definition cannot be read")));
-        StringAssert.Contains(art.Reports.Single().Cause, "explosion definition cannot be read");
+        entry.Should().Contain(" ERROR combat: explosion definition xfc: ");
+        (entry.Split("xfc: ")[1].Length > 0).Should().BeTrue(entry);
+        log.Lines.Any(l => l.Contains(" WARN ") && l.Contains("explosion definition cannot be read"))
+            .Should()
+            .BeFalse();
+        art.Reports.Single().Cause.Should().Contain("explosion definition cannot be read");
     }
 
     [TestMethod]
@@ -678,10 +685,12 @@ public class CombatArtTests
         var art = CombatArt.Build(Install(("addon/xfc.odf", Explosion.Replace("3.5", "\"long\""))), new[] { unit });
 
         var entry = log.Lines.Single(l => l.Contains("xfc"));
-        StringAssert.Contains(entry, " ERROR combat: explosion definition xfc: ");
-        Assert.IsTrue(entry.Split("xfc: ")[1].Length > 0, entry);
-        Assert.IsFalse(log.Lines.Any(l => l.Contains(" WARN ") && l.Contains("explosion definition cannot be read")));
-        StringAssert.Contains(art.Reports.Single().Cause, "explosion definition cannot be read");
+        entry.Should().Contain(" ERROR combat: explosion definition xfc: ");
+        (entry.Split("xfc: ")[1].Length > 0).Should().BeTrue(entry);
+        log.Lines.Any(l => l.Contains(" WARN ") && l.Contains("explosion definition cannot be read"))
+            .Should()
+            .BeFalse();
+        art.Reports.Single().Cause.Should().Contain("explosion definition cannot be read");
     }
 
     [TestMethod]
@@ -691,8 +700,8 @@ public class CombatArtTests
         using var log = new CapturedLog();
         art.Fail("sound", "ph.wav", "bad RIFF header", "sound cannot be decoded, it is not played");
 
-        StringAssert.Contains(log.Lines.Single(), " ERROR combat: sound ph.wav: bad RIFF header");
-        StringAssert.Contains(art.Reports.Single().Text, "sound cannot be decoded");
+        log.Lines.Single().Should().Contain(" ERROR combat: sound ph.wav: bad RIFF header");
+        art.Reports.Single().Text.Should().Contain("sound cannot be decoded");
     }
 
     // --- transport and capture feedback (0x466f70, 0x467050, 0x55f750, 0x46e030) ---
@@ -745,23 +754,21 @@ public class CombatArtTests
     [DataRow(CueKind.Recolor, true)]
     [DataRow(CueKind.Sound, false)]
     public void EveryCueButASoundLasts(CueKind kind, bool lasts) =>
-        Assert.AreEqual(lasts, new TransportCue(kind, Boarder).Lasts);
+        new TransportCue(kind, Boarder).Lasts.Should().Be(lasts);
 
     [TestMethod]
     public void ATransportAttachesTheEffectToSourceAndTargetAndItsStopTakesBothOff()
     {
         var art = TransportArt(TransportInstall());
 
-        CollectionAssert.AreEqual(
-            new[] { new TransportCue(CueKind.EffectOn, Boarder), new TransportCue(CueKind.EffectOn, Prize) },
-            Cues(art, Start(Boarder, Prize))
-        );
-        CollectionAssert.AreEqual(
-            new[] { new TransportCue(CueKind.EffectOff, Boarder), new TransportCue(CueKind.EffectOff, Prize) },
-            Cues(art, Stop(Boarder, Prize))
-        );
-        Assert.IsNotNull(art.Sprite(TransportCue.EffectSprite));
-        Assert.AreEqual(0, TransportGaps(art).Length);
+        Cues(art, Start(Boarder, Prize))
+            .Should()
+            .Equal(new[] { new TransportCue(CueKind.EffectOn, Boarder), new TransportCue(CueKind.EffectOn, Prize) });
+        Cues(art, Stop(Boarder, Prize))
+            .Should()
+            .Equal(new[] { new TransportCue(CueKind.EffectOff, Boarder), new TransportCue(CueKind.EffectOff, Prize) });
+        art.Sprite(TransportCue.EffectSprite).Should().NotBeNull();
+        TransportGaps(art).Length.Should().Be(0);
     }
 
     [TestMethod]
@@ -770,13 +777,12 @@ public class CombatArtTests
         var art = TransportArt(TransportInstall());
         Cues(art, Start(Boarder, Prize));
 
-        CollectionAssert.AreEqual(new[] { new TransportCue(CueKind.EffectOn, Rival) }, Cues(art, Start(Rival, Prize)));
-        CollectionAssert.AreEqual(
-            new[] { new TransportCue(CueKind.EffectOff, Boarder), new TransportCue(CueKind.EffectOff, Prize) },
-            Cues(art, Stop(Boarder, Prize))
-        );
+        Cues(art, Start(Rival, Prize)).Should().Equal(new[] { new TransportCue(CueKind.EffectOn, Rival) });
+        Cues(art, Stop(Boarder, Prize))
+            .Should()
+            .Equal(new[] { new TransportCue(CueKind.EffectOff, Boarder), new TransportCue(CueKind.EffectOff, Prize) });
         // the second source goes on boarding without the target's effect; its own goes with its stop
-        CollectionAssert.AreEqual(new[] { new TransportCue(CueKind.EffectOff, Rival) }, Cues(art, Stop(Rival, Prize)));
+        Cues(art, Stop(Rival, Prize)).Should().Equal(new[] { new TransportCue(CueKind.EffectOff, Rival) });
     }
 
     [TestMethod]
@@ -785,17 +791,13 @@ public class CombatArtTests
         var art = TransportArt(TransportInstall());
         Cues(art, Start(Boarder, Prize));
         // the view drops its entry for the destroyed unit on this cue; a unit that holds none gets none
-        CollectionAssert.AreEqual(
-            new[] { new TransportCue(CueKind.EffectOff, Prize) },
-            Cues(art, new UnitDestroyed { Unit = Prize, Cause = DestroyCause.Fireball })
-        );
-        Assert.AreEqual(0, Cues(art, new UnitDestroyed { Unit = Prize, Cause = DestroyCause.Fireball }).Count());
+        Cues(art, new UnitDestroyed { Unit = Prize, Cause = DestroyCause.Fireball })
+            .Should()
+            .Equal(new[] { new TransportCue(CueKind.EffectOff, Prize) });
+        Cues(art, new UnitDestroyed { Unit = Prize, Cause = DestroyCause.Fireball }).Count().Should().Be(0);
 
         // the destroyed target holds none, so a later stop takes nothing off it
-        CollectionAssert.AreEqual(
-            new[] { new TransportCue(CueKind.EffectOff, Boarder) },
-            Cues(art, Stop(Boarder, Prize))
-        );
+        Cues(art, Stop(Boarder, Prize)).Should().Equal(new[] { new TransportCue(CueKind.EffectOff, Boarder) });
     }
 
     [TestMethod]
@@ -803,17 +805,18 @@ public class CombatArtTests
     {
         var art = TransportArt(TransportInstall());
 
-        CollectionAssert.AreEqual(
-            new[]
-            {
-                new TransportCue(CueKind.Sound, Boarder, "transprt.wav"),
-                new TransportCue(CueKind.Sound, Prize, "transprt.wav"),
-            },
-            Cues(art, Party())
-        );
-        CollectionAssert.AreEqual(new[] { new TransportCue(CueKind.Sound, Prize, "msboard.wav") }, Cues(art, Fight()));
-        CollectionAssert.Contains(art.Sounds.ToArray(), "transprt.wav");
-        CollectionAssert.Contains(art.Sounds.ToArray(), "msboard.wav");
+        Cues(art, Party())
+            .Should()
+            .Equal(
+                new[]
+                {
+                    new TransportCue(CueKind.Sound, Boarder, "transprt.wav"),
+                    new TransportCue(CueKind.Sound, Prize, "transprt.wav"),
+                }
+            );
+        Cues(art, Fight()).Should().Equal(new[] { new TransportCue(CueKind.Sound, Prize, "msboard.wav") });
+        art.Sounds.ToArray().Should().Contain("transprt.wav");
+        art.Sounds.ToArray().Should().Contain("msboard.wav");
     }
 
     [TestMethod]
@@ -822,19 +825,18 @@ public class CombatArtTests
         // a friendly transfer or a derelict raises no BoardingFight, and a capture alone is silent
         var art = TransportArt(TransportInstall());
 
-        Assert.AreEqual(
-            0,
-            Cues(
-                    art,
-                    new UnitCaptured
-                    {
-                        Unit = Prize,
-                        Source = Boarder,
-                        Team = 1,
-                    }
-                )
-                .Count(c => c.Kind == CueKind.Sound)
-        );
+        Cues(
+                art,
+                new UnitCaptured
+                {
+                    Unit = Prize,
+                    Source = Boarder,
+                    Team = 1,
+                }
+            )
+            .Count(c => c.Kind == CueKind.Sound)
+            .Should()
+            .Be(0);
     }
 
     [TestMethod]
@@ -842,12 +844,9 @@ public class CombatArtTests
     {
         var art = TransportArt(TransportInstall(), "picard.wav");
 
-        CollectionAssert.Contains(
-            Cues(art, Start(Boarder, Prize)),
-            new TransportCue(CueKind.Sound, Boarder, "picard.wav")
-        );
-        CollectionAssert.Contains(art.Sounds.ToArray(), "picard.wav");
-        Assert.AreEqual(0, TransportGaps(art).Length);
+        Cues(art, Start(Boarder, Prize)).Should().Contain(new TransportCue(CueKind.Sound, Boarder, "picard.wav"));
+        art.Sounds.ToArray().Should().Contain("picard.wav");
+        TransportGaps(art).Length.Should().Be(0);
     }
 
     [TestMethod]
@@ -855,10 +854,9 @@ public class CombatArtTests
     {
         var art = TransportArt(TransportInstall(), "picard.wav");
 
-        CollectionAssert.AreEqual(
-            new[] { new TransportCue(CueKind.Sound, Boarder, "picard.wav") },
-            Cues(art, new TransportOrdered { Source = Boarder, Target = Prize })
-        );
+        Cues(art, new TransportOrdered { Source = Boarder, Target = Prize })
+            .Should()
+            .Equal(new[] { new TransportCue(CueKind.Sound, Boarder, "picard.wav") });
     }
 
     [TestMethod]
@@ -867,10 +865,10 @@ public class CombatArtTests
         var plain = TransportArt(TransportInstall());
         var station = TransportArt(TransportInstall(), "picard.wav", [Boarder]);
 
-        Assert.IsFalse(Cues(plain, Start(Boarder, Prize)).Any(c => c.Kind == CueKind.Sound));
-        Assert.IsFalse(Cues(station, Start(Boarder, Prize)).Any(c => c.Kind == CueKind.Sound));
-        Assert.AreEqual(0, TransportGaps(plain).Length);
-        Assert.AreEqual(0, TransportGaps(station).Length);
+        Cues(plain, Start(Boarder, Prize)).Any(c => c.Kind == CueKind.Sound).Should().BeFalse();
+        Cues(station, Start(Boarder, Prize)).Any(c => c.Kind == CueKind.Sound).Should().BeFalse();
+        TransportGaps(plain).Length.Should().Be(0);
+        TransportGaps(station).Length.Should().Be(0);
     }
 
     [TestMethod]
@@ -878,8 +876,8 @@ public class CombatArtTests
     {
         var art = TransportArt(TransportInstall(), "nosuch.wav");
 
-        Assert.IsFalse(Cues(art, Start(Boarder, Prize)).Any(c => c.Kind == CueKind.Sound));
-        CollectionAssert.AreEqual(new[] { "nosuch.wav" }, TransportGaps(art).Single().Names.ToArray());
+        Cues(art, Start(Boarder, Prize)).Any(c => c.Kind == CueKind.Sound).Should().BeFalse();
+        TransportGaps(art).Single().Names.ToArray().Should().Equal(new[] { "nosuch.wav" });
     }
 
     [TestMethod]
@@ -887,19 +885,18 @@ public class CombatArtTests
     {
         var art = TransportArt(TransportInstall(effect: false, transprt: false, msboard: false));
 
-        Assert.AreEqual(3, TransportGaps(art).Length);
-        CollectionAssert.AreEquivalent(
-            new[] { "xtransport", "transprt.wav", "msboard.wav" },
-            TransportGaps(art).SelectMany(r => r.Names).ToArray()
-        );
-        Assert.AreEqual(0, Cues(art, Start(Boarder, Prize), Party(), Fight()).Length);
+        TransportGaps(art).Length.Should().Be(3);
+        TransportGaps(art)
+            .SelectMany(r => r.Names)
+            .ToArray()
+            .Should()
+            .BeEquivalentTo(new[] { "xtransport", "transprt.wav", "msboard.wav" });
+        Cues(art, Start(Boarder, Prize), Party(), Fight()).Length.Should().Be(0);
     }
 
     [TestMethod]
     public void ACaptureRecolorsTheCapturedUnitToTheTeamItJoined() =>
-        CollectionAssert.AreEqual(
-            new[] { new TransportCue(CueKind.Recolor, Prize, "", 1) },
-            Cues(
+        Cues(
                 TransportArt(TransportInstall()),
                 new UnitCaptured
                 {
@@ -908,5 +905,6 @@ public class CombatArtTests
                     Team = 1,
                 }
             )
-        );
+            .Should()
+            .Equal(new[] { new TransportCue(CueKind.Recolor, Prize, "", 1) });
 }

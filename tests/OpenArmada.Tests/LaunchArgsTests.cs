@@ -1,3 +1,4 @@
+using AwesomeAssertions;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using OpenArmada.Sandbox;
 
@@ -10,45 +11,45 @@ public class LaunchArgsTests
     public void AFlagsValueIsTheArgumentAfterIt()
     {
         var args = new LaunchArgs(new[] { "--game", "x", "--map", "2duel" });
-        Assert.AreEqual("2duel", args.Value("--map"));
-        Assert.AreEqual(0, args.Problems.Count);
+        args.Value("--map").Should().Be("2duel");
+        args.Problems.Count.Should().Be(0);
     }
 
     [TestMethod]
     public void AnAbsentFlagHasNoValueAndNoProblem()
     {
         var args = new LaunchArgs(new[] { "--game", "x" });
-        Assert.IsNull(args.Value("--map"));
-        Assert.IsFalse(args.Has("--map"));
-        Assert.AreEqual(0, args.Problems.Count);
+        args.Value("--map").Should().BeNull();
+        args.Has("--map").Should().BeFalse();
+        args.Problems.Count.Should().Be(0);
     }
 
     [TestMethod]
     public void AFlagFollowedByAnotherFlagIsAMissingValue()
     {
         var args = new LaunchArgs(new[] { "--map", "--game", "x" });
-        Assert.IsNull(args.Value("--map"));
-        Assert.IsTrue(args.Has("--map"));
-        StringAssert.Contains(args.Problems[0], "--map needs a value");
-        Assert.AreEqual("x", args.Value("--game"));
+        args.Value("--map").Should().BeNull();
+        args.Has("--map").Should().BeTrue();
+        args.Problems[0].Should().Contain("--map needs a value");
+        args.Value("--game").Should().Be("x");
     }
 
     [TestMethod]
     public void ATrailingFlagIsAMissingValue()
     {
         var args = new LaunchArgs(new[] { "--game", "x", "--screenshot" });
-        Assert.IsNull(args.Value("--screenshot"));
-        StringAssert.Contains(args.Problems[0], "--screenshot needs a value");
+        args.Value("--screenshot").Should().BeNull();
+        args.Problems[0].Should().Contain("--screenshot needs a value");
     }
 
     [TestMethod]
     public void AMapWithATrailingScreenshotFlagHasItsValueAndTheScreenshotProblem()
     {
         var args = new LaunchArgs(new[] { "--map", "x", "--screenshot" });
-        Assert.AreEqual("x", args.Value("--map"));
-        Assert.IsNull(args.Value("--screenshot"));
-        Assert.AreEqual(1, args.Problems.Count);
-        StringAssert.Contains(args.Problems[0], "--screenshot needs a value");
+        args.Value("--map").Should().Be("x");
+        args.Value("--screenshot").Should().BeNull();
+        args.Problems.Count.Should().Be(1);
+        args.Problems[0].Should().Contain("--screenshot needs a value");
     }
 
     [TestMethod]
@@ -57,7 +58,7 @@ public class LaunchArgsTests
         var args = new LaunchArgs(new[] { "--layout", "a.jsonc", "--map", "2duel" });
         args.Exclusive("--layout", "--map");
         args.Exclusive("--layout", "--map");
-        Assert.AreEqual("--layout and --map cannot be given together", Assert.ContainsSingle(args.Problems));
+        args.Problems.Should().ContainSingle().Which.Should().Be("--layout and --map cannot be given together");
     }
 
     // --check wins over --maps; --maps wins over --map, --layout, and --play; then play, map, layout, browser.
@@ -70,7 +71,7 @@ public class LaunchArgsTests
     [DataRow("--game g --model Fente", "browser")]
     public void TheModeFollowsTheFlagPrecedence(string args, string mode)
     {
-        Assert.AreEqual(mode, new LaunchArgs(args.Split(' ')).Mode());
+        new LaunchArgs(args.Split(' ')).Mode().Should().Be(mode);
     }
 
     [TestMethod]
@@ -78,7 +79,7 @@ public class LaunchArgsTests
     {
         var args = new LaunchArgs(new[] { "--maps", "--map" });
         args.Mode();
-        Assert.AreEqual(0, args.Problems.Count);
+        args.Problems.Count.Should().Be(0);
     }
 
     [TestMethod]
@@ -88,6 +89,6 @@ public class LaunchArgsTests
     {
         var args = new LaunchArgs(new[] { flag, value });
         args.Exclusive("--layout", "--map");
-        Assert.AreEqual(0, args.Problems.Count);
+        args.Problems.Count.Should().Be(0);
     }
 }

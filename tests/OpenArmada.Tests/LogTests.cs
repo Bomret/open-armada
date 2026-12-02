@@ -2,6 +2,7 @@ using System;
 using System.Globalization;
 using System.Linq;
 using System.Text.RegularExpressions;
+using AwesomeAssertions;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using OpenArmada.Diagnostics;
 
@@ -17,8 +18,8 @@ public class LogTests
     {
         using var log = new CapturedLog();
         Log.Warn(Area.Check, "NOTE x");
-        Assert.IsTrue(Regex.IsMatch(log.Lines.Single(), Pattern + "NOTE x$"), log.Text);
-        StringAssert.Contains(log.Lines[0], " WARN check: NOTE x");
+        Regex.IsMatch(log.Lines.Single(), Pattern + "NOTE x$").Should().BeTrue(log.Text);
+        log.Lines[0].Should().Contain(" WARN check: NOTE x");
     }
 
     [TestMethod]
@@ -30,7 +31,7 @@ public class LogTests
         {
             using var log = new CapturedLog();
             Log.Info(Area.Run, "x");
-            Assert.IsTrue(Regex.IsMatch(log.Lines.Single(), Pattern + "x$"), log.Text);
+            Regex.IsMatch(log.Lines.Single(), Pattern + "x$").Should().BeTrue(log.Text);
         }
         finally
         {
@@ -48,11 +49,11 @@ public class LogTests
     {
         using var log = new CapturedLog();
         Log.Error(Area.Run, text);
-        Assert.AreEqual(2, log.Lines.Count);
-        Assert.IsTrue(Regex.IsMatch(log.Lines[0], Pattern + "a$"));
-        Assert.IsTrue(Regex.IsMatch(log.Lines[1], Pattern + "b$"));
-        Assert.IsFalse(log.Text.Contains('\r'));
-        Assert.AreEqual(1, Log.ErrorCount);
+        log.Lines.Count.Should().Be(2);
+        Regex.IsMatch(log.Lines[0], Pattern + "a$").Should().BeTrue();
+        Regex.IsMatch(log.Lines[1], Pattern + "b$").Should().BeTrue();
+        log.Text.Contains('\r').Should().BeFalse();
+        Log.ErrorCount.Should().Be(1);
     }
 
     [TestMethod]
@@ -63,17 +64,17 @@ public class LogTests
     {
         using var log = new CapturedLog();
         Log.Error(Area.Run, text);
-        Assert.AreEqual(2, log.Lines.Count, log.Text);
+        log.Lines.Count.Should().Be(2, log.Text);
     }
 
     [TestMethod]
     public void UndefinedAreaIsRejectedAndWritesNoEntry()
     {
         using var log = new CapturedLog();
-        Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => Log.AreaName((Area)99));
+        FluentActions.Invoking(() => Log.AreaName((Area)99)).Should().ThrowExactly<ArgumentOutOfRangeException>();
         Log.Error((Area)99, "x");
-        Assert.AreEqual(0, log.Lines.Count, log.Text);
-        Assert.AreEqual(0, Log.ErrorCount);
+        log.Lines.Count.Should().Be(0, log.Text);
+        Log.ErrorCount.Should().Be(0);
     }
 
     [TestMethod]
@@ -84,17 +85,14 @@ public class LogTests
         Log.Warn(Area.Run, "w");
         Log.Warn(Area.Run, "w");
         Log.Error(Area.Run, "e");
-        Assert.AreEqual((2, 1), (Log.WarnCount, Log.ErrorCount));
+        ((Log.WarnCount, Log.ErrorCount)).Should().Be((2, 1));
     }
 
     [TestMethod]
     public void AreasAreTheFixedLowercaseSet()
     {
         var names = Enum.GetValues<Area>().Select(Log.AreaName).ToArray();
-        CollectionAssert.AreEquivalent(
-            new[] { "run", "check", "browser", "sandbox", "combat", "render", "maps" },
-            names
-        );
+        names.Should().BeEquivalentTo(new[] { "run", "check", "browser", "sandbox", "combat", "render", "maps" });
     }
 
     [TestMethod]
@@ -102,13 +100,13 @@ public class LogTests
     {
         using var _ = Log.Redirect(_ => throw new InvalidOperationException("sink broke"));
         Log.Error(Area.Run, "lost");
-        Assert.AreEqual(1, Log.ErrorCount);
+        Log.ErrorCount.Should().Be(1);
     }
 
     [TestMethod]
     public void QuoteKeepsAnArgumentOnOneLine()
     {
-        Assert.AreEqual("\"a\\\\b\\\"c\\nd\\re\"", Log.Quote("a\\b\"c\nd\re"));
+        Log.Quote("a\\b\"c\nd\re").Should().Be("\"a\\\\b\\\"c\\nd\\re\"");
     }
 
     [TestMethod]
@@ -121,8 +119,8 @@ public class LogTests
         }
 
         Log.Info(Area.Run, "outer");
-        Assert.AreEqual(1, outer.Lines.Count);
-        StringAssert.EndsWith(outer.Lines[0], "outer");
+        outer.Lines.Count.Should().Be(1);
+        outer.Lines[0].Should().EndWith("outer");
     }
 
     [TestMethod]
@@ -135,6 +133,6 @@ public class LogTests
             Log.Error(Area.Run, "inner");
         }
 
-        Assert.AreEqual((1, 0), (Log.WarnCount, Log.ErrorCount));
+        ((Log.WarnCount, Log.ErrorCount)).Should().Be((1, 0));
     }
 }

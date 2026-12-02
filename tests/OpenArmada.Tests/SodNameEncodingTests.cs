@@ -1,6 +1,7 @@
 using System;
 using System.IO;
 using System.Text;
+using AwesomeAssertions;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using OpenArmada.Formats;
 
@@ -27,6 +28,6 @@ public class SodNameEncodingTests
 
         w.Write((byte)0);
         w.Write(new byte[6]); // no nodes, no animations
-        Assert.AreEqual("K’s", Sod.Read(ms.ToArray()).LightingMaterials[0].Name);
+        Sod.Read(ms.ToArray()).LightingMaterials[0].Name.Should().Be("K’s");
     }
 }

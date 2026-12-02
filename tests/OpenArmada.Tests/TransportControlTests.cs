@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.Linq;
+using AwesomeAssertions;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using OpenArmada.Assets;
 using OpenArmada.Sandbox;
@@ -89,13 +90,13 @@ public class TransportControlTests
     {
         var r = Standard();
         r.Select("a", "b");
-        Assert.IsTrue(r.Control.Pressed(T, false));
-        Assert.IsTrue(r.Control.Pending);
-        Assert.IsTrue(r.Control.Click(r.Units["enemy"]));
-        Assert.IsFalse(r.Control.Pending);
-        Assert.IsTrue(r.Transporting("a"));
-        Assert.IsTrue(r.Transporting("b"));
-        CollectionAssert.AreEqual(new[] { r.Units["a"], r.Units["b"] }, r.Selected);
+        r.Control.Pressed(T, false).Should().BeTrue();
+        r.Control.Pending.Should().BeTrue();
+        r.Control.Click(r.Units["enemy"]).Should().BeTrue();
+        r.Control.Pending.Should().BeFalse();
+        r.Transporting("a").Should().BeTrue();
+        r.Transporting("b").Should().BeTrue();
+        r.Selected.Should().Equal(new[] { r.Units["a"], r.Units["b"] });
     }
 
     [TestMethod]
@@ -105,8 +106,8 @@ public class TransportControlTests
         r.Select("weak", "strong");
         r.Control.Pressed(T, false);
         r.Control.Click(r.Units["enemy"]);
-        Assert.IsFalse(r.Transporting("weak"));
-        Assert.IsTrue(r.Transporting("strong"));
+        r.Transporting("weak").Should().BeFalse();
+        r.Transporting("strong").Should().BeTrue();
     }
 
     [TestMethod]
@@ -115,9 +116,9 @@ public class TransportControlTests
         var r = Standard();
         r.Select("a");
         r.Control.Pressed(T, false);
-        Assert.IsTrue(r.Control.Click(r.Units["full"]));
-        Assert.IsFalse(r.Control.Pending);
-        Assert.IsFalse(r.Transporting("a"));
+        r.Control.Click(r.Units["full"]).Should().BeTrue();
+        r.Control.Pending.Should().BeFalse();
+        r.Transporting("a").Should().BeFalse();
     }
 
     [TestMethod]
@@ -126,10 +127,10 @@ public class TransportControlTests
         var r = Standard();
         r.Select("a");
         r.Control.Pressed(T, false);
-        Assert.IsTrue(r.Control.Click(null));
-        Assert.IsTrue(r.Control.Pending);
-        Assert.IsFalse(r.Transporting("a"));
-        CollectionAssert.AreEqual(new[] { r.Units["a"] }, r.Selected);
+        r.Control.Click(null).Should().BeTrue();
+        r.Control.Pending.Should().BeTrue();
+        r.Transporting("a").Should().BeFalse();
+        r.Selected.Should().Equal(new[] { r.Units["a"] });
     }
 
     [TestMethod]
@@ -137,8 +138,8 @@ public class TransportControlTests
     {
         var r = Standard();
         r.Select("a");
-        Assert.IsFalse(r.Control.Click(r.Units["enemy"]));
-        Assert.IsFalse(r.Transporting("a"));
+        r.Control.Click(r.Units["enemy"]).Should().BeFalse();
+        r.Transporting("a").Should().BeFalse();
     }
 
     [TestMethod]
@@ -148,7 +149,7 @@ public class TransportControlTests
         r.Select("a");
         r.Control.Pressed(T, false);
         r.Control.SelectionChanged();
-        Assert.IsFalse(r.Control.Pending);
+        r.Control.Pending.Should().BeFalse();
     }
 
     [TestMethod]
@@ -157,8 +158,8 @@ public class TransportControlTests
         var r = Standard();
         r.Select("a");
         r.Control.Pressed(T, false);
-        Assert.IsTrue(r.Control.RightClick());
-        Assert.IsFalse(r.Control.Pending);
+        r.Control.RightClick().Should().BeTrue();
+        r.Control.Pending.Should().BeFalse();
     }
 
     [TestMethod]
@@ -166,7 +167,7 @@ public class TransportControlTests
     {
         var r = Standard();
         r.Select("a");
-        Assert.IsFalse(r.Control.RightClick());
+        r.Control.RightClick().Should().BeFalse();
     }
 
     [TestMethod]
@@ -175,9 +176,9 @@ public class TransportControlTests
         var r = Standard();
         r.World.Transport(r.Units["a"], r.Units["enemy"]);
         r.Select("a");
-        Assert.IsTrue(r.Control.Pressed(T, false));
-        Assert.IsFalse(r.Transporting("a"));
-        Assert.IsFalse(r.Control.Pending);
+        r.Control.Pressed(T, false).Should().BeTrue();
+        r.Transporting("a").Should().BeFalse();
+        r.Control.Pending.Should().BeFalse();
     }
 
     [TestMethod]
@@ -186,12 +187,12 @@ public class TransportControlTests
         var r = Standard();
         r.World.Transport(r.Units["a"], r.Units["enemy"]);
         r.Select("a", "b");
-        Assert.IsTrue(r.Control.Pressed(T, false));
-        Assert.IsFalse(r.Transporting("a"));
-        Assert.IsTrue(r.Control.Pending);
-        Assert.IsTrue(r.Control.Click(r.Units["enemy"]));
-        Assert.IsFalse(r.Transporting("a"));
-        Assert.IsTrue(r.Transporting("b"));
+        r.Control.Pressed(T, false).Should().BeTrue();
+        r.Transporting("a").Should().BeFalse();
+        r.Control.Pending.Should().BeTrue();
+        r.Control.Click(r.Units["enemy"]).Should().BeTrue();
+        r.Transporting("a").Should().BeFalse();
+        r.Transporting("b").Should().BeTrue();
     }
 
     [TestMethod]
@@ -202,8 +203,8 @@ public class TransportControlTests
         r.World.Transport(r.Units["b"], r.Units["enemy"]);
         r.Select("a");
         r.Control.Pressed(T, false);
-        Assert.IsFalse(r.Transporting("a"));
-        Assert.IsTrue(r.Transporting("b"));
+        r.Transporting("a").Should().BeFalse();
+        r.Transporting("b").Should().BeTrue();
     }
 
     [TestMethod]
@@ -211,25 +212,25 @@ public class TransportControlTests
     {
         var r = Standard();
         r.Select("a");
-        Assert.IsFalse(r.Control.Pressed(T, true));
-        Assert.IsFalse(r.Control.Pending);
+        r.Control.Pressed(T, true).Should().BeFalse();
+        r.Control.Pending.Should().BeFalse();
         r.Control.Pressed(T, false);
-        Assert.IsFalse(r.Control.Pressed(T, true));
-        Assert.IsTrue(r.Control.Pending);
+        r.Control.Pressed(T, true).Should().BeFalse();
+        r.Control.Pending.Should().BeTrue();
     }
 
     [TestMethod]
     public void TheChordWithNothingSelectedOrAnotherKeyOrNoBindingDoesNothing()
     {
         var r = Standard();
-        Assert.IsFalse(r.Control.Pressed(T, false));
-        Assert.IsFalse(r.Control.Pending);
+        r.Control.Pressed(T, false).Should().BeFalse();
+        r.Control.Pending.Should().BeFalse();
         r.Select("a");
-        Assert.IsFalse(r.Control.Pressed(new KeyChord { Key = "G" }, false));
+        r.Control.Pressed(new KeyChord { Key = "G" }, false).Should().BeFalse();
         var unbound = Standard(bound: false);
         unbound.Select("a");
-        Assert.IsFalse(unbound.Control.Pressed(T, false));
-        Assert.IsFalse(unbound.Control.Pending);
+        unbound.Control.Pressed(T, false).Should().BeFalse();
+        unbound.Control.Pending.Should().BeFalse();
     }
 
     [TestMethod]
@@ -237,7 +238,7 @@ public class TransportControlTests
     {
         var r = Standard();
         r.Select("a");
-        Assert.AreEqual(TransportCursor.Default, r.Control.Cursor(r.Units["enemy"]));
+        r.Control.Cursor(r.Units["enemy"]).Should().Be(TransportCursor.Default);
     }
 
     [TestMethod]
@@ -246,11 +247,11 @@ public class TransportControlTests
         var r = Standard();
         r.Select("a");
         r.Control.Pressed(T, false);
-        Assert.AreEqual(TransportCursor.Transport, r.Control.Cursor(r.Units["enemy"]));
-        Assert.AreEqual(TransportCursor.NoTransport, r.Control.Cursor(r.Units["full"]), "a full friendly unit");
-        Assert.AreEqual(TransportCursor.NoTransport, r.Control.Cursor(r.Units["far"]), "beyond TRANSPORTER_RANGE");
-        Assert.AreEqual(TransportCursor.NoTransport, r.Control.Cursor(r.Units["shielded"]), "a hostile with shields");
-        Assert.AreEqual(TransportCursor.Default, r.Control.Cursor(null), "no unit under the cursor");
+        r.Control.Cursor(r.Units["enemy"]).Should().Be(TransportCursor.Transport);
+        r.Control.Cursor(r.Units["full"]).Should().Be(TransportCursor.NoTransport, "a full friendly unit");
+        r.Control.Cursor(r.Units["far"]).Should().Be(TransportCursor.NoTransport, "beyond TRANSPORTER_RANGE");
+        r.Control.Cursor(r.Units["shielded"]).Should().Be(TransportCursor.NoTransport, "a hostile with shields");
+        r.Control.Cursor(null).Should().Be(TransportCursor.Default, "no unit under the cursor");
     }
 
     [TestMethod]
@@ -259,8 +260,8 @@ public class TransportControlTests
         var r = Build(true, new Spec("a", 1, 0), new Spec("edge", 2, 500), new Spec("beyond", 2, 500.5f));
         r.Select("a");
         r.Control.Pressed(T, false);
-        Assert.AreEqual(TransportCursor.Transport, r.Control.Cursor(r.Units["edge"]), "at TRANSPORTER_RANGE");
-        Assert.AreEqual(TransportCursor.NoTransport, r.Control.Cursor(r.Units["beyond"]), "past TRANSPORTER_RANGE");
+        r.Control.Cursor(r.Units["edge"]).Should().Be(TransportCursor.Transport, "at TRANSPORTER_RANGE");
+        r.Control.Cursor(r.Units["beyond"]).Should().Be(TransportCursor.NoTransport, "past TRANSPORTER_RANGE");
     }
 
     [TestMethod]
@@ -269,6 +270,6 @@ public class TransportControlTests
         var r = Build(true, new Spec("weak", 1, 0, Crew: 9), new Spec("strong", 1, 10), new Spec("enemy", 2, 100));
         r.Select("weak", "strong");
         r.Control.Pressed(T, false);
-        Assert.AreEqual(TransportCursor.Transport, r.Control.Cursor(r.Units["enemy"]));
+        r.Control.Cursor(r.Units["enemy"]).Should().Be(TransportCursor.Transport);
     }
 }

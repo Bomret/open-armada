@@ -1,6 +1,7 @@
 using System;
 using System.IO;
 using System.Linq;
+using AwesomeAssertions;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using OpenArmada.Sandbox;
 using static OpenArmada.Tests.CombatFixtures;
@@ -53,19 +54,19 @@ public class PlayRunDeterminismTests
             run.Advance(CombatWorld.Tick);
         }
 
-        Assert.IsTrue(run.Finished, "the script ends");
-        Assert.AreEqual(0, run.Problems.Count, string.Join("; ", run.Problems));
+        run.Finished.Should().BeTrue("the script ends");
+        run.Problems.Count.Should().Be(0, string.Join("; ", run.Problems));
     }
 
     // The folder's dumps in file-name order: first, last, middle.
     static string[] Dumps(string folder)
     {
         var files = Directory.GetFiles(folder).Order().ToArray();
-        CollectionAssert.AreEqual(
-            new[] { "first.txt", "last.txt", "middle.txt" },
-            files.Select(Path.GetFileName).ToArray(),
-            "every dump step writes its dump"
-        );
+        files
+            .Select(Path.GetFileName)
+            .ToArray()
+            .Should()
+            .Equal(new[] { "first.txt", "last.txt", "middle.txt" }, "every dump step writes its dump");
 
         return files.Select(File.ReadAllText).ToArray();
     }
@@ -87,8 +88,8 @@ public class PlayRunDeterminismTests
             var one = Once("one");
             var two = Once("two");
 
-            CollectionAssert.AreEqual(one, two, "the two runs write the same dumps");
-            Assert.AreNotEqual(one[0], one[1], "the fight changes the state between the first and the last dump");
+            two.Should().Equal(one, "the two runs write the same dumps");
+            one[1].Should().NotBe(one[0], "the fight changes the state between the first and the last dump");
         }
         finally
         {

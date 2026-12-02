@@ -3,6 +3,7 @@ using System.IO;
 using System.Linq;
 using System.Numerics;
 using System.Text.RegularExpressions;
+using AwesomeAssertions;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using OpenArmada.Formats;
 
@@ -32,22 +33,21 @@ public class BznTests
     public void ReadsHeaderBoundsAndEnvironment()
     {
         var map = Bzn.Read(Sample().Build());
-        Assert.AreEqual(
-            (2051, "Test Map", "tech1.tt", "federation", "mbgstars.sod"),
-            (map.Version, map.Description, map.TechTree, map.Race, map.BackgroundArt)
-        );
-        Assert.AreEqual(
-            new MapBounds
-            {
-                MinX = 0,
-                MaxX = 6400,
-                MinY = -28.5f,
-                MaxY = 105.5f,
-                MinZ = 0,
-                MaxZ = 6400,
-            },
-            map.Bounds
-        );
+        ((map.Version, map.Description, map.TechTree, map.Race, map.BackgroundArt))
+            .Should()
+            .Be((2051, "Test Map", "tech1.tt", "federation", "mbgstars.sod"));
+        map.Bounds.Should()
+            .Be(
+                new MapBounds
+                {
+                    MinX = 0,
+                    MaxX = 6400,
+                    MinY = -28.5f,
+                    MaxY = 105.5f,
+                    MinZ = 0,
+                    MaxZ = 6400,
+                }
+            );
     }
 
     [TestMethod]
@@ -56,9 +56,9 @@ public class BznTests
         var b = Sample();
         b.Objects[0] = b.Objects[0] with { Yaw = 0.5f };
         var o = Bzn.Read(b.Build()).Objects.Single();
-        Assert.AreEqual(("fbattle", 2, "ship1", new Vector3(100, 38.5f, 200)), (o.Class, o.Team, o.Label, o.Position));
-        Assert.AreEqual(MathF.Cos(0.5f), o.Right.X, 1e-6f);
-        Assert.AreEqual(MathF.Sin(0.5f), o.Front.X, 1e-6f);
+        ((o.Class, o.Team, o.Label, o.Position)).Should().Be(("fbattle", 2, "ship1", new Vector3(100, 38.5f, 200)));
+        o.Right.X.Should().BeApproximately(MathF.Cos(0.5f), 1e-6f);
+        o.Front.X.Should().BeApproximately(MathF.Sin(0.5f), 1e-6f);
     }
 
     [TestMethod]
@@ -67,9 +67,9 @@ public class BznTests
         var b = Sample();
         b.Objects[0] = b.Objects[0] with { Prefix = new[] { BznBuilder.Ptr(9), BznBuilder.Bool(false) } };
         var o = Bzn.Read(b.Build()).Objects.Single();
-        CollectionAssert.AreEqual(new byte[] { 8, 1 }, o.Prefix.Select(t => t.Type).ToArray());
-        Assert.AreEqual(20, o.Tail.Count);
-        Assert.AreEqual(("Display fbattle", "federation"), (o.DisplayName, o.Race));
+        o.Prefix.Select(t => t.Type).ToArray().Should().Equal(new byte[] { 8, 1 });
+        o.Tail.Count.Should().Be(20);
+        ((o.DisplayName, o.Race)).Should().Be(("Display fbattle", "federation"));
     }
 
     [TestMethod]
@@ -78,10 +78,10 @@ public class BznTests
         var b = Sample();
         b.Paths.Add(("Camera_1", new[] { new Vector3(1, 38.5f, 2), new Vector3(3, 38.5f, 4) }));
         var map = Bzn.Read(b.Build());
-        Assert.AreEqual((9, 8, 3500f), (map.Teams.Count, map.Teams[8].Color, map.Teams[8].Unknown2));
-        Assert.AreEqual("EmptyMission", map.MissionClass);
-        Assert.AreEqual(("Camera_1", 2), (map.Paths[0].Name, map.Paths[0].Points.Count));
-        Assert.AreEqual(new Vector3(3, 38.5f, 4), map.Paths[0].Points[1]);
+        ((map.Teams.Count, map.Teams[8].Color, map.Teams[8].Unknown2)).Should().Be((9, 8, 3500f));
+        map.MissionClass.Should().Be("EmptyMission");
+        ((map.Paths[0].Name, map.Paths[0].Points.Count)).Should().Be(("Camera_1", 2));
+        map.Paths[0].Points[1].Should().Be(new Vector3(3, 38.5f, 4));
     }
 
     [TestMethod]
@@ -92,8 +92,8 @@ public class BznTests
         b.Paths.Add(("plain", new[] { new Vector3(3, 38.5f, 4) }));
         b.PathTypes["belt"] = 3;
         var map = Bzn.Read(b.Build());
-        Assert.AreEqual(3, map.Paths[0].Type);
-        Assert.AreEqual(0, map.Paths[1].Type);
+        map.Paths[0].Type.Should().Be(3);
+        map.Paths[1].Type.Should().Be(0);
     }
 
     [TestMethod]
@@ -101,8 +101,8 @@ public class BznTests
     {
         var b = Sample();
         b.Objects[0] = b.Objects[0] with { Team = 9 };
-        var e = Assert.ThrowsExactly<InvalidDataException>(() => Bzn.Read(b.Build()));
-        StringAssert.Contains(e.Message, "team 9");
+        var e = FluentActions.Invoking(() => Bzn.Read(b.Build())).Should().ThrowExactly<InvalidDataException>().Which;
+        e.Message.Should().Contain("team 9");
     }
 
     [TestMethod]
@@ -110,8 +110,8 @@ public class BznTests
     {
         var b = Sample();
         b.Objects[0] = b.Objects[0] with { Position = new Vector3(float.NaN, 0, 0) };
-        var e = Assert.ThrowsExactly<InvalidDataException>(() => Bzn.Read(b.Build()));
-        StringAssert.Contains(e.Message, "ship1");
+        var e = FluentActions.Invoking(() => Bzn.Read(b.Build())).Should().ThrowExactly<InvalidDataException>().Which;
+        e.Message.Should().Contain("ship1");
     }
 
     [TestMethod]
@@ -120,8 +120,8 @@ public class BznTests
         var b = Sample();
         var good = b.Build();
         b.Extra = new() { BznBuilder.Token(99, new byte[4]) };
-        var e = Assert.ThrowsExactly<InvalidDataException>(() => Bzn.Read(b.Build()));
-        StringAssert.Contains(e.Message, $"type 99 at offset {good.Length}");
+        var e = FluentActions.Invoking(() => Bzn.Read(b.Build())).Should().ThrowExactly<InvalidDataException>().Which;
+        e.Message.Should().Contain($"type 99 at offset {good.Length}");
     }
 
     [TestMethod]
@@ -130,8 +130,8 @@ public class BznTests
         var b = Sample();
         var good = b.Build();
         b.Extra = new() { BznBuilder.Int(1) };
-        var e = Assert.ThrowsExactly<InvalidDataException>(() => Bzn.Read(b.Build()));
-        StringAssert.Contains(e.Message, $"offset {good.Length}");
+        var e = FluentActions.Invoking(() => Bzn.Read(b.Build())).Should().ThrowExactly<InvalidDataException>().Which;
+        e.Message.Should().Contain($"offset {good.Length}");
     }
 
     [TestMethod]
@@ -140,11 +140,15 @@ public class BznTests
         var bytes = Sample().Build();
         foreach (var cut in new[] { bytes.Length - 3, bytes.Length - 200, 20, 400 })
         {
-            var e = Assert.ThrowsExactly<InvalidDataException>(() => Bzn.Read(bytes[..cut]), $"cut at {cut}");
+            var e = FluentActions
+                .Invoking(() => Bzn.Read(bytes[..cut]))
+                .Should()
+                .ThrowExactly<InvalidDataException>($"cut at {cut}")
+                .Which;
             var m = Regex.Match(e.Message, @"offset (\d+)");
-            Assert.IsTrue(m.Success, $"cut at {cut}: {e.Message}");
+            m.Success.Should().BeTrue($"cut at {cut}: {e.Message}");
             var offset = int.Parse(m.Groups[1].Value);
-            Assert.IsTrue(offset <= cut && offset >= cut - 140, $"cut at {cut} reported offset {offset}"); // 140: the largest token is 136 bytes
+            (offset <= cut && offset >= cut - 140).Should().BeTrue($"cut at {cut} reported offset {offset}"); // 140: the largest token is 136 bytes
         }
     }
 
@@ -160,9 +164,9 @@ public class BznTests
             NoTail = true,
         };
         var bytes = b.Build();
-        var e = Assert.ThrowsExactly<InvalidDataException>(() => Bzn.Read(bytes));
-        StringAssert.Contains(e.Message, $"at offset {ObjectOffset(bytes, "fbattle")}");
-        StringAssert.Contains(e.Message, "unrecognized class record");
+        var e = FluentActions.Invoking(() => Bzn.Read(bytes)).Should().ThrowExactly<InvalidDataException>().Which;
+        e.Message.Should().Contain($"at offset {ObjectOffset(bytes, "fbattle")}");
+        e.Message.Should().Contain("unrecognized class record");
     }
 
     [TestMethod]
@@ -171,9 +175,9 @@ public class BznTests
         var b = Sample();
         b.Objects[0] = b.Objects[0] with { Prefix = Enumerable.Repeat(BznBuilder.Bool(false), 70).ToArray() };
         var bytes = b.Build();
-        var e = Assert.ThrowsExactly<InvalidDataException>(() => Bzn.Read(bytes));
-        StringAssert.Contains(e.Message, $"at offset {ObjectOffset(bytes, "fbattle")}");
-        StringAssert.Contains(e.Message, "unrecognized class record");
+        var e = FluentActions.Invoking(() => Bzn.Read(bytes)).Should().ThrowExactly<InvalidDataException>().Which;
+        e.Message.Should().Contain($"at offset {ObjectOffset(bytes, "fbattle")}");
+        e.Message.Should().Contain("unrecognized class record");
     }
 
     [TestMethod]
@@ -191,9 +195,9 @@ public class BznTests
             }
         );
         var bytes = b.Build();
-        var e = Assert.ThrowsExactly<InvalidDataException>(() => Bzn.Read(bytes));
-        StringAssert.Contains(e.Message, $"at offset {ObjectOffset(bytes, "fbattle")}");
-        StringAssert.Contains(e.Message, "unrecognized class record");
+        var e = FluentActions.Invoking(() => Bzn.Read(bytes)).Should().ThrowExactly<InvalidDataException>().Which;
+        e.Message.Should().Contain($"at offset {ObjectOffset(bytes, "fbattle")}");
+        e.Message.Should().Contain("unrecognized class record");
     }
 
     [TestMethod]
@@ -201,7 +205,7 @@ public class BznTests
     {
         var b = Sample();
         b.Rescale = true;
-        Assert.ThrowsExactly<UnsupportedFormatException>(() => Bzn.Read(b.Build()));
+        FluentActions.Invoking(() => Bzn.Read(b.Build())).Should().ThrowExactly<UnsupportedFormatException>();
     }
 
     [TestMethod]
@@ -209,7 +213,7 @@ public class BznTests
     {
         var b = Sample();
         b.MissionSave = false;
-        Assert.ThrowsExactly<UnsupportedFormatException>(() => Bzn.Read(b.Build()));
+        FluentActions.Invoking(() => Bzn.Read(b.Build())).Should().ThrowExactly<UnsupportedFormatException>();
     }
 
     [TestMethod]
@@ -217,7 +221,7 @@ public class BznTests
     {
         var b = Sample();
         b.CountOverride = int.MaxValue;
-        Assert.ThrowsExactly<InvalidDataException>(() => Bzn.Read(b.Build()));
+        FluentActions.Invoking(() => Bzn.Read(b.Build())).Should().ThrowExactly<InvalidDataException>();
     }
 
     [TestMethod]
@@ -225,7 +229,7 @@ public class BznTests
     {
         var b = Sample();
         b.Version = 2040;
-        Assert.ThrowsExactly<UnsupportedFormatException>(() => Bzn.Read(b.Build()));
+        FluentActions.Invoking(() => Bzn.Read(b.Build())).Should().ThrowExactly<UnsupportedFormatException>();
     }
 
     [TestMethod]
@@ -235,21 +239,25 @@ public class BznTests
         {
             var b = Sample();
             b.Paths.Add(("belt", new[] { new Vector3(1, 2, 3), new Vector3(4, bad, 6) }));
-            var e = Assert.ThrowsExactly<InvalidDataException>(() => Bzn.Read(b.Build()), $"{bad}");
-            StringAssert.Contains(e.Message, "belt");
-            StringAssert.Contains(e.Message, "offset");
+            var e = FluentActions
+                .Invoking(() => Bzn.Read(b.Build()))
+                .Should()
+                .ThrowExactly<InvalidDataException>($"{bad}")
+                .Which;
+            e.Message.Should().Contain("belt");
+            e.Message.Should().Contain("offset");
         }
     }
 
     static InvalidDataException Malformed(BznBuilder b) =>
-        Assert.ThrowsExactly<InvalidDataException>(() => Bzn.Read(b.Build()));
+        FluentActions.Invoking(() => Bzn.Read(b.Build())).Should().ThrowExactly<InvalidDataException>().Which;
 
     [TestMethod]
     public void SaveGameDescThatIsNotHexFails()
     {
         var b = Sample();
         b.Preamble = t => Regex.Replace(t, "saveGameDesc = [0-9a-f]+", "saveGameDesc = xyz");
-        StringAssert.Contains(Malformed(b).Message, "saveGameDesc");
+        Malformed(b).Message.Should().Contain("saveGameDesc");
     }
 
     [TestMethod]
@@ -257,11 +265,11 @@ public class BznTests
     {
         var b = Sample();
         b.Preamble = t => t.Replace("saveGameDesc", "saveDesc");
-        StringAssert.Contains(Malformed(b).Message, "saveGameDesc");
+        Malformed(b).Message.Should().Contain("saveGameDesc");
         b.Preamble = t => t.Replace("binarySave [1] =", "binary [1] =");
-        StringAssert.Contains(Malformed(b).Message, "binarySave");
+        Malformed(b).Message.Should().Contain("binarySave");
         b.Preamble = t => t.Replace("version [1] =", "ver [1] =");
-        StringAssert.Contains(Malformed(b).Message, "version");
+        Malformed(b).Message.Should().Contain("version");
     }
 
     [TestMethod]
@@ -269,7 +277,7 @@ public class BznTests
     {
         var b = Sample();
         b.Preamble = t => t.Replace("2051", "20x1");
-        StringAssert.Contains(Malformed(b).Message, "version");
+        Malformed(b).Message.Should().Contain("version");
     }
 
     [TestMethod]
@@ -279,8 +287,12 @@ public class BznTests
         {
             var b = Sample();
             b.Version = v;
-            var e = Assert.ThrowsExactly<UnsupportedFormatException>(() => Bzn.Read(b.Build()));
-            StringAssert.Contains(e.Message, v.ToString());
+            var e = FluentActions
+                .Invoking(() => Bzn.Read(b.Build()))
+                .Should()
+                .ThrowExactly<UnsupportedFormatException>()
+                .Which;
+            e.Message.Should().Contain(v.ToString());
         }
     }
 
@@ -291,7 +303,7 @@ public class BznTests
         {
             var b = Sample();
             b.Version = v;
-            Assert.AreEqual(v, Bzn.Read(b.Build()).Version);
+            Bzn.Read(b.Build()).Version.Should().Be(v);
         }
     }
 
@@ -300,8 +312,12 @@ public class BznTests
     {
         var b = Sample();
         b.Preamble = t => t.Replace("true", "false");
-        var e = Assert.ThrowsExactly<UnsupportedFormatException>(() => Bzn.Read(b.Build()));
-        StringAssert.Contains(e.Message, "binarySave false");
+        var e = FluentActions
+            .Invoking(() => Bzn.Read(b.Build()))
+            .Should()
+            .ThrowExactly<UnsupportedFormatException>()
+            .Which;
+        e.Message.Should().Contain("binarySave false");
     }
 
     [TestMethod]
@@ -320,7 +336,7 @@ public class BznTests
         {
             var b = Sample();
             b.Bounds = bounds;
-            StringAssert.Contains(Malformed(b).Message, "map bounds", string.Join(",", bounds));
+            Malformed(b).Message.Should().Contain("map bounds", string.Join(",", bounds));
         }
     }
 
@@ -333,8 +349,8 @@ public class BznTests
             b.Paths.Add(("belt", new[] { new Vector3(1, 2, 3) }));
             b.PathNameLengths["belt"] = len;
             var e = Malformed(b);
-            StringAssert.Contains(e.Message, "path 0 name length");
-            StringAssert.Contains(e.Message, "offset");
+            e.Message.Should().Contain("path 0 name length");
+            e.Message.Should().Contain("offset");
         }
     }
 
@@ -347,8 +363,8 @@ public class BznTests
             b.Paths.Add(("belt", new[] { new Vector3(1, 2, 3) }));
             b.PathPointCounts["belt"] = n;
             var e = Malformed(b);
-            StringAssert.Contains(e.Message, "path 'belt' point count");
-            StringAssert.Contains(e.Message, "offset");
+            e.Message.Should().Contain("path 'belt' point count");
+            e.Message.Should().Contain("offset");
         }
     }
 
@@ -357,7 +373,7 @@ public class BznTests
     {
         var b = Sample();
         b.PathCountOverride = -1;
-        StringAssert.Contains(Malformed(b).Message, "path count -1");
+        Malformed(b).Message.Should().Contain("path count -1");
     }
 
     [TestMethod]
@@ -365,7 +381,7 @@ public class BznTests
     {
         var b = Sample();
         b.CountOverride = -1;
-        StringAssert.Contains(Malformed(b).Message, "object count -1");
+        Malformed(b).Message.Should().Contain("object count -1");
     }
 
     [TestMethod]
@@ -374,8 +390,8 @@ public class BznTests
         var b = Sample();
         b.Objects[0] = b.Objects[0] with { Axes = new[] { 1, 0, 0, float.NaN, 1, 0, 0, 0, 1 } };
         var e = Malformed(b);
-        StringAssert.Contains(e.Message, "ship1");
-        StringAssert.Contains(e.Message, "non-finite");
+        e.Message.Should().Contain("ship1");
+        e.Message.Should().Contain("non-finite");
     }
 
     [TestMethod]
@@ -384,7 +400,7 @@ public class BznTests
         var b = Sample();
         b.Aois.Add(BznBuilder.Aoi());
         b.Aois.Add(BznBuilder.Aoi());
-        Assert.AreEqual(2, Bzn.Read(b.Build()).Aois.Count);
+        Bzn.Read(b.Build()).Aois.Count.Should().Be(2);
     }
 
     [TestMethod]
@@ -392,7 +408,7 @@ public class BznTests
     {
         var b = Sample();
         b.AoiCountOverride = int.MaxValue;
-        StringAssert.Contains(Malformed(b).Message, "AOI count");
+        Malformed(b).Message.Should().Contain("AOI count");
     }
 
     [TestMethod]
@@ -401,12 +417,12 @@ public class BznTests
         var b = Sample();
         b.Paths.Add(("", new[] { new Vector3(1, 2, 3) }));
         var map = Bzn.Read(b.Build());
-        Assert.AreEqual(("", 1), (map.Paths[0].Name, map.Paths[0].Points.Count));
+        ((map.Paths[0].Name, map.Paths[0].Points.Count)).Should().Be(("", 1));
     }
 
     [TestMethod]
     public void NotAMapFails()
     {
-        Assert.ThrowsExactly<InvalidDataException>(() => Bzn.Read(new byte[] { 1, 2, 3 }));
+        FluentActions.Invoking(() => Bzn.Read(new byte[] { 1, 2, 3 })).Should().ThrowExactly<InvalidDataException>();
     }
 }

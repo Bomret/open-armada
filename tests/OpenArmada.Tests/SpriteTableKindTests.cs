@@ -1,5 +1,6 @@
 using System.IO;
 using System.Linq;
+using AwesomeAssertions;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using OpenArmada.Assets;
 using OpenArmada.Formats;
@@ -20,19 +21,18 @@ public class SpriteTableKindTests
 
     [TestMethod]
     public void ListsEveryTableOfTheSpritesFolderWithItsFolder() =>
-        CollectionAssert.AreEquivalent(
-            new[] { "Sprites/a.spr", "Sprites/b.SPR" },
-            new SpriteTableKind()
-                .Enumerate(Install(("Sprites/a.spr", Head), ("Sprites/b.SPR", Head), ("Sprites/readme.txt", "x")))
-                .ToArray()
-        );
+        new SpriteTableKind()
+            .Enumerate(Install(("Sprites/a.spr", Head), ("Sprites/b.SPR", Head), ("Sprites/readme.txt", "x")))
+            .ToArray()
+            .Should()
+            .BeEquivalentTo(new[] { "Sprites/a.spr", "Sprites/b.SPR" });
 
     [TestMethod]
     public void LoadResolvesIncludesInTheSpritesFolder()
     {
         var files = Install(("Sprites/m.spr", Head + "@include i.spr\n"), ("Sprites/i.spr", Head + "s t 0 0 1 1\n"));
         var table = (SpriteTable)new SpriteTableKind().Load(files, "Sprites/m.spr");
-        Assert.AreEqual("s", table.Sprites.Single().Name);
+        table.Sprites.Single().Name.Should().Be("s");
     }
 
     [TestMethod]
@@ -44,16 +44,20 @@ public class SpriteTableKindTests
             ("Sprites/ok.spr", Head + "s t 0 0 1 1\n")
         );
         var kind = new SpriteTableKind();
-        Assert.ThrowsExactly<InvalidDataException>(() => kind.Load(files, "Sprites/a.spr"));
-        Assert.AreEqual(1, ((SpriteTable)kind.Load(files, "Sprites/ok.spr")).Sprites.Count);
+        FluentActions.Invoking(() => kind.Load(files, "Sprites/a.spr")).Should().ThrowExactly<InvalidDataException>();
+        ((SpriteTable)kind.Load(files, "Sprites/ok.spr")).Sprites.Count.Should().Be(1);
     }
 
     [TestMethod]
     public void MissingIncludeFailsTheTableNamingTheInclude()
     {
         var files = Install(("Sprites/a.spr", Head + "@include gone.spr\n"));
-        var e = Assert.ThrowsExactly<InvalidDataException>(() => new SpriteTableKind().Load(files, "Sprites/a.spr"));
-        StringAssert.Contains(e.Message, "gone.spr");
+        var e = FluentActions
+            .Invoking(() => new SpriteTableKind().Load(files, "Sprites/a.spr"))
+            .Should()
+            .ThrowExactly<InvalidDataException>()
+            .Which;
+        e.Message.Should().Contain("gone.spr");
     }
 
     [TestMethod]
@@ -63,11 +67,8 @@ public class SpriteTableKindTests
             ("Sprites/a.spr", Head + "here t_ok 0 0 1 1\nlost t_gone 0 0 1 1\nlost2 t_gone 0 0 1 1\n"),
             ("Textures/RGB/t_ok.tga", "x")
         );
-        Assert.AreEqual(0, new SpriteTableKind().Check(files, "Sprites/a.spr").Count);
-        CollectionAssert.AreEqual(
-            new[] { "t_gone" },
-            new SpriteTableKind().Unresolved(files, "Sprites/a.spr").ToArray()
-        );
+        new SpriteTableKind().Check(files, "Sprites/a.spr").Count.Should().Be(0);
+        new SpriteTableKind().Unresolved(files, "Sprites/a.spr").ToArray().Should().Equal(new[] { "t_gone" });
     }
 
     [TestMethod]
@@ -79,10 +80,10 @@ public class SpriteTableKindTests
             ("Textures/RGB/t.tga", "x")
         );
         var table = (SpriteTable)new SpriteTableKind().Load(files, "Sprites/a.spr");
-        Assert.AreEqual(2, table.Frames(table.Sprites[0]).Count);
-        Assert.AreEqual(0, new SpriteTableKind().Check(files, "Sprites/a.spr").Count);
+        table.Frames(table.Sprites[0]).Count.Should().Be(2);
+        new SpriteTableKind().Check(files, "Sprites/a.spr").Count.Should().Be(0);
     }
 
     [TestMethod]
-    public void IsFoundByDiscovery() => Assert.IsTrue(AssetKind.Discover().Any(k => k is SpriteTableKind));
+    public void IsFoundByDiscovery() => AssetKind.Discover().Any(k => k is SpriteTableKind).Should().BeTrue();
 }

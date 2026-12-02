@@ -2,6 +2,7 @@ using System;
 using System.IO;
 using System.Linq;
 using System.Text.RegularExpressions;
+using AwesomeAssertions;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using OpenArmada.Assets;
 
@@ -27,14 +28,14 @@ public class InterfaceSpritesTests
 
         var found = InterfaceSprites.Of(files, "gui_fed.cfg");
 
-        var line = Assert.ContainsSingle(log.Lines);
-        StringAssert.Matches(
-            line,
-            new Regex(
-                " ERROR browser: gui_fed.cfg: sprite table \"Sprites/gui_global.spr\" cannot be read: .*sprite_table"
-            )
-        );
-        CollectionAssert.AreEqual(new[] { "Sprites/gui_global.spr" }, found.FailedTables.ToArray());
+        var line = log.Lines.Should().ContainSingle().Which;
+        line.Should()
+            .MatchRegex(
+                new Regex(
+                    " ERROR browser: gui_fed.cfg: sprite table \"Sprites/gui_global.spr\" cannot be read: .*sprite_table"
+                )
+            );
+        found.FailedTables.ToArray().Should().Equal(new[] { "Sprites/gui_global.spr" });
     }
 
     [TestMethod]
@@ -48,12 +49,14 @@ public class InterfaceSpritesTests
 
         var found = InterfaceSprites.Of(files, "gui_fed.cfg");
 
-        var line = Assert.ContainsSingle(log.Lines);
-        StringAssert.Matches(
-            line,
-            new Regex(" ERROR browser: gui_fed.cfg: sprite table \"Sprites/gui_fed.spr\" cannot be read: .*gone.spr")
-        );
-        CollectionAssert.AreEqual(new[] { "ok" }, found.Sprites.Keys.ToArray());
+        var line = log.Lines.Should().ContainSingle().Which;
+        line.Should()
+            .MatchRegex(
+                new Regex(
+                    " ERROR browser: gui_fed.cfg: sprite table \"Sprites/gui_fed.spr\" cannot be read: .*gone.spr"
+                )
+            );
+        found.Sprites.Keys.ToArray().Should().Equal(new[] { "ok" });
     }
 
     [TestMethod, System.Runtime.Versioning.UnsupportedOSPlatform("windows")]
@@ -81,12 +84,12 @@ public class InterfaceSpritesTests
 
             var found = InterfaceSprites.Of(new GameFileSystem(root), "gui_fed.cfg");
 
-            var line = Assert.ContainsSingle(log.Lines);
-            StringAssert.Matches(
-                line,
-                new Regex(" ERROR browser: gui_fed.cfg: sprite table \"Sprites/gui_fed.spr\" cannot be read: .+")
-            );
-            CollectionAssert.AreEqual(new[] { "ok" }, found.Sprites.Keys.ToArray());
+            var line = log.Lines.Should().ContainSingle().Which;
+            line.Should()
+                .MatchRegex(
+                    new Regex(" ERROR browser: gui_fed.cfg: sprite table \"Sprites/gui_fed.spr\" cannot be read: .+")
+                );
+            found.Sprites.Keys.ToArray().Should().Equal(new[] { "ok" });
         }
         finally
         {
@@ -105,14 +108,15 @@ public class InterfaceSpritesTests
         InterfaceSprites.Of(files, "gui_fed.cfg");
         InterfaceSprites.Of(files, "gui_kling.cfg");
 
-        Assert.AreEqual(2, log.Lines.Count, log.Text);
-        StringAssert.Contains(log.Lines[0], " ERROR browser: gui_fed.cfg: ");
-        StringAssert.Matches(
-            log.Lines[1],
-            new Regex(
-                " INFO browser: gui_kling.cfg: sprite table \"Sprites/gui_global.spr\" did not load \\(see its first entry above\\)$"
-            )
-        );
+        log.Lines.Count.Should().Be(2, log.Text);
+        log.Lines[0].Should().Contain(" ERROR browser: gui_fed.cfg: ");
+        log.Lines[1]
+            .Should()
+            .MatchRegex(
+                new Regex(
+                    " INFO browser: gui_kling.cfg: sprite table \"Sprites/gui_global.spr\" did not load \\(see its first entry above\\)$"
+                )
+            );
     }
 
     [TestMethod]
@@ -128,10 +132,10 @@ public class InterfaceSpritesTests
         var fed = InterfaceSprites.Of(files, "gui_fed.cfg");
         var none = InterfaceSprites.Of(files, "gui_rom.cfg");
 
-        Assert.AreEqual(0, log.Lines.Count, log.Text);
-        CollectionAssert.AreEquivalent(new[] { "fed", "shared" }, fed.Sprites.Keys.ToArray());
-        CollectionAssert.AreEqual(new[] { "shared" }, none.Sprites.Keys.ToArray());
-        Assert.AreEqual(0, fed.FailedTables.Count + none.FailedTables.Count);
+        log.Lines.Count.Should().Be(0, log.Text);
+        fed.Sprites.Keys.ToArray().Should().BeEquivalentTo(new[] { "fed", "shared" });
+        none.Sprites.Keys.ToArray().Should().Equal(new[] { "shared" });
+        (fed.FailedTables.Count + none.FailedTables.Count).Should().Be(0);
     }
 
     [TestMethod]
@@ -145,7 +149,7 @@ public class InterfaceSpritesTests
 
         var found = InterfaceSprites.Of(files, "gui_fed.cfg");
 
-        Assert.AreEqual(first.EndsWith("_a.spr") ? "ta" : "tb", found.Sprites["same"].Texture);
+        found.Sprites["same"].Texture.Should().Be(first.EndsWith("_a.spr") ? "ta" : "tb");
     }
 
     [TestMethod]
@@ -158,7 +162,7 @@ public class InterfaceSpritesTests
 
             InterfaceSprites.Of(files, "gui_fed.cfg");
 
-            StringAssert.Contains(Assert.ContainsSingle(log.Lines), " ERROR browser: ");
+            log.Lines.Should().ContainSingle().Which.Should().Contain(" ERROR browser: ");
         }
     }
 }

@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
+using AwesomeAssertions;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using OpenArmada.Formats;
 using OpenArmada.Sandbox;
@@ -129,7 +130,7 @@ public class DebrisTests
         // density 1.0 over 4 faces: the accumulator reads 1, 2, 2, 2 before each spawn; 1.0 is not above 1.0 (strict)
         var scene = Build(Model(MeshNode("hull", "", 4)), Limits(density: 1));
         End(scene);
-        Assert.AreEqual(3, scene.World.Debris.Count);
+        scene.World.Debris.Count.Should().Be(3);
     }
 
     [TestMethod]
@@ -138,7 +139,7 @@ public class DebrisTests
         // 2.5 per face over 2 faces: 2.5 gives two pieces and leaves 0.5, then 3.0 gives two and leaves 1.0
         var scene = Build(Model(MeshNode("hull", "", 2)), Limits(density: 2.5f));
         End(scene);
-        Assert.AreEqual(4, scene.World.Debris.Count);
+        scene.World.Debris.Count.Should().Be(4);
     }
 
     [TestMethod]
@@ -147,7 +148,7 @@ public class DebrisTests
         // two meshes of two faces each at density 1: each yields one piece; one shared accumulator would yield three
         var scene = Build(Model(MeshNode("a", "", 2), MeshNode("b", "a", 2)), Limits(density: 1));
         End(scene);
-        Assert.AreEqual(2, scene.World.Debris.Count);
+        scene.World.Debris.Count.Should().Be(2);
     }
 
     [TestMethod]
@@ -156,7 +157,7 @@ public class DebrisTests
         var model = Model(Plain("root", ""), Plain("damage", "root"), MeshNode("engines", "damage", 3));
         var scene = Build(model, Limits(density: 2));
         End(scene);
-        Assert.AreEqual(0, scene.World.Debris.Count);
+        scene.World.Debris.Count.Should().Be(0);
     }
 
     [TestMethod]
@@ -166,7 +167,7 @@ public class DebrisTests
         var scene = Build(model, Limits(density: 2), profile: Profile(systems: [Sys(SystemNames.Engines)]));
         scene.World.State(scene.Unit)!.Systems[SystemNames.Engines].Destroyed = true;
         End(scene);
-        Assert.AreEqual(5, scene.World.Debris.Count); // 1, then 2, then 2
+        scene.World.Debris.Count.Should().Be(5); // 1, then 2, then 2
     }
 
     [TestMethod]
@@ -175,7 +176,7 @@ public class DebrisTests
         var model = Model(Plain("root", ""), Plain("damage", "root"), MeshNode("hull", "root", 3));
         var scene = Build(model, Limits(density: 2));
         End(scene);
-        Assert.AreEqual(5, scene.World.Debris.Count);
+        scene.World.Debris.Count.Should().Be(5);
     }
 
     [TestMethod]
@@ -184,8 +185,8 @@ public class DebrisTests
         var scene = Build(Model(MeshNode("hull", "", 20)), Limits(density: 1.5f, max: 5));
         End(scene);
         var faces = scene.World.Debris.Select(p => p.Face).ToList();
-        Assert.AreEqual(5, faces.Count);
-        Assert.IsTrue(faces.Min() >= 14, string.Join(",", faces));
+        faces.Count.Should().Be(5);
+        (faces.Min() >= 14).Should().BeTrue(string.Join(",", faces));
     }
 
     [TestMethod]
@@ -195,10 +196,7 @@ public class DebrisTests
         var scene = Build(Model(MeshNode("hull", "", 2000)), Limits(density: 100, max: 3000));
         End(scene);
         var faces = scene.World.Debris.Select(p => p.Face).ToList();
-        CollectionAssert.AreEqual(
-            Enumerable.Range(1970, 30).SelectMany(f => Enumerable.Repeat(f, 100)).ToList(),
-            faces
-        );
+        faces.Should().Equal(Enumerable.Range(1970, 30).SelectMany(f => Enumerable.Repeat(f, 100)).ToList());
     }
 
     [TestMethod]
@@ -208,8 +206,8 @@ public class DebrisTests
         {
             var scene = Build(Model(MeshNode("hull", "", 4)), limits);
             var events = End(scene);
-            Assert.AreEqual(0, scene.World.Debris.Count);
-            Assert.AreEqual(1, events.OfType<UnitDestroyed>().Count());
+            scene.World.Debris.Count.Should().Be(0);
+            events.OfType<UnitDestroyed>().Count().Should().Be(1);
         }
     }
 
@@ -220,8 +218,8 @@ public class DebrisTests
         {
             var scene = Build(model, Limits());
             var events = End(scene);
-            Assert.AreEqual(0, scene.World.Debris.Count);
-            Assert.AreEqual(1, events.OfType<UnitDestroyed>().Count());
+            scene.World.Debris.Count.Should().Be(0);
+            events.OfType<UnitDestroyed>().Count().Should().Be(1);
         }
     }
 
@@ -234,7 +232,7 @@ public class DebrisTests
         var scene = Build(Model(MeshNode("hull", "", 2)), Limits(life: 4, speed: 20, spin: 2), random);
         End(scene);
         var piece = scene.World.Debris.Single();
-        Assert.AreEqual(2.0, piece.Life, 1e-6);
+        piece.Life.Should().BeApproximately(2.0, 1e-6);
         var direction = Vector3.Normalize(new Vector3(1, 0, 0.5f));
         AssertNear(direction * 5, piece.Velocity);
         AssertNear(new Vector3(2, 0, 1), piece.AngularVelocity);
@@ -264,14 +262,14 @@ public class DebrisTests
             scene.World.Step(CombatWorld.Tick);
         }
 
-        Assert.AreEqual(1, scene.World.Debris.Count);
+        scene.World.Debris.Count.Should().Be(1);
         AssertNear(start + piece.Velocity * (float)(24 * CombatWorld.Tick), piece.Position);
         // spinning about its own x axis at 2 rad/s for 0.48 s: the x axis stays, the y axis turns by 0.96 rad
         AssertNear(piece.AxisX, Vector3.UnitX);
-        Assert.AreEqual(MathF.Cos(0.96f), Vector3.Dot(up, piece.AxisY), 1e-3);
+        Vector3.Dot(up, piece.AxisY).Should().BeApproximately(MathF.Cos(0.96f), 1e-3f);
         scene.World.Step(CombatWorld.Tick);
         scene.World.Step(CombatWorld.Tick);
-        Assert.AreEqual(0, scene.World.Debris.Count);
+        scene.World.Debris.Count.Should().Be(0);
     }
 
     [TestMethod]
@@ -281,9 +279,9 @@ public class DebrisTests
         var scene = Build(Model(MeshNode("hull", "", 2)), Limits(life: 1), Script(CombatWorld.Tick));
         End(scene);
         scene.World.Step(CombatWorld.Tick);
-        Assert.AreEqual(1, scene.World.Debris.Count);
+        scene.World.Debris.Count.Should().Be(1);
         scene.World.Step(CombatWorld.Tick);
-        Assert.AreEqual(0, scene.World.Debris.Count);
+        scene.World.Debris.Count.Should().Be(0);
     }
 
     [TestMethod]
@@ -307,8 +305,8 @@ public class DebrisTests
         );
         var scene = Build(model, Limits(density: 2));
         End(scene);
-        Assert.IsTrue(scene.World.Debris.All(p => p.Node.Name == "high"));
-        Assert.AreEqual(7, scene.World.Debris.Count); // 4 faces at density 2: 1, then 2, 2, 2
+        scene.World.Debris.All(p => p.Node.Name == "high").Should().BeTrue();
+        scene.World.Debris.Count.Should().Be(7); // 4 faces at density 2: 1, then 2, 2, 2
     }
 
     [TestMethod]
@@ -321,7 +319,7 @@ public class DebrisTests
             Parent = "root",
             Transform = Identity,
         };
-        Assert.IsNull(Model(Plain("root", ""), lod).ShownLodLevel(lod));
+        Model(Plain("root", ""), lod).ShownLodLevel(lod).Should().BeNull();
     }
 
     [TestMethod]
@@ -336,8 +334,8 @@ public class DebrisTests
         };
         var scene = Build(Model(Plain("root", ""), lod, MeshNode("hull", "root", 2)), Limits(density: 2));
         End(scene);
-        Assert.IsTrue(scene.World.Debris.Count > 0);
-        Assert.IsTrue(scene.World.Debris.All(p => p.Node.Name == "hull"));
+        (scene.World.Debris.Count > 0).Should().BeTrue();
+        scene.World.Debris.All(p => p.Node.Name == "hull").Should().BeTrue();
     }
 
     [TestMethod]
@@ -347,7 +345,7 @@ public class DebrisTests
         var model = Model(Plain("root", ""), MeshNode("b", "root", 1), MeshNode("c", "a", 1), MeshNode("a", "root", 1));
         var scene = Build(model, Limits(density: 2));
         End(scene);
-        CollectionAssert.AreEqual(new[] { "b", "a", "c" }, scene.World.Debris.Select(p => p.Node.Name).ToArray());
+        scene.World.Debris.Select(p => p.Node.Name).ToArray().Should().Equal(new[] { "b", "a", "c" });
     }
 
     [TestMethod]
@@ -359,7 +357,7 @@ public class DebrisTests
         var scene = Build(Model(MeshNode("hull", "", 2)), Limits(life: 1, speed: 10), random, motion);
         scene.World.Move(scene.Unit, 0, 1000);
         scene.World.Step(1);
-        Assert.IsTrue(scene.World.State(scene.Unit)!.Velocity.Length() > 50);
+        (scene.World.State(scene.Unit)!.Velocity.Length() > 50).Should().BeTrue();
         End(scene);
         var expected = Vector3.Normalize(new Vector3(1, 0, 0.5f)) * 10;
         AssertNear(expected, scene.World.Debris.Single().Velocity);
@@ -382,7 +380,7 @@ public class DebrisTests
         var piece = scene.World.Debris.First();
         AssertNear(new Vector3(100 + 10, 2, 50 - 4 - 2), piece.Position);
         AssertNear(new Vector3(2, 0, 0), piece.AxisX);
-        Assert.AreEqual(3, piece.Vertices.Length);
+        piece.Vertices.Length.Should().Be(3);
         // the drawn winding is reversed against the file's, as SodBuilder draws it
         AssertNear(new Vector3(0, -1, 1), piece.Vertices[0]);
         AssertNear(new Vector3(0, -1, -2), piece.Vertices[1]);
@@ -425,8 +423,8 @@ public class DebrisTests
 
         var a = Run();
         var b = Run();
-        Assert.IsTrue(a.Count > 0);
-        CollectionAssert.AreEqual(a.Select(p => p.Position).ToList(), b.Select(p => p.Position).ToList());
+        (a.Count > 0).Should().BeTrue();
+        b.Select(p => p.Position).ToList().Should().Equal(a.Select(p => p.Position).ToList());
     }
 
     // A mesh of three vertices and three texture coordinates whose one group holds the faces, each a (vertex,
@@ -455,7 +453,7 @@ public class DebrisTests
     {
         var scene = Build(Model(IndexedMesh([.. Valid, (0, 0), (1, 1), (3, 2), .. Valid])), Limits(density: 1.5f));
         End(scene);
-        Assert.AreEqual(2, scene.World.Debris.Count);
+        scene.World.Debris.Count.Should().Be(2);
     }
 
     [TestMethod]
@@ -463,9 +461,9 @@ public class DebrisTests
     {
         var scene = Build(Model(IndexedMesh([.. Valid, (0, 0), (1, 3), (2, 2), .. Valid])), Limits(density: 1.5f));
         End(scene);
-        Assert.AreEqual(2, scene.World.Debris.Count);
+        scene.World.Debris.Count.Should().Be(2);
     }
 
     static void AssertNear(Vector3 expected, Vector3 actual) =>
-        Assert.IsTrue((expected - actual).Length() < 1e-3, $"expected {expected}, was {actual}");
+        ((expected - actual).Length() < 1e-3).Should().BeTrue($"expected {expected}, was {actual}");
 }

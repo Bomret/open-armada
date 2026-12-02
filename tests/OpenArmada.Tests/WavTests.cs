@@ -2,6 +2,7 @@ using System;
 using System.IO;
 using System.Linq;
 using System.Text;
+using AwesomeAssertions;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using OpenArmada.Formats;
 
@@ -52,13 +53,13 @@ public class WavTests
     public void ReadsFormatAndData()
     {
         var wav = Wav.Read(Make(rate: 11025, channels: 2, bits: 8, declared: 6, actual: 6));
-        Assert.AreEqual((11025, 2, 8, 6), (wav.SampleRate, wav.Channels, wav.BitsPerSample, wav.Data.Length));
+        ((wav.SampleRate, wav.Channels, wav.BitsPerSample, wav.Data.Length)).Should().Be((11025, 2, 8, 6));
     }
 
     [TestMethod]
     public void SkipsOddFormatChunkExtension()
     {
-        Assert.AreEqual(22050, Wav.Read(Make(fmtSize: 18)).SampleRate);
+        Wav.Read(Make(fmtSize: 18)).SampleRate.Should().Be(22050);
     }
 
     [TestMethod]
@@ -67,98 +68,123 @@ public class WavTests
         var bytes = Make();
         var junk = new byte[] { (byte)'j', (byte)'u', (byte)'n', (byte)'k', 3, 0, 0, 0, 1, 2, 3, 0 };
         var withJunk = bytes[..36].Concat(junk).Concat(bytes[36..]).ToArray();
-        Assert.AreEqual(8, Wav.Read(withJunk).Data.Length);
+        Wav.Read(withJunk).Data.Length.Should().Be(8);
     }
 
     [TestMethod]
     public void TruncatedDataChunkIsCorrupt()
     {
-        var e = Assert.ThrowsExactly<InvalidDataException>(() => Wav.Read(Make(declared: 100, actual: 8)));
-        StringAssert.Contains(e.Message, "100");
+        var e = FluentActions
+            .Invoking(() => Wav.Read(Make(declared: 100, actual: 8)))
+            .Should()
+            .ThrowExactly<InvalidDataException>()
+            .Which;
+        e.Message.Should().Contain("100");
     }
 
     [TestMethod]
     public void AdpcmIsUnsupported()
     {
-        Assert.ThrowsExactly<UnsupportedFormatException>(() => Wav.Read(Make(format: 2)));
+        FluentActions.Invoking(() => Wav.Read(Make(format: 2))).Should().ThrowExactly<UnsupportedFormatException>();
     }
 
     [TestMethod]
     public void UnknownFormatTagIsUnsupported()
     {
-        Assert.ThrowsExactly<UnsupportedFormatException>(() => Wav.Read(Make(format: 0x55)));
+        FluentActions.Invoking(() => Wav.Read(Make(format: 0x55))).Should().ThrowExactly<UnsupportedFormatException>();
     }
 
     [TestMethod]
     public void SampleSizeOtherThan8Or16IsUnsupported()
     {
-        Assert.ThrowsExactly<UnsupportedFormatException>(() => Wav.Read(Make(bits: 24, declared: 6, actual: 6)));
+        FluentActions
+            .Invoking(() => Wav.Read(Make(bits: 24, declared: 6, actual: 6)))
+            .Should()
+            .ThrowExactly<UnsupportedFormatException>();
     }
 
     [TestMethod]
     public void MoreThanTwoChannelsAreUnsupported()
     {
-        Assert.ThrowsExactly<UnsupportedFormatException>(() => Wav.Read(Make(channels: 6, declared: 12, actual: 12)));
+        FluentActions
+            .Invoking(() => Wav.Read(Make(channels: 6, declared: 12, actual: 12)))
+            .Should()
+            .ThrowExactly<UnsupportedFormatException>();
     }
 
     [TestMethod]
     public void ByteRateDisagreeingWithFormatIsCorrupt()
     {
-        Assert.ThrowsExactly<InvalidDataException>(() => Wav.Read(Make(byteRate: 5)));
+        FluentActions.Invoking(() => Wav.Read(Make(byteRate: 5))).Should().ThrowExactly<InvalidDataException>();
     }
 
     [TestMethod]
     public void BlockAlignDisagreeingWithFormatIsCorrupt()
     {
-        Assert.ThrowsExactly<InvalidDataException>(() => Wav.Read(Make(blockAlign: 3)));
+        FluentActions.Invoking(() => Wav.Read(Make(blockAlign: 3))).Should().ThrowExactly<InvalidDataException>();
     }
 
     [TestMethod]
     public void DataNotWholeFramesIsCorrupt()
     {
-        Assert.ThrowsExactly<InvalidDataException>(() => Wav.Read(Make(declared: 7, actual: 7)));
+        FluentActions
+            .Invoking(() => Wav.Read(Make(declared: 7, actual: 7)))
+            .Should()
+            .ThrowExactly<InvalidDataException>();
     }
 
     [TestMethod]
     public void ZeroChannelsIsCorrupt()
     {
-        Assert.ThrowsExactly<InvalidDataException>(() => Wav.Read(Make(channels: 0)));
+        FluentActions.Invoking(() => Wav.Read(Make(channels: 0))).Should().ThrowExactly<InvalidDataException>();
     }
 
     [TestMethod]
     public void MissingDataChunkIsCorrupt()
     {
         var bytes = Make();
-        Assert.ThrowsExactly<InvalidDataException>(() => Wav.Read(bytes[..36]));
+        FluentActions.Invoking(() => Wav.Read(bytes[..36])).Should().ThrowExactly<InvalidDataException>();
     }
 
     [TestMethod]
     public void NotRiffIsCorrupt()
     {
-        Assert.ThrowsExactly<InvalidDataException>(() => Wav.Read(new byte[40]));
+        FluentActions.Invoking(() => Wav.Read(new byte[40])).Should().ThrowExactly<InvalidDataException>();
     }
 
     [TestMethod]
     public void FormatChunkUnder16BytesIsCorrupt()
     {
-        var e = Assert.ThrowsExactly<InvalidDataException>(() => Wav.Read(Make(fmtSize: 8)));
-        StringAssert.Contains(e.Message, "fmt chunk");
-        StringAssert.Contains(e.Message, "8 bytes");
+        var e = FluentActions
+            .Invoking(() => Wav.Read(Make(fmtSize: 8)))
+            .Should()
+            .ThrowExactly<InvalidDataException>()
+            .Which;
+        e.Message.Should().Contain("fmt chunk");
+        e.Message.Should().Contain("8 bytes");
     }
 
     [TestMethod]
     public void CutOffFormatChunkIsCorrupt()
     {
-        var e = Assert.ThrowsExactly<InvalidDataException>(() => Wav.Read(Make()[..30]));
-        StringAssert.Contains(e.Message, "fmt chunk");
-        StringAssert.Contains(e.Message, "cut off");
+        var e = FluentActions
+            .Invoking(() => Wav.Read(Make()[..30]))
+            .Should()
+            .ThrowExactly<InvalidDataException>()
+            .Which;
+        e.Message.Should().Contain("fmt chunk");
+        e.Message.Should().Contain("cut off");
     }
 
     [TestMethod]
     public void HeaderOnlyWithNoFormatChunkIsCorrupt()
     {
-        var e = Assert.ThrowsExactly<InvalidDataException>(() => Wav.Read(Make()[..12]));
-        StringAssert.Contains(e.Message, "no fmt chunk");
+        var e = FluentActions
+            .Invoking(() => Wav.Read(Make()[..12]))
+            .Should()
+            .ThrowExactly<InvalidDataException>()
+            .Which;
+        e.Message.Should().Contain("no fmt chunk");
     }
 
     // The reader documents a data chunk before the fmt chunk as malformed, so it is rejected, not read.
@@ -167,8 +193,8 @@ public class WavTests
     {
         var bytes = Make();
         var swapped = bytes[..12].Concat(bytes[36..]).Concat(bytes[12..36]).ToArray();
-        var e = Assert.ThrowsExactly<InvalidDataException>(() => Wav.Read(swapped));
-        StringAssert.Contains(e.Message, "data chunk comes before its fmt chunk");
+        var e = FluentActions.Invoking(() => Wav.Read(swapped)).Should().ThrowExactly<InvalidDataException>().Which;
+        e.Message.Should().Contain("data chunk comes before its fmt chunk");
     }
 
     [TestMethod]
@@ -176,14 +202,22 @@ public class WavTests
     [DataRow(-1)]
     public void SampleRateOfZeroOrBelowIsCorrupt(int rate)
     {
-        var e = Assert.ThrowsExactly<InvalidDataException>(() => Wav.Read(Make(rate: rate)));
-        StringAssert.Contains(e.Message, $"{rate} Hz");
+        var e = FluentActions
+            .Invoking(() => Wav.Read(Make(rate: rate)))
+            .Should()
+            .ThrowExactly<InvalidDataException>()
+            .Which;
+        e.Message.Should().Contain($"{rate} Hz");
     }
 
     [TestMethod]
     public void BitDepthOfZeroIsUnsupported()
     {
-        var e = Assert.ThrowsExactly<UnsupportedFormatException>(() => Wav.Read(Make(bits: 0, declared: 0, actual: 0)));
-        StringAssert.Contains(e.Message, "0 bits per sample");
+        var e = FluentActions
+            .Invoking(() => Wav.Read(Make(bits: 0, declared: 0, actual: 0)))
+            .Should()
+            .ThrowExactly<UnsupportedFormatException>()
+            .Which;
+        e.Message.Should().Contain("0 bits per sample");
     }
 }

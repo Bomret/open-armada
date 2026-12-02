@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
 using System.Text;
+using AwesomeAssertions;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using OpenArmada.Formats;
 using OpenArmada.Sandbox;
@@ -46,10 +47,12 @@ public class PathObstaclesTests
         var writes = Writes([Site(1000, 700)]);
 
         // the core's half size is half the belt distance (75); the ring adds FORMATION_SPACING (100)
-        CollectionAssert.AreEqual(
-            new[] { new PathWrite(1000, 700, 1000, 700, 175, 300), new PathWrite(1000, 700, 1000, 700, 75, -1) },
-            writes.ToArray()
-        );
+        writes
+            .ToArray()
+            .Should()
+            .Equal(
+                new[] { new PathWrite(1000, 700, 1000, 700, 175, 300), new PathWrite(1000, 700, 1000, 700, 75, -1) }
+            );
     }
 
     [TestMethod]
@@ -66,10 +69,7 @@ public class PathObstaclesTests
         };
 
         // the value is the cost truncated (ftol); the pad is 1.8 x 100
-        CollectionAssert.AreEqual(
-            new[] { new PathWrite(400, 900, 400, 900, 180, 400) },
-            Writes(null, [nebula]).ToArray()
-        );
+        Writes(null, [nebula]).ToArray().Should().Equal(new[] { new PathWrite(400, 900, 400, 900, 180, 400) });
     }
 
     [TestMethod]
@@ -84,10 +84,7 @@ public class PathObstaclesTests
         };
 
         // 1.5 x 30 = 45, at BLACKHOLE_PATHING_COST (IMPASSABLE_TERRAIN, -1)
-        CollectionAssert.AreEqual(
-            new[] { new PathWrite(1200, 300, 1200, 300, 45, -1) },
-            Writes(null, null, [hole]).ToArray()
-        );
+        Writes(null, null, [hole]).ToArray().Should().Equal(new[] { new PathWrite(1200, 300, 1200, 300, 45, -1) });
     }
 
     static PlacedObject Placed() =>
@@ -109,10 +106,10 @@ public class PathObstaclesTests
     {
         var station = new PathStation(new Vector3(1000, 0, -500), new Vector3(-50, 0, -20), new Vector3(60, 10, 30));
 
-        CollectionAssert.AreEqual(
-            new[] { new PathWrite(950, 480, 1060, 530, 0, 198) },
-            Writes(null, null, null, [station]).ToArray()
-        );
+        Writes(null, null, null, [station])
+            .ToArray()
+            .Should()
+            .Equal(new[] { new PathWrite(950, 480, 1060, 530, 0, 198) });
     }
 
     [TestMethod]
@@ -123,15 +120,15 @@ public class PathObstaclesTests
 
         var writes = Writes([Site(0, 0, belt)]);
 
-        Assert.AreEqual(new PathWrite(200, 500, 200, 500, 75, 201), writes[0]);
-        Assert.IsTrue(writes.All(w => w.Z0 == 500 && w.Pad == 75 && w.Value == 201));
+        writes[0].Should().Be(new PathWrite(200, 500, 200, 500, 75, 201));
+        writes.All(w => w.Z0 == 500 && w.Pad == 75 && w.Value == 201).Should().BeTrue();
         for (var i = 1; i < writes.Count; i++)
         {
             var gap = writes[i].X0 - writes[i - 1].X0;
-            Assert.IsTrue(gap > 75 && gap <= 85, $"write {i} lies {gap} from the one before");
+            (gap > 75 && gap <= 85).Should().BeTrue($"write {i} lies {gap} from the one before");
         }
 
-        Assert.IsTrue(writes[^1].X0 >= 1100, "the walk reaches the belt's far end");
+        (writes[^1].X0 >= 1100).Should().BeTrue("the walk reaches the belt's far end");
     }
 
     [TestMethod]
@@ -139,10 +136,10 @@ public class PathObstaclesTests
     {
         var points = new[] { new Vector3(0, 0, 0), new Vector3(100, 0, 50), new Vector3(300, 20, 50) };
 
-        Assert.AreEqual(points[0], PathObstacles.PointAt(points, 0f));
-        Assert.AreEqual(points[1].X, PathObstacles.PointAt(points, 1f).X, 1e-3);
-        Assert.AreEqual(points[1].Z, PathObstacles.PointAt(points, 1f).Z, 1e-3);
-        Assert.AreEqual(points[2], PathObstacles.PointAt(points, 2.5f), "past the last segment it is the last point");
+        PathObstacles.PointAt(points, 0f).Should().Be(points[0]);
+        PathObstacles.PointAt(points, 1f).X.Should().BeApproximately(points[1].X, 1e-3f);
+        PathObstacles.PointAt(points, 1f).Z.Should().BeApproximately(points[1].Z, 1e-3f);
+        PathObstacles.PointAt(points, 2.5f).Should().Be(points[2], "past the last segment it is the last point");
     }
 
     [TestMethod]
@@ -162,8 +159,8 @@ public class PathObstaclesTests
             ]
         );
 
-        Assert.AreEqual(3, all.Count);
-        Assert.AreEqual(-1, all[1].Value, "a field's core is written after its ring");
+        all.Count.Should().Be(3);
+        all[1].Value.Should().Be(-1, "a field's core is written after its ring");
     }
 
     // ---- the tunables ----
@@ -194,17 +191,17 @@ public class PathObstaclesTests
 
         var config = PathPlanConfig.Read(Constants(InstallKeys), 100, gaps);
 
-        Assert.AreEqual(50f, config.QuadtreeResolution);
-        Assert.AreEqual(100, config.DefaultTerrainValue);
-        Assert.AreEqual(-1, config.ImpassableTerrain);
-        Assert.AreEqual(1.8f, config.NebulaeSafety);
-        Assert.AreEqual(201f, config.AsteroidBeltCost);
-        Assert.AreEqual(150f, config.AsteroidBeltDistance);
-        Assert.AreEqual(-1f, config.BlackholeCost, "IMPASSABLE_TERRAIN, declared before it");
-        Assert.AreEqual(1.5f, config.BlackholeSafety);
-        Assert.AreEqual(100f, config.MapEdgeBuffer);
-        Assert.AreEqual(100f, config.FormationSpacing);
-        Assert.AreEqual(0, gaps.Entries.Count);
+        config.QuadtreeResolution.Should().Be(50f);
+        config.DefaultTerrainValue.Should().Be(100);
+        config.ImpassableTerrain.Should().Be(-1);
+        config.NebulaeSafety.Should().Be(1.8f);
+        config.AsteroidBeltCost.Should().Be(201f);
+        config.AsteroidBeltDistance.Should().Be(150f);
+        config.BlackholeCost.Should().Be(-1f, "IMPASSABLE_TERRAIN, declared before it");
+        config.BlackholeSafety.Should().Be(1.5f);
+        config.MapEdgeBuffer.Should().Be(100f);
+        config.FormationSpacing.Should().Be(100f);
+        gaps.Entries.Count.Should().Be(0);
     }
 
     [TestMethod]
@@ -215,14 +212,16 @@ public class PathObstaclesTests
 
         var config = PathPlanConfig.Read(Constants(keys), 100, gaps);
 
-        Assert.AreEqual(1000f, config.AsteroidBeltCost);
-        Assert.AreEqual(200f, config.AsteroidBeltDistance);
-        Assert.AreEqual(100f, config.MapEdgeBuffer);
-        Assert.AreEqual(1, gaps.Entries.Count);
-        CollectionAssert.AreEquivalent(
-            new[] { "ASTEROID_BELT_PATHING_COST", "ASTEROID_BELT_PATHING_DISTANCE", "MAP_EDGE_BUFFER" },
-            gaps.Entries[0].Names.ToArray()
-        );
+        config.AsteroidBeltCost.Should().Be(1000f);
+        config.AsteroidBeltDistance.Should().Be(200f);
+        config.MapEdgeBuffer.Should().Be(100f);
+        gaps.Entries.Count.Should().Be(1);
+        gaps.Entries[0]
+            .Names.ToArray()
+            .Should()
+            .BeEquivalentTo(
+                new[] { "ASTEROID_BELT_PATHING_COST", "ASTEROID_BELT_PATHING_DISTANCE", "MAP_EDGE_BUFFER" }
+            );
     }
 
     [TestMethod]
@@ -240,9 +239,9 @@ public class PathObstaclesTests
 
         var config = PathPlanConfig.Read(Constants(keys), 100, gaps);
 
-        Assert.AreEqual(10, config.DefaultTerrainValue, "the exe's default");
-        Assert.AreEqual(1.5f, config.NebulaeSafety, "the exe's default");
-        Assert.AreEqual(1, gaps.Entries.Count);
+        config.DefaultTerrainValue.Should().Be(10, "the exe's default");
+        config.NebulaeSafety.Should().Be(1.5f, "the exe's default");
+        gaps.Entries.Count.Should().Be(1);
     }
 
     [TestMethod]
@@ -255,8 +254,8 @@ public class PathObstaclesTests
 
         var config = PathPlanConfig.Read(Constants(keys), 100, gaps);
 
-        Assert.AreEqual(100f, config.QuadtreeResolution);
-        Assert.AreEqual(1, gaps.Entries.Count);
+        config.QuadtreeResolution.Should().Be(100f);
+        gaps.Entries.Count.Should().Be(1);
     }
 
     [TestMethod]
@@ -264,9 +263,9 @@ public class PathObstaclesTests
     {
         var config = PathPlanConfig.Read(null, 40, new Gaps());
 
-        Assert.AreEqual(PathPlanConfig.Game with { FormationSpacing = 40 }, config);
-        Assert.AreEqual(100f, config.QuadtreeResolution);
-        Assert.AreEqual(10, config.DefaultTerrainValue);
-        Assert.AreEqual(1000f, config.BlackholeCost);
+        config.Should().Be(PathPlanConfig.Game with { FormationSpacing = 40 });
+        config.QuadtreeResolution.Should().Be(100f);
+        config.DefaultTerrainValue.Should().Be(10);
+        config.BlackholeCost.Should().Be(1000f);
     }
 }

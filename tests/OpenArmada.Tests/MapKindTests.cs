@@ -2,6 +2,7 @@ using System.IO;
 using System.Linq;
 using System.Numerics;
 using System.Text;
+using AwesomeAssertions;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using OpenArmada.Assets;
 using OpenArmada.Formats;
@@ -51,7 +52,7 @@ public class MapKindTests
     public void MapsListTheBznFilesOfTheBznFolder()
     {
         var fs = Install(("bzn/a.bzn", S(Sample().Build())), ("bzn/a.bmp", ""), ("other/b.bzn", ""));
-        CollectionAssert.AreEqual(new[] { "bzn/a.bzn" }, new MapKind().Enumerate(fs).ToArray());
+        new MapKind().Enumerate(fs).ToArray().Should().Equal(new[] { "bzn/a.bzn" });
     }
 
     [TestMethod]
@@ -64,13 +65,12 @@ public class MapKindTests
             ("3D_Paths/p2.pth", "1\r\n1 2 3\r\n")
         );
         var m = (MapAsset)new MapKind().Load(fs, "bzn/a.bzn");
-        Assert.AreEqual(2, m.Starts.Count);
-        Assert.AreEqual((6400f, 0f), m.Map.Bounds.FromStartCell(m.Starts[1].Cell));
-        Assert.AreEqual("bzn/a.bmp", m.Overview);
-        Assert.AreEqual(
-            ("p2.pth", new Vector3(1, 2, 3)),
-            (m.ScriptedPaths.Single().Name, m.ScriptedPaths.Single().Points[0])
-        );
+        m.Starts.Count.Should().Be(2);
+        m.Map.Bounds.FromStartCell(m.Starts[1].Cell).Should().Be((6400f, 0f));
+        m.Overview.Should().Be("bzn/a.bmp");
+        ((m.ScriptedPaths.Single().Name, m.ScriptedPaths.Single().Points[0]))
+            .Should()
+            .Be(("p2.pth", new Vector3(1, 2, 3)));
     }
 
     [TestMethod]
@@ -78,7 +78,7 @@ public class MapKindTests
     {
         var fs = Install(("bzn/a.bzn", S(Sample().Build())));
         var m = (MapAsset)new MapKind().Load(fs, "bzn/a.bzn");
-        Assert.AreEqual((0, (string?)null), (m.Starts.Count, m.Overview));
+        ((m.Starts.Count, m.Overview)).Should().Be((0, (string?)null));
     }
 
     [TestMethod]
@@ -86,10 +86,10 @@ public class MapKindTests
     {
         var fs = Install(("bzn/a.bzn", S(Sample().Build())));
         var notes = new MapKind().Check(fs, "bzn/a.bzn");
-        Assert.AreEqual(1, notes.Count);
-        StringAssert.Contains(notes[0], "sun");
-        StringAssert.Contains(notes[0], "Msun1");
-        StringAssert.Contains(notes[0], "16000");
+        notes.Count.Should().Be(1);
+        notes[0].Should().Contain("sun");
+        notes[0].Should().Contain("Msun1");
+        notes[0].Should().Contain("16000");
     }
 
     [TestMethod]
@@ -99,9 +99,9 @@ public class MapKindTests
         var root = temp.MakeInstall(("bzn/good.bzn", S(good)), ("bzn/cut.bzn", S(good[..(good.Length - 5)])));
         using var output = new CapturedLog();
         var code = AssetCheck.Run(root, new AssetKind[] { new MapKind() });
-        Assert.AreEqual(1, code);
-        StringAssert.Contains(output.ToString(), "FAIL maps/bzn/cut.bzn");
-        StringAssert.Contains(output.ToString(), "maps: 1 loaded");
+        code.Should().Be(1);
+        output.ToString().Should().Contain("FAIL maps/bzn/cut.bzn");
+        output.ToString().Should().Contain("maps: 1 loaded");
     }
 
     [TestMethod]
@@ -111,22 +111,30 @@ public class MapKindTests
         var good = b.Build();
         b.Extra = new() { BznBuilder.Token(99, new byte[4]) };
         var fs = Install(("bzn/a.bzn", S(b.Build())));
-        var e = Assert.ThrowsExactly<InvalidDataException>(() => new MapKind().Check(fs, "bzn/a.bzn"));
-        StringAssert.Contains(e.Message, $"offset {good.Length}");
+        var e = FluentActions
+            .Invoking(() => new MapKind().Check(fs, "bzn/a.bzn"))
+            .Should()
+            .ThrowExactly<InvalidDataException>()
+            .Which;
+        e.Message.Should().Contain($"offset {good.Length}");
     }
 
     [TestMethod]
     public void BrokenScriptedPathFailsTheMapNamingTheFile()
     {
         var fs = Install(("bzn/a.bzn", S(Sample().Build())), ("3D_Paths/bad.pth", "2\r\n1 2 3\r\n"));
-        var e = Assert.ThrowsExactly<InvalidDataException>(() => new MapKind().Load(fs, "bzn/a.bzn"));
-        StringAssert.Contains(e.Message, "3D_Paths/bad.pth");
+        var e = FluentActions
+            .Invoking(() => new MapKind().Load(fs, "bzn/a.bzn"))
+            .Should()
+            .ThrowExactly<InvalidDataException>()
+            .Which;
+        e.Message.Should().Contain("3D_Paths/bad.pth");
     }
 
     [TestMethod]
     public void MdfWithoutItsStartsFailsTheMap()
     {
         var fs = Install(("bzn/a.bzn", S(Sample().Build())), ("bzn/a.mdf", "StartLocations = 3\r\nStart1 = 1 1\r\n"));
-        Assert.ThrowsExactly<InvalidDataException>(() => new MapKind().Load(fs, "bzn/a.bzn"));
+        FluentActions.Invoking(() => new MapKind().Load(fs, "bzn/a.bzn")).Should().ThrowExactly<InvalidDataException>();
     }
 }

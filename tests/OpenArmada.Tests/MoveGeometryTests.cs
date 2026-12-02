@@ -1,5 +1,6 @@
 using System;
 using System.Numerics;
+using AwesomeAssertions;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using OpenArmada.Formats;
 using OpenArmada.Sandbox;
@@ -15,30 +16,30 @@ public class MoveGeometryTests
     public void ARayThatHitsThePlaneGivesThePointOnIt()
     {
         var target = MoveGeometry.PlaneTarget(new Vector3(10, 50, 20), Vector3.Normalize(new Vector3(0, -1, 1)), 30);
-        Assert.IsNotNull(target);
-        Assert.AreEqual(10, target.Value.X, 1e-3);
-        Assert.AreEqual(40, target.Value.Y, 1e-3); // the plane's point, Z in the Y of the pair
+        target.Should().NotBeNull();
+        target.Value.X.Should().BeApproximately(10f, 1e-3f);
+        target.Value.Y.Should().BeApproximately(40f, 1e-3f); // the plane's point, Z in the Y of the pair
     }
 
     [TestMethod]
     public void ARayParallelToThePlaneIsIgnored() =>
-        Assert.IsNull(MoveGeometry.PlaneTarget(new Vector3(0, 50, 0), Vector3.UnitX, 30));
+        MoveGeometry.PlaneTarget(new Vector3(0, 50, 0), Vector3.UnitX, 30).Should().BeNull();
 
     [TestMethod]
     public void ARayPointingAwayFromThePlaneIsIgnored() =>
-        Assert.IsNull(MoveGeometry.PlaneTarget(new Vector3(0, 50, 0), Vector3.UnitY, 30));
+        MoveGeometry.PlaneTarget(new Vector3(0, 50, 0), Vector3.UnitY, 30).Should().BeNull();
 
     [TestMethod]
     public void ARayPointingUpFromBelowThePlaneHitsIt()
     {
         var target = MoveGeometry.PlaneTarget(new Vector3(0, 10, 0), Vector3.Normalize(new Vector3(1, 1, 0)), 30);
-        Assert.IsNotNull(target);
-        Assert.AreEqual(20, target.Value.X, 1e-3);
+        target.Should().NotBeNull();
+        target.Value.X.Should().BeApproximately(20f, 1e-3f);
     }
 
     [TestMethod]
     public void ARayPointingDownFromBelowThePlaneIsIgnored() =>
-        Assert.IsNull(MoveGeometry.PlaneTarget(new Vector3(0, 10, 0), -Vector3.UnitY, 30));
+        MoveGeometry.PlaneTarget(new Vector3(0, 10, 0), -Vector3.UnitY, 30).Should().BeNull();
 
     // The axes of a unit in Godot's frame, as SandboxPlan builds them from the game's right, up, and front axes
     // (x, y, -z; x, y, -z; -x, -y, z), so a test states a placement in the game's own axes.
@@ -54,13 +55,13 @@ public class MoveGeometryTests
     static FlightModel Motion(float heading) => FlightFixtures.Ship(new Vector3(0, 5, 0), heading);
 
     static void AreClose(Vector3 expected, Vector3 actual) =>
-        Assert.IsTrue((expected - actual).Length() < 1e-5, $"expected {expected}, was {actual}");
+        ((expected - actual).Length() < 1e-5).Should().BeTrue($"expected {expected}, was {actual}");
 
     static void AreAngles(ShipPose pose, float pitch, float yaw, float roll)
     {
-        Assert.AreEqual(pitch, pose.Pitch, 1e-5, "pitch");
-        Assert.AreEqual(yaw, pose.Yaw, 1e-5, "yaw");
-        Assert.AreEqual(roll, pose.Roll, 1e-5, "roll");
+        pose.Pitch.Should().BeApproximately(pitch, 1e-5f, "pitch");
+        pose.Yaw.Should().BeApproximately(yaw, 1e-5f, "yaw");
+        pose.Roll.Should().BeApproximately(roll, 1e-5f, "roll");
     }
 
     [TestMethod]
@@ -75,9 +76,9 @@ public class MoveGeometryTests
         }
 
         // heading 0 faces +Z; the ship arcs onto the line while it flies, so it has turned all but a small angle
-        Assert.IsTrue(ship.HasArrived);
-        Assert.AreEqual(0, MathF.IEEERemainder(ship.Pose.Heading, 2 * MathF.PI), 0.5);
-        Assert.IsTrue(ship.Pose.Position.Z > 50);
+        ship.HasArrived.Should().BeTrue();
+        MathF.IEEERemainder(ship.Pose.Heading, 2 * MathF.PI).Should().BeApproximately(0f, 0.5f);
+        (ship.Pose.Position.Z > 50).Should().BeTrue();
     }
 
     // The sandbox's frame is the game's with Z mirrored: the model's +Z bow stands at -Z in the world, its +X side at
@@ -119,8 +120,8 @@ public class MoveGeometryTests
     public void AnUnrotatedPlacedUnitHasNoAnglesAndItsBowHeadingIsMinusZ()
     {
         var pose = MoveGeometry.PlacedPose(Unit(Vector3.UnitX, Vector3.UnitY, Vector3.UnitZ));
-        Assert.AreEqual((0f, 0f, 0f), (pose.Pitch, pose.Yaw, pose.Roll));
-        Assert.AreEqual(MathF.PI, MathF.Abs(pose.Heading), 1e-5);
+        ((pose.Pitch, pose.Yaw, pose.Roll)).Should().Be((0f, 0f, 0f));
+        MathF.Abs(pose.Heading).Should().BeApproximately(MathF.PI, 1e-5f);
     }
 
     [TestMethod]
@@ -132,8 +133,8 @@ public class MoveGeometryTests
             Yaw = 0.7f,
         };
         var bow = Vector3.Transform(Bow, pose.Orientation);
-        Assert.AreEqual(MathF.Sin(pose.Heading), bow.X, 1e-5);
-        Assert.AreEqual(MathF.Cos(pose.Heading), bow.Z, 1e-5);
+        bow.X.Should().BeApproximately(MathF.Sin(pose.Heading), 1e-5f);
+        bow.Z.Should().BeApproximately(MathF.Cos(pose.Heading), 1e-5f);
     }
 
     [TestMethod]
@@ -155,8 +156,8 @@ public class MoveGeometryTests
             var bow = HardpointGeometry.WorldPosition(unit, pose, Bow) - unit.Position;
             bow.Y = 0;
             bow = Vector3.Normalize(bow);
-            Assert.AreEqual(MathF.Sin(pose.Heading), bow.X, 1e-5, $"bow x of {x} {y} {z}");
-            Assert.AreEqual(MathF.Cos(pose.Heading), bow.Z, 1e-5, $"bow z of {x} {y} {z}");
+            bow.X.Should().BeApproximately(MathF.Sin(pose.Heading), 1e-5f, $"bow x of {x} {y} {z}");
+            bow.Z.Should().BeApproximately(MathF.Cos(pose.Heading), 1e-5f, $"bow z of {x} {y} {z}");
         }
     }
 
@@ -177,10 +178,12 @@ public class MoveGeometryTests
         travelled.Y = 0;
         var bow = HardpointGeometry.WorldPosition(unit, ship.Pose, Bow) - ship.Pose.Position;
         bow.Y = 0;
-        Assert.IsTrue(travelled.Length() > 1, $"travelled {travelled}");
-        Assert.AreEqual(MathF.Sin(ship.Pose.Heading), Vector3.Normalize(bow).X, 1e-4, "bow x");
-        Assert.AreEqual(MathF.Cos(ship.Pose.Heading), Vector3.Normalize(bow).Z, 1e-4, "bow z");
-        Assert.IsTrue(Vector3.Dot(Vector3.Normalize(bow), Vector3.Normalize(travelled)) > 0.5f, "leads with its bow");
+        (travelled.Length() > 1).Should().BeTrue($"travelled {travelled}");
+        Vector3.Normalize(bow).X.Should().BeApproximately(MathF.Sin(ship.Pose.Heading), 1e-4f, "bow x");
+        Vector3.Normalize(bow).Z.Should().BeApproximately(MathF.Cos(ship.Pose.Heading), 1e-4f, "bow z");
+        (Vector3.Dot(Vector3.Normalize(bow), Vector3.Normalize(travelled)) > 0.5f)
+            .Should()
+            .BeTrue("leads with its bow");
     }
 
     [TestMethod]
@@ -192,9 +195,9 @@ public class MoveGeometryTests
             new Vector3(0, 0.04f, -0.999f),
             new Vector3(0, 0.999f, 0.04f)
         );
-        Assert.AreEqual(-MathF.PI / 2, pitch, 1e-6);
-        Assert.AreEqual(0, yaw, 1e-6);
-        Assert.AreEqual(0, roll, 1e-6);
+        pitch.Should().BeApproximately(-MathF.PI / 2, 1e-6f);
+        yaw.Should().BeApproximately(0f, 1e-6f);
+        roll.Should().BeApproximately(0f, 1e-6f);
     }
 
     [TestMethod]
@@ -202,9 +205,9 @@ public class MoveGeometryTests
     {
         // game front (1, 0, 0) is yaw 90 degrees; the right side then points along game -z
         var pose = MoveGeometry.PlacedPose(Unit(-Vector3.UnitZ, Vector3.UnitY, Vector3.UnitX));
-        Assert.AreEqual(0, pose.Pitch, 1e-6);
-        Assert.AreEqual(MathF.PI / 2, pose.Yaw, 1e-6);
-        Assert.AreEqual(0, pose.Roll, 1e-6);
+        pose.Pitch.Should().BeApproximately(0f, 1e-6f);
+        pose.Yaw.Should().BeApproximately(MathF.PI / 2, 1e-6f);
+        pose.Roll.Should().BeApproximately(0f, 1e-6f);
     }
 
     [TestMethod]
@@ -273,9 +276,9 @@ public class MoveGeometryTests
         var pitch = -MathF.Asin(0.998f);
         var (right, up, front) = Axes(0.5f, pitch, 0.2f);
         var pose = MoveGeometry.PlacedPose(Unit(right, up, front));
-        Assert.AreEqual(pitch, pose.Pitch, 1e-3);
-        Assert.AreEqual(0.5f, pose.Yaw, 1e-3);
-        Assert.AreEqual(0.2f, pose.Roll, 1e-3);
+        pose.Pitch.Should().BeApproximately(pitch, 1e-3f);
+        pose.Yaw.Should().BeApproximately(0.5f, 1e-3f);
+        pose.Roll.Should().BeApproximately(0.2f, 1e-3f);
     }
 
     [TestMethod]
@@ -284,9 +287,9 @@ public class MoveGeometryTests
         // front.y = 0.9995 > 0.999: pitch -pi/2, roll 0, and the yaw from the right side
         var (right, up, front) = Axes(0.5f, -MathF.Asin(0.9995f), 0.2f);
         var pose = MoveGeometry.PlacedPose(Unit(right, up, front));
-        Assert.AreEqual(-MathF.PI / 2, pose.Pitch, 1e-6);
-        Assert.AreEqual(0, pose.Roll, 1e-6);
-        Assert.IsTrue(MathF.Abs(pose.Yaw - MathF.Atan2(-right.Z, right.X)) < 1e-5, $"yaw {pose.Yaw}");
+        pose.Pitch.Should().BeApproximately(-MathF.PI / 2, 1e-6f);
+        pose.Roll.Should().BeApproximately(0f, 1e-6f);
+        (MathF.Abs(pose.Yaw - MathF.Atan2(-right.Z, right.X)) < 1e-5).Should().BeTrue($"yaw {pose.Yaw}");
     }
 
     [TestMethod]
@@ -294,8 +297,8 @@ public class MoveGeometryTests
     {
         // game right (-1, 0, 0), up (0, 1, 0), front (0, 0, -1)
         var pose = MoveGeometry.PlacedPose(Unit(-Vector3.UnitX, Vector3.UnitY, -Vector3.UnitZ));
-        Assert.AreEqual(new Vector3(1, 0, 2), pose.Position);
-        Assert.AreEqual(MathF.PI, MathF.Abs(pose.Yaw), 1e-5);
+        pose.Position.Should().Be(new Vector3(1, 0, 2));
+        MathF.Abs(pose.Yaw).Should().BeApproximately(MathF.PI, 1e-5f);
     }
 
     [TestMethod]
@@ -303,7 +306,7 @@ public class MoveGeometryTests
     {
         // game front (1, 0, 0): the bow points to +X in the sandbox too
         var heading = MoveGeometry.PlacedPose(Unit(-Vector3.UnitZ, Vector3.UnitY, Vector3.UnitX)).Heading;
-        Assert.AreEqual(MathF.PI / 2, heading, 1e-5);
+        heading.Should().BeApproximately(MathF.PI / 2, 1e-5f);
         var ship = Motion(heading);
         ship.StartMove([ship.Pose.Position, new Vector3(100, 5, 0)]);
         for (var i = 0; i < 50; i++)
@@ -313,9 +316,9 @@ public class MoveGeometryTests
         }
 
         var pose = ship.Pose;
-        Assert.AreEqual(heading, pose.Heading, 1e-4);
-        Assert.AreEqual(0, pose.Roll, 1e-5);
-        Assert.IsTrue(pose.Position.X > 1, $"x {pose.Position.X}");
+        pose.Heading.Should().BeApproximately(heading, 1e-4f);
+        pose.Roll.Should().BeApproximately(0f, 1e-5f);
+        (pose.Position.X > 1).Should().BeTrue($"x {pose.Position.X}");
     }
 
     // A map twice as wide as deep, not centred on zero, so a swapped axis or a missing Z mirror shows. In Godot's
@@ -338,11 +341,11 @@ public class MoveGeometryTests
             Vector3.Normalize(new Vector3(0, -0.05f, -1)),
             38.5f
         );
-        Assert.IsNotNull(hit);
-        Assert.IsTrue(hit.Value.Y < -3200); // the plane hit lies beyond the north edge
+        hit.Should().NotBeNull();
+        (hit.Value.Y < -3200).Should().BeTrue(); // the plane hit lies beyond the north edge
         var target = MoveGeometry.ClampToMap(hit.Value, Map);
-        Assert.AreEqual(3200, target.X, 1e-3);
-        Assert.AreEqual(-3200, target.Y, 1e-3);
+        target.X.Should().BeApproximately(3200f, 1e-3f);
+        target.Y.Should().BeApproximately(-3200f, 1e-3f);
     }
 
     [TestMethod]
@@ -355,8 +358,8 @@ public class MoveGeometryTests
     public void AHitOutsideTheMapIsClampedOnEachAxisOnItsOwn(float x, float z, float clampedX, float clampedZ)
     {
         var target = MoveGeometry.ClampToMap(new Vector2(x, z), Map);
-        Assert.AreEqual(clampedX, target.X, 1e-3);
-        Assert.AreEqual(clampedZ, target.Y, 1e-3);
+        target.X.Should().BeApproximately(clampedX, 1e-3f);
+        target.Y.Should().BeApproximately(clampedZ, 1e-3f);
     }
 
     // The same map with each pair inverted; the camera swaps an inverted pair, so the clamp does too.
@@ -383,8 +386,8 @@ public class MoveGeometryTests
     )
     {
         var target = MoveGeometry.ClampToMap(new Vector2(x, z), InvertedMap);
-        Assert.AreEqual(clampedX, target.X, 1e-3);
-        Assert.AreEqual(clampedZ, target.Y, 1e-3);
+        target.X.Should().BeApproximately(clampedX, 1e-3f);
+        target.Y.Should().BeApproximately(clampedZ, 1e-3f);
     }
 
     [TestMethod]
@@ -393,5 +396,5 @@ public class MoveGeometryTests
     [DataRow(0f, 0f)] // on the south-west corner
     [DataRow(0f, -1500f)] // on the west edge
     public void AHitInsideTheMapOrOnItsEdgeIsUnchanged(float x, float z) =>
-        Assert.AreEqual(new Vector2(x, z), MoveGeometry.ClampToMap(new Vector2(x, z), Map));
+        MoveGeometry.ClampToMap(new Vector2(x, z), Map).Should().Be(new Vector2(x, z));
 }

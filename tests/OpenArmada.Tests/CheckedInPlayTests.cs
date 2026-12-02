@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text.RegularExpressions;
+using AwesomeAssertions;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using OpenArmada.Assets;
 using OpenArmada.Sandbox;
@@ -39,35 +40,35 @@ public class CheckedInPlayTests
     {
         var script = PlayScript.Read(Path.Combine(Root(), "play", name));
 
-        CollectionAssert.AreEqual(new string[0], script.Problems.ToArray());
-        Assert.AreNotEqual(0, script.Steps.Count);
+        script.Problems.ToArray().Should().Equal(new string[0]);
+        script.Steps.Count.Should().NotBe(0);
     }
 
     [TestMethod]
     public void ThePlayRunTableNamesEveryCheckedInPlayScript() =>
-        CollectionAssert.AreEqual(
-            Scripts.Select(s => Path.GetFileNameWithoutExtension((string)s[0])).Order().ToArray(),
-            CheckedInPlayRunTests.Runs.Keys.Order().ToArray()
-        );
+        CheckedInPlayRunTests
+            .Runs.Keys.Order()
+            .ToArray()
+            .Should()
+            .Equal(Scripts.Select(s => Path.GetFileNameWithoutExtension((string)s[0])).Order().ToArray());
 
     // README's "Run a play script" table is the only table of the play scripts: one row per file of play/, no other.
     [TestMethod]
     public void TheReadmePlayScriptTableNamesEveryCheckedInPlayScriptAndNoOther() =>
-        CollectionAssert.AreEqual(
-            Scripts.Select(s => (string)s[0]).Order().ToArray(),
-            File.ReadLines(Path.Combine(Root(), "README.md"))
-                .SkipWhile(line => line != "## Run a play script")
-                .Skip(1)
-                .TakeWhile(line => !line.StartsWith("## "))
-                .Select(line => Regex.Match(line, @"^\| `([^`]+\.play)` \|"))
-                .Where(m => m.Success)
-                .Select(m => m.Groups[1].Value)
-                .Order()
-                .ToArray()
-        );
+        File.ReadLines(Path.Combine(Root(), "README.md"))
+            .SkipWhile(line => line != "## Run a play script")
+            .Skip(1)
+            .TakeWhile(line => !line.StartsWith("## "))
+            .Select(line => Regex.Match(line, @"^\| `([^`]+\.play)` \|"))
+            .Where(m => m.Success)
+            .Select(m => m.Groups[1].Value)
+            .Order()
+            .ToArray()
+            .Should()
+            .Equal(Scripts.Select(s => (string)s[0]).Order().ToArray());
 
     [TestMethod]
     [DynamicData(nameof(Layouts))]
     public void ACheckedInLayoutReadsWithoutAProblem(string name) =>
-        Assert.IsNull(Layout.Load(Path.Combine(Root(), "layouts", name)).Problem);
+        Layout.Load(Path.Combine(Root(), "layouts", name)).Problem.Should().BeNull();
 }

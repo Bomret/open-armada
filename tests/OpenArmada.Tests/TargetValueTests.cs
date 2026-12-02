@@ -1,3 +1,4 @@
+using AwesomeAssertions;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using OpenArmada.Assets;
 
@@ -22,40 +23,40 @@ public class TargetValueTests
     const string Overridden = "damageBase = 30\r\n\t\"zmama.odf\" 2\r\n\t\"other.odf\" 5.5f\r\n";
 
     [TestMethod]
-    public void AnUnnamedTargetGetsTheDefault() => Assert.AreEqual(30f, Read(Overridden).For("fente.odf"));
+    public void AnUnnamedTargetGetsTheDefault() => Read(Overridden).For("fente.odf").Should().Be(30f);
 
     [TestMethod]
-    public void ANamedTargetGetsItsOverride() => Assert.AreEqual(2f, Read(Overridden).For("zmama.odf"));
+    public void ANamedTargetGetsItsOverride() => Read(Overridden).For("zmama.odf").Should().Be(2f);
 
     [TestMethod]
-    public void ANameDifferingOnlyInCaseGetsTheDefault() => Assert.AreEqual(30f, Read(Overridden).For("ZMAMA.odf"));
+    public void ANameDifferingOnlyInCaseGetsTheDefault() => Read(Overridden).For("ZMAMA.odf").Should().Be(30f);
 
     [TestMethod]
     public void APlainValueHasNoOverrides()
     {
         var v = Read("damageBase = 30");
-        Assert.AreEqual(30f, v.Default);
-        Assert.AreEqual(0, v.Overrides.Count);
-        Assert.IsFalse(v.Malformed);
+        v.Default.Should().Be(30f);
+        v.Overrides.Count.Should().Be(0);
+        v.Malformed.Should().BeFalse();
     }
 
     [TestMethod]
     public void ANameWithoutAValueFallsBackToTheDefaultAndIsAProblem()
     {
         var v = Read("damageBase = 30\r\n\t\"zmama.odf\" 2\r\n\t\"lonely.odf\"\r\n");
-        Assert.AreEqual(30f, v.For("zmama.odf"));
-        Assert.IsTrue(v.Malformed);
+        v.For("zmama.odf").Should().Be(30f);
+        v.Malformed.Should().BeTrue();
     }
 
     [TestMethod]
     public void AValueThatIsNoNumberFallsBackToTheDefaultAndIsAProblem()
     {
         var v = Read("damageBase = 30\r\n\t\"zmama.odf\" lots\r\n");
-        Assert.AreEqual(30f, v.For("zmama.odf"));
-        Assert.IsTrue(v.Malformed);
+        v.For("zmama.odf").Should().Be(30f);
+        v.Malformed.Should().BeTrue();
     }
 
     [TestMethod]
     public void ADefaultThatIsNoNumberThrows() =>
-        Assert.ThrowsExactly<DefinitionException>(() => Read("damageBase = lots"));
+        FluentActions.Invoking(() => Read("damageBase = lots")).Should().ThrowExactly<DefinitionException>();
 }

@@ -1,6 +1,7 @@
 using System.IO;
 using System.Linq;
 using System.Numerics;
+using AwesomeAssertions;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using OpenArmada.Assets;
 
@@ -29,19 +30,19 @@ public class LayoutTests
     public void ALayoutReadsIntoAMapAssetWithItsObjectsAndBounds()
     {
         var read = Layout.Read("layouts/duel.jsonc", Minimal);
-        Assert.IsNull(read.Problem);
+        read.Problem.Should().BeNull();
         var map = read.Asset!.Map;
-        Assert.AreEqual(2, map.Objects.Count);
-        Assert.AreEqual("fbattle", map.Objects[0].Class);
-        Assert.AreEqual(1, map.Objects[0].Team);
-        Assert.AreEqual(new Vector3(10, 20, 30), map.Objects[0].Position);
-        Assert.AreEqual("kbattle", map.Objects[1].Class);
-        Assert.AreEqual(2, map.Objects[1].Team);
-        Assert.AreEqual(new Vector3(-10, 0, 5.5f), map.Objects[1].Position);
-        Assert.AreEqual(0, map.Bounds.MinX);
-        Assert.AreEqual(1000, map.Bounds.MaxX);
-        Assert.AreEqual(-500, map.Bounds.MinZ);
-        Assert.AreEqual(500, map.Bounds.MaxZ);
+        map.Objects.Count.Should().Be(2);
+        map.Objects[0].Class.Should().Be("fbattle");
+        map.Objects[0].Team.Should().Be(1);
+        map.Objects[0].Position.Should().Be(new Vector3(10, 20, 30));
+        map.Objects[1].Class.Should().Be("kbattle");
+        map.Objects[1].Team.Should().Be(2);
+        map.Objects[1].Position.Should().Be(new Vector3(-10, 0, 5.5f));
+        map.Bounds.MinX.Should().Be(0);
+        map.Bounds.MaxX.Should().Be(1000);
+        map.Bounds.MinZ.Should().Be(-500);
+        map.Bounds.MaxZ.Should().Be(500);
     }
 
     [TestMethod]
@@ -58,8 +59,8 @@ public class LayoutTests
             }
             """
         );
-        Assert.IsNull(read.Problem);
-        Assert.AreEqual(1, read.Asset!.Map.Objects.Count);
+        read.Problem.Should().BeNull();
+        read.Asset!.Map.Objects.Count.Should().Be(1);
     }
 
     [TestMethod]
@@ -106,9 +107,9 @@ public class LayoutTests
     public void ALayoutThatCannotBeReadIsOneProblemNamingTheFileAndTheLineOrPath(string text, string where)
     {
         var read = Layout.Read("layouts/bad.jsonc", text);
-        Assert.IsNull(read.Asset);
-        StringAssert.StartsWith(read.Problem, "layout 'layouts/bad.jsonc': ");
-        StringAssert.Contains(read.Problem, where);
+        read.Asset.Should().BeNull();
+        read.Problem.Should().StartWith("layout 'layouts/bad.jsonc': ");
+        read.Problem.Should().Contain(where);
     }
 
     [TestMethod]
@@ -188,16 +189,16 @@ public class LayoutTests
             + obj
             + " ] }";
         var read = Layout.Read("l.jsonc", text);
-        Assert.IsNull(read.Asset);
-        Assert.AreEqual("layout 'l.jsonc': " + where, read.Problem![..("layout 'l.jsonc': " + where).Length]);
+        read.Asset.Should().BeNull();
+        read.Problem![..("layout 'l.jsonc': " + where).Length].Should().Be("layout 'l.jsonc': " + where);
     }
 
     [TestMethod]
     public void TheMapCarriesNineTeamRecordsOfTheTeamsOwnSlot()
     {
         var teams = Layout.Read("a.jsonc", Minimal).Asset!.Map.Teams;
-        Assert.AreEqual(9, teams.Count);
-        Assert.IsTrue(teams.All(t => t.Color == 0));
+        teams.Count.Should().Be(9);
+        teams.All(t => t.Color == 0).Should().BeTrue();
     }
 
     [TestMethod]
@@ -205,12 +206,12 @@ public class LayoutTests
     {
         var a = Layout.Read("layouts/duel.jsonc", Minimal).Asset!.Map;
         var b = Layout.Read("other/folder/duel.jsonc", Minimal).Asset!.Map;
-        Assert.AreEqual("duel.jsonc", a.Description);
-        Assert.AreEqual(a.Description, b.Description);
-        CollectionAssert.AreEqual(
-            a.Objects.Select(o => (o.Handle, o.Id)).ToList(),
-            b.Objects.Select(o => (o.Handle, o.Id)).ToList()
-        );
+        a.Description.Should().Be("duel.jsonc");
+        b.Description.Should().Be(a.Description);
+        b.Objects.Select(o => (o.Handle, o.Id))
+            .ToList()
+            .Should()
+            .Equal(a.Objects.Select(o => (o.Handle, o.Id)).ToList());
     }
 
     [TestMethod]
@@ -222,9 +223,9 @@ public class LayoutTests
               { "class": "fbattle", "team": 1, "position": [0, 0, 0] } ] }
             """;
         var objects = Layout.Read("a.jsonc", text).Asset!.Map.Objects;
-        Assert.AreEqual(2, objects.Count);
-        Assert.AreNotEqual(objects[0].Handle, objects[1].Handle);
-        Assert.AreNotEqual(objects[0].Id, objects[1].Id);
+        objects.Count.Should().Be(2);
+        objects[1].Handle.Should().NotBe(objects[0].Handle);
+        objects[1].Id.Should().NotBe(objects[0].Id);
     }
 
     [TestMethod]
@@ -232,8 +233,8 @@ public class LayoutTests
     {
         var path = Path.Combine(temp.MakeDir(), "none.jsonc");
         var read = Layout.Load(path);
-        Assert.IsNull(read.Asset);
-        StringAssert.StartsWith(read.Problem, $"layout '{path}': cannot be read: ");
+        read.Asset.Should().BeNull();
+        read.Problem.Should().StartWith($"layout '{path}': cannot be read: ");
     }
 
     [TestMethod]
@@ -241,8 +242,8 @@ public class LayoutTests
     {
         var dir = temp.MakeDir();
         var read = Layout.Load(dir);
-        Assert.IsNull(read.Asset);
-        StringAssert.StartsWith(read.Problem, $"layout '{dir}': cannot be read: ");
+        read.Asset.Should().BeNull();
+        read.Problem.Should().StartWith($"layout '{dir}': cannot be read: ");
     }
 
     [TestMethod]
@@ -251,19 +252,19 @@ public class LayoutTests
         var path = Path.Combine(temp.MakeDir(), "duel.jsonc");
         File.WriteAllText(path, Minimal);
         var read = Layout.Load(path);
-        Assert.IsNull(read.Problem);
-        Assert.AreEqual(path, read.Asset!.Name);
-        Assert.AreEqual("duel.jsonc", read.Asset.Map.Description);
+        read.Problem.Should().BeNull();
+        read.Asset!.Name.Should().Be(path);
+        read.Asset.Map.Description.Should().Be("duel.jsonc");
     }
 
     [TestMethod]
     public void ARelativeLayoutPathResolvesAgainstTheStartDirectory()
     {
         var start = Path.Combine(temp.MakeDir(), "play");
-        Assert.AreEqual(
-            Path.Combine(Path.GetDirectoryName(start)!, "layouts", "a.jsonc"),
-            Layout.Resolve(Path.Combine("..", "layouts", "a.jsonc"), start)
-        );
+        Layout
+            .Resolve(Path.Combine("..", "layouts", "a.jsonc"), start)
+            .Should()
+            .Be(Path.Combine(Path.GetDirectoryName(start)!, "layouts", "a.jsonc"));
     }
 
     [TestMethod]
@@ -271,21 +272,21 @@ public class LayoutTests
     [DataRow("play", "/srv/project")]
     public void TheStartDirectoryIsAnAbsolutePwdElseTheCurrentDirectory(string? pwd, string start)
     {
-        Assert.AreEqual(start, Layout.Start(pwd, "/srv/project"));
+        Layout.Start(pwd, "/srv/project").Should().Be(start);
     }
 
     [TestMethod]
     public void AnAbsolutePwdIsTheStartDirectory()
     {
         var pwd = Path.GetFullPath("/home/me/play");
-        Assert.AreEqual(pwd, Layout.Start(pwd, "/srv/project"));
+        Layout.Start(pwd, "/srv/project").Should().Be(pwd);
     }
 
     [TestMethod]
     public void AnAbsoluteLayoutPathStaysUnchanged()
     {
         var path = Path.Combine(temp.MakeDir(), "a.jsonc");
-        Assert.AreEqual(path, Layout.Resolve(path, Path.Combine(temp.MakeDir(), "play")));
+        Layout.Resolve(path, Path.Combine(temp.MakeDir(), "play")).Should().Be(path);
     }
 
     [TestMethod]
@@ -294,14 +295,14 @@ public class LayoutTests
         var dir = new DirectoryInfo(System.AppContext.BaseDirectory);
         while (dir != null && !File.Exists(Path.Combine(dir.FullName, "OpenArmada.csproj")))
             dir = dir.Parent;
-        Assert.IsNotNull(dir, "OpenArmada.csproj not found above the test binaries");
+        dir.Should().NotBeNull("OpenArmada.csproj not found above the test binaries");
         var layouts = Path.Combine(dir.FullName, "layouts");
-        Assert.IsTrue(File.Exists(Path.Combine(layouts, ".gdignore")));
+        File.Exists(Path.Combine(layouts, ".gdignore")).Should().BeTrue();
         var read = Layout.Load(Path.Combine(layouts, "two-ships.jsonc"));
-        Assert.IsNull(read.Problem);
+        read.Problem.Should().BeNull();
         var objects = read.Asset!.Map.Objects;
-        Assert.AreEqual(2, objects.Count);
-        Assert.IsTrue(OpenArmada.Sandbox.CombatRules.Hostile(objects[0].Team, objects[1].Team));
+        objects.Count.Should().Be(2);
+        OpenArmada.Sandbox.CombatRules.Hostile(objects[0].Team, objects[1].Team).Should().BeTrue();
     }
 
     static string WithObject(string obj, string top = "") =>
@@ -314,11 +315,11 @@ public class LayoutTests
             .Read("a.jsonc", WithObject("""{ "class": "fbattle", "team": 1, "position": [0, 0, 0] }"""))
             .Asset!.Map;
         var o = map.Objects.Single();
-        Assert.AreEqual((Vector3.UnitX, Vector3.UnitY, Vector3.UnitZ), (o.Right, o.Up, o.Front));
-        Assert.AreEqual("fbattle", o.Label);
-        Assert.AreEqual("", map.BackgroundArt);
-        Assert.IsTrue(map.Teams.All(t => t.Color == 0));
-        Assert.AreEqual(new Vector3(0.35f, 0.35f, 0.4f), map.Ambient);
+        ((o.Right, o.Up, o.Front)).Should().Be((Vector3.UnitX, Vector3.UnitY, Vector3.UnitZ));
+        o.Label.Should().Be("fbattle");
+        map.BackgroundArt.Should().Be("");
+        map.Teams.All(t => t.Color == 0).Should().BeTrue();
+        map.Ambient.Should().Be(new Vector3(0.35f, 0.35f, 0.4f));
     }
 
     [TestMethod]
@@ -334,13 +335,13 @@ public class LayoutTests
             )
             .Asset!.Map;
         var o = map.Objects.Single();
-        Assert.AreEqual("flagship", o.Label);
-        Assert.AreEqual((new Vector3(0, 0, -1), Vector3.UnitY, Vector3.UnitX), (o.Right, o.Up, o.Front));
-        Assert.AreEqual("bspace1.sod", map.BackgroundArt);
-        Assert.AreEqual(4, map.Teams[1].Color);
-        Assert.AreEqual(6, map.Teams[2].Color);
-        Assert.AreEqual(0, map.Teams[3].Color);
-        Assert.AreEqual(new Vector3(0.1f, 0.2f, 0.3f), map.Ambient);
+        o.Label.Should().Be("flagship");
+        ((o.Right, o.Up, o.Front)).Should().Be((new Vector3(0, 0, -1), Vector3.UnitY, Vector3.UnitX));
+        map.BackgroundArt.Should().Be("bspace1.sod");
+        map.Teams[1].Color.Should().Be(4);
+        map.Teams[2].Color.Should().Be(6);
+        map.Teams[3].Color.Should().Be(0);
+        map.Ambient.Should().Be(new Vector3(0.1f, 0.2f, 0.3f));
     }
 
     [TestMethod]
@@ -357,9 +358,9 @@ public class LayoutTests
     )
     {
         var start = Layout.Read("a.jsonc", WithObject(obj)).Asset!.Map.Objects.Single().Start!;
-        Assert.AreEqual(new Vector3(1, -2, 3.5f), start.Velocity);
-        Assert.AreEqual(crew, start.Crew);
-        Assert.AreEqual(shields, start.Shields);
+        start.Velocity.Should().Be(new Vector3(1, -2, 3.5f));
+        start.Crew.Should().Be(crew);
+        start.Shields.Should().Be(shields);
     }
 
     [TestMethod]
@@ -368,7 +369,7 @@ public class LayoutTests
         var o = Layout
             .Read("a.jsonc", WithObject("""{ "class": "x", "team": 1, "position": [0, 0, 0], "crew": 1 }"""))
             .Asset!.Map.Objects.Single();
-        Assert.IsNull(o.Start!.Velocity);
+        o.Start!.Velocity.Should().BeNull();
     }
 
     [TestMethod]
@@ -382,7 +383,7 @@ public class LayoutTests
                 )
             )
             .Asset!.Map.Objects.Single();
-        Assert.AreEqual(Vector3.Zero, o.Right);
+        o.Right.Should().Be(Vector3.Zero);
     }
 
     [TestMethod]
@@ -413,7 +414,7 @@ public class LayoutTests
     [DataRow("""{ "class": "x", "team": 1, "team": 2, "position": [0, 0, 0] }""", "objects[0].team: duplicate key")]
     public void ABadOptionalObjectFieldIsAProblemNamingItsJsonPath(string obj, string where)
     {
-        Assert.AreEqual("layout 'l.jsonc': " + where, Layout.Read("l.jsonc", WithObject(obj)).Problem);
+        Layout.Read("l.jsonc", WithObject(obj)).Problem.Should().Be("layout 'l.jsonc': " + where);
     }
 
     [TestMethod]
@@ -429,7 +430,7 @@ public class LayoutTests
     public void ABadOptionalLayoutFieldIsAProblemNamingItsJsonPath(string top, string where)
     {
         var text = WithObject("""{ "class": "x", "team": 1, "position": [0, 0, 0] }""", top);
-        Assert.AreEqual("layout 'l.jsonc': " + where, Layout.Read("l.jsonc", text).Problem);
+        Layout.Read("l.jsonc", text).Problem.Should().Be("layout 'l.jsonc': " + where);
     }
 
     [TestMethod]
@@ -445,14 +446,14 @@ public class LayoutTests
             ] }
             """
         );
-        Assert.IsNull(read.Problem);
+        read.Problem.Should().BeNull();
         var objects = read.Asset!.Map.Objects;
-        Assert.AreEqual(0.3, objects[0].Start!.Crew!.Value, 1e-9);
-        Assert.AreEqual(0.5, objects[0].Start!.Shields!.Value, 1e-9);
-        CollectionAssert.AreEqual(new[] { "Engines", "Sensors" }, objects[0].Start!.DestroyedSystems.ToArray());
-        Assert.AreEqual(0, objects[1].Start!.Crew);
-        Assert.IsNull(objects[1].Start!.Shields);
-        Assert.AreEqual(0, objects[1].Start!.DestroyedSystems.Count);
-        Assert.IsNull(objects[2].Start);
+        objects[0].Start!.Crew!.Value.Should().BeApproximately(0.3, 1e-9);
+        objects[0].Start!.Shields!.Value.Should().BeApproximately(0.5, 1e-9);
+        objects[0].Start!.DestroyedSystems.ToArray().Should().Equal(new[] { "Engines", "Sensors" });
+        objects[1].Start!.Crew.Should().Be(0);
+        objects[1].Start!.Shields.Should().BeNull();
+        objects[1].Start!.DestroyedSystems.Count.Should().Be(0);
+        objects[2].Start.Should().BeNull();
     }
 }

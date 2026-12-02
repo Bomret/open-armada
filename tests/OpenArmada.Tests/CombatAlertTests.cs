@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
+using AwesomeAssertions;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using OpenArmada.Sandbox;
 using static OpenArmada.Tests.CombatFixtures;
@@ -97,8 +98,8 @@ public class CombatAlertTests
         var red = Ship("r", 1, 0);
         var green = Ship("g", 1, 10, green: true);
         var world = World(red, green);
-        Assert.AreEqual(AlertStance.Red, world.State(red.Object)!.Alert);
-        Assert.AreEqual(AlertStance.Green, world.State(green.Object)!.Alert);
+        world.State(red.Object)!.Alert.Should().Be(AlertStance.Red);
+        world.State(green.Object)!.Alert.Should().Be(AlertStance.Green);
     }
 
     [TestMethod]
@@ -106,29 +107,29 @@ public class CombatAlertTests
     {
         var world = World(Ship("a", 1, 0), Ship("b", 2, 50));
         var events = world.Step(0.02);
-        Assert.AreEqual(1, Fired(events, "a"));
-        Assert.AreEqual(1, Fired(events, "b"));
+        Fired(events, "a").Should().Be(1);
+        Fired(events, "b").Should().Be(1);
     }
 
     [TestMethod]
     public void UnitsOfOneTeamAndTeamZeroObjectsNeverDrawFire()
     {
         var world = World(Ship("a", 1, 0), Target("friend", 1, 10), Target("rock", 0, 20));
-        Assert.AreEqual(0, Fired(world.Step(2), "a"));
+        Fired(world.Step(2), "a").Should().Be(0);
     }
 
     [TestMethod]
     public void ATargetBeyondTheLongestRangeLessTwentyFiveIsNotPicked()
     {
         var world = World(Ship("a", 1, 0), Target("t", 2, 90));
-        Assert.AreEqual(0, Fired(world.Step(0.02), "a"));
+        Fired(world.Step(0.02), "a").Should().Be(0);
     }
 
     [TestMethod]
     public void ARedUnitPicksTheNearestHostileUnitInRange()
     {
         var world = World(Ship("a", 1, 0), Target("far", 2, 70), Target("near", 3, 30));
-        Assert.AreEqual("near", Aimed(world.Step(0.02), "a"));
+        Aimed(world.Step(0.02), "a").Should().Be("near");
     }
 
     [TestMethod]
@@ -138,17 +139,19 @@ public class CombatAlertTests
         var t = Target("t", 2, 70);
         var world = World(a, t);
         world.Step(0.02);
-        Assert.IsNull(world.State(a.Object)!.Order);
-        Assert.AreEqual(
-            new MoveIntent
-            {
-                Kind = MoveKind.Dogfight, // an idle ship fights the dogfight at its pick (0x42a170 into 0x42c400)
-                X = 70,
-                Y = 0,
-                Z = 0,
-            },
-            world.State(a.Object)!.Intent
-        );
+        world.State(a.Object)!.Order.Should().BeNull();
+        world
+            .State(a.Object)!
+            .Intent.Should()
+            .Be(
+                new MoveIntent
+                {
+                    Kind = MoveKind.Dogfight, // an idle ship fights the dogfight at its pick (0x42a170 into 0x42c400)
+                    X = 70,
+                    Y = 0,
+                    Z = 0,
+                }
+            );
     }
 
     [TestMethod]
@@ -159,17 +162,19 @@ public class CombatAlertTests
         var (world, poses) = WorldWithPoses(a, t);
         Place(poses, a.Object, 400); // 400 units from its placed position, the pick in range
         var events = world.Step(0.02);
-        Assert.AreEqual(
-            new MoveIntent
-            {
-                Kind = MoveKind.MoveTo,
-                X = 0,
-                Z = 0,
-            },
-            world.State(a.Object)!.Intent
-        );
-        Assert.AreEqual("t", world.State(a.Object)!.Target!.Unit.Label);
-        Assert.AreEqual(1, Fired(events, "a"));
+        world
+            .State(a.Object)!
+            .Intent.Should()
+            .Be(
+                new MoveIntent
+                {
+                    Kind = MoveKind.MoveTo,
+                    X = 0,
+                    Z = 0,
+                }
+            );
+        world.State(a.Object)!.Target!.Unit.Label.Should().Be("t");
+        Fired(events, "a").Should().Be(1);
     }
 
     [TestMethod]
@@ -180,27 +185,31 @@ public class CombatAlertTests
         var (world, poses) = WorldWithPoses(a, t);
         Place(poses, a.Object, 300);
         world.Step(0.02);
-        Assert.AreEqual(
-            new MoveIntent
-            {
-                Kind = MoveKind.Dogfight,
-                X = 900,
-                Y = 0,
-                Z = 0,
-            },
-            world.State(a.Object)!.Intent
-        );
+        world
+            .State(a.Object)!
+            .Intent.Should()
+            .Be(
+                new MoveIntent
+                {
+                    Kind = MoveKind.Dogfight,
+                    X = 900,
+                    Y = 0,
+                    Z = 0,
+                }
+            );
         Place(poses, a.Object, 301);
         world.Step(0.02);
-        Assert.AreEqual(
-            new MoveIntent
-            {
-                Kind = MoveKind.MoveTo,
-                X = 0,
-                Z = 0,
-            },
-            world.State(a.Object)!.Intent
-        );
+        world
+            .State(a.Object)!
+            .Intent.Should()
+            .Be(
+                new MoveIntent
+                {
+                    Kind = MoveKind.MoveTo,
+                    X = 0,
+                    Z = 0,
+                }
+            );
     }
 
     [TestMethod]
@@ -227,7 +236,7 @@ public class CombatAlertTests
         {
             Place(poses, a.Object, x);
             world.Step(CombatWorld.Tick);
-            Assert.AreEqual(expected, world.State(a.Object)!.Intent, $"{x}");
+            world.State(a.Object)!.Intent.Should().Be(expected, $"{x}");
         }
     }
 
@@ -249,7 +258,7 @@ public class CombatAlertTests
             return (state.Intent, state.Tether, state.Target?.Unit.Label, state.LastHit, state.Shields);
         }
 
-        Assert.AreEqual(Run(), Run());
+        Run().Should().Be(Run());
     }
 
     [TestMethod]
@@ -259,13 +268,13 @@ public class CombatAlertTests
         var (world, poses) = WorldWithPoses(a);
         Place(poses, a.Object, 50);
         world.Step(0.02);
-        Assert.AreEqual(MoveKind.MoveTo, world.State(a.Object)!.Intent.Kind);
+        world.State(a.Object)!.Intent.Kind.Should().Be(MoveKind.MoveTo);
         Place(poses, a.Object, 0);
         world.Step(0.02);
-        Assert.AreEqual(MoveKind.Stop, world.State(a.Object)!.Intent.Kind);
+        world.State(a.Object)!.Intent.Kind.Should().Be(MoveKind.Stop);
         world.State(a.Object)!.Intent = default;
         world.Step(0.02);
-        Assert.AreEqual(MoveKind.None, world.State(a.Object)!.Intent.Kind); // no move issued once it is there
+        world.State(a.Object)!.Intent.Kind.Should().Be(MoveKind.None); // no move issued once it is there
     }
 
     [TestMethod]
@@ -276,7 +285,7 @@ public class CombatAlertTests
         world.Move(a.Object, 500, 0);
         Place(poses, a.Object, 500, world.Band.Middle); // the goal's height, the middle of the band
         world.Step(0.02);
-        Assert.AreEqual(MoveKind.None, world.State(a.Object)!.Intent.Kind);
+        world.State(a.Object)!.Intent.Kind.Should().Be(MoveKind.None);
     }
 
     [TestMethod]
@@ -289,7 +298,7 @@ public class CombatAlertTests
         world.Move(a.Object, 600, 0);
         Place(poses, a.Object, 600, world.Band.Middle);
         world.Step(0.02);
-        Assert.AreEqual(MoveKind.None, world.State(a.Object)!.Intent.Kind);
+        world.State(a.Object)!.Intent.Kind.Should().Be(MoveKind.None);
     }
 
     [TestMethod]
@@ -302,7 +311,7 @@ public class CombatAlertTests
         world.ClearOrder(a.Object);
         world.State(a.Object)!.Intent = default;
         world.Step(0.02);
-        Assert.AreEqual(MoveKind.None, world.State(a.Object)!.Intent.Kind);
+        world.State(a.Object)!.Intent.Kind.Should().Be(MoveKind.None);
     }
 
     [TestMethod]
@@ -315,9 +324,9 @@ public class CombatAlertTests
         Place(poses, a.Object, 500);
         world.State(t.Object)!.Destroyed = true;
         world.Step(0.02);
-        Assert.AreEqual(MoveKind.Stop, world.State(a.Object)!.Intent.Kind);
+        world.State(a.Object)!.Intent.Kind.Should().Be(MoveKind.Stop);
         world.Step(0.02);
-        Assert.AreEqual(MoveKind.Stop, world.State(a.Object)!.Intent.Kind); // it stays, no return to its placed position
+        world.State(a.Object)!.Intent.Kind.Should().Be(MoveKind.Stop); // it stays, no return to its placed position
     }
 
     [TestMethod]
@@ -339,7 +348,7 @@ public class CombatAlertTests
             set(world.State(spec.Object)!);
             Place(poses, spec.Object, 400);
             world.Step(0.02);
-            Assert.AreEqual(returns, world.State(spec.Object)!.Intent.Kind == MoveKind.MoveTo, name);
+            (world.State(spec.Object)!.Intent.Kind == MoveKind.MoveTo).Should().Be(returns, name);
         }
     }
 
@@ -356,12 +365,12 @@ public class CombatAlertTests
         Place(poses, a.Object, 400);
         state.DestroySystem("Engines");
         world.Step(0.02);
-        Assert.IsTrue(state.Coasting);
-        Assert.AreEqual(MoveKind.Stop, state.Intent.Kind);
+        state.Coasting.Should().BeTrue();
+        state.Intent.Kind.Should().Be(MoveKind.Stop);
         state.Systems["Engines"].HitPoints = state.Systems["Engines"].Max;
         state.RestoreSystem("Engines");
         world.Step(0.02);
-        Assert.AreEqual(MoveKind.MoveTo, state.Intent.Kind);
+        state.Intent.Kind.Should().Be(MoveKind.MoveTo);
     }
 
     [TestMethod]
@@ -371,18 +380,20 @@ public class CombatAlertTests
         var (world, poses) = WorldWithPoses(a, OneShotShooter("s", 2, 900));
         Place(poses, a.Object, 400);
         world.Step(CombatWorld.Tick);
-        Assert.AreEqual(MoveKind.MoveTo, world.State(a.Object)!.Intent.Kind); // beyond its tether: going back
+        world.State(a.Object)!.Intent.Kind.Should().Be(MoveKind.MoveTo); // beyond its tether: going back
         StepUntilHit(world, a.Object);
-        Assert.AreEqual(
-            new MoveIntent
-            {
-                Kind = MoveKind.Dogfight,
-                X = 900,
-                Y = 0,
-                Z = 0,
-            },
-            world.State(a.Object)!.Intent
-        ); // the hit moved its tether point to where it stands
+        world
+            .State(a.Object)!
+            .Intent.Should()
+            .Be(
+                new MoveIntent
+                {
+                    Kind = MoveKind.Dogfight,
+                    X = 900,
+                    Y = 0,
+                    Z = 0,
+                }
+            ); // the hit moved its tether point to where it stands
     }
 
     [TestMethod]
@@ -397,10 +408,10 @@ public class CombatAlertTests
             world.Step(wait - CombatWorld.Tick); // in one step, as a long frame would
             Place(poses, a.Object, 800); // beyond 300 units of the tether point the hit set
             world.Step(CombatWorld.Tick); // the tick `wait` seconds after the hit
-            Assert.AreEqual(holds ? MoveKind.Dogfight : MoveKind.MoveTo, world.State(a.Object)!.Intent.Kind, $"{wait}");
+            world.State(a.Object)!.Intent.Kind.Should().Be(holds ? MoveKind.Dogfight : MoveKind.MoveTo, $"{wait}");
             if (!holds)
             {
-                Assert.AreEqual(400, world.State(a.Object)!.Intent.X, 0.01, $"{wait}");
+                world.State(a.Object)!.Intent.X.Should().BeApproximately(400f, 0.01f, $"{wait}");
             }
         }
     }
@@ -424,11 +435,10 @@ public class CombatAlertTests
             var (world, poses) = WorldWithPoses(a, other, OneShotShooter("s", 2, 1300));
             Place(poses, a.Object, 400); // the shooter picks the other unit, the nearer one
             StepUntilHit(world, other.Object);
-            Assert.AreEqual(
-                moves ? MoveKind.Dogfight : MoveKind.MoveTo,
-                world.State(a.Object)!.Intent.Kind,
-                $"{team} {x} {z}"
-            );
+            world
+                .State(a.Object)!
+                .Intent.Kind.Should()
+                .Be(moves ? MoveKind.Dogfight : MoveKind.MoveTo, $"{team} {x} {z}");
         }
     }
 
@@ -442,17 +452,19 @@ public class CombatAlertTests
         Place(poses, a.Object, 400); // the shooter picks the other unit, the nearer one
         StepUntilHit(world, other.Object);
         world.Step(CombatWorld.Tick);
-        Assert.IsTrue(world.State(other.Object)!.Dying); // doomed by the hit, still in the world
-        Assert.AreEqual(
-            new MoveIntent
-            {
-                Kind = MoveKind.Dogfight,
-                X = 1300,
-                Y = 0,
-                Z = 0,
-            },
-            world.State(a.Object)!.Intent
-        ); // the hit on the dying teammate moved the tether point to where a stands, so a holds on the shooter
+        world.State(other.Object)!.Dying.Should().BeTrue(); // doomed by the hit, still in the world
+        world
+            .State(a.Object)!
+            .Intent.Should()
+            .Be(
+                new MoveIntent
+                {
+                    Kind = MoveKind.Dogfight,
+                    X = 1300,
+                    Y = 0,
+                    Z = 0,
+                }
+            ); // the hit on the dying teammate moved the tether point to where a stands, so a holds on the shooter
     }
 
     [TestMethod]
@@ -466,15 +478,17 @@ public class CombatAlertTests
         world.Step(1.0);
         world.State(a.Object)!.Alert = AlertStance.Red;
         world.Step(CombatWorld.Tick);
-        Assert.AreEqual(
-            new MoveIntent
-            {
-                Kind = MoveKind.MoveTo,
-                X = 0,
-                Z = 0,
-            },
-            world.State(a.Object)!.Intent
-        );
+        world
+            .State(a.Object)!
+            .Intent.Should()
+            .Be(
+                new MoveIntent
+                {
+                    Kind = MoveKind.MoveTo,
+                    X = 0,
+                    Z = 0,
+                }
+            );
     }
 
     [TestMethod]
@@ -482,9 +496,9 @@ public class CombatAlertTests
     {
         var a = Ship("a", 1, 0, canAttack: false);
         var world = World(a, Target("t", 2, 50));
-        Assert.AreEqual(1, Fired(world.Step(0.02), "a"));
-        Assert.IsNull(world.State(a.Object)!.Order);
-        Assert.AreEqual(MoveKind.None, world.State(a.Object)!.Intent.Kind);
+        Fired(world.Step(0.02), "a").Should().Be(1);
+        world.State(a.Object)!.Order.Should().BeNull();
+        world.State(a.Object)!.Intent.Kind.Should().Be(MoveKind.None);
     }
 
     [TestMethod]
@@ -499,8 +513,8 @@ public class CombatAlertTests
         };
         var world = World(a, shooter);
         var events = world.Step(1.2); // the beam lands after its life of one second
-        Assert.AreEqual(1, events.OfType<ShotLanded>().Count(e => e.Shot.Target.Unit == a.Object));
-        Assert.AreEqual(MoveKind.None, world.State(a.Object)!.Intent.Kind); // no team of the sandbox is an AI team
+        events.OfType<ShotLanded>().Count(e => e.Shot.Target.Unit == a.Object).Should().Be(1);
+        world.State(a.Object)!.Intent.Kind.Should().Be(MoveKind.None); // no team of the sandbox is an AI team
     }
 
     [TestMethod]
@@ -509,9 +523,9 @@ public class CombatAlertTests
         var a = Ship("a", 1, 0);
         var world = World(a, Target("far", 2, 70), Target("near", 3, 30));
         world.State(a.Object)!.Alert = AlertStance.Yellow;
-        Assert.AreEqual("near", Aimed(world.Step(0.02), "a"));
-        Assert.IsNull(world.State(a.Object)!.Order);
-        Assert.AreEqual(MoveKind.None, world.State(a.Object)!.Intent.Kind);
+        Aimed(world.Step(0.02), "a").Should().Be("near");
+        world.State(a.Object)!.Order.Should().BeNull();
+        world.State(a.Object)!.Intent.Kind.Should().Be(MoveKind.None);
     }
 
     [TestMethod]
@@ -520,9 +534,9 @@ public class CombatAlertTests
         var a = Ship("a", 1, 0, green: true);
         var t = Target("t", 2, 50);
         var world = World(a, t);
-        Assert.AreEqual(0, Fired(world.Step(2), "a"));
+        Fired(world.Step(2), "a").Should().Be(0);
         world.Attack(a.Object, t.Object);
-        Assert.AreEqual("t", Aimed(world.Step(0.02), "a"));
+        Aimed(world.Step(0.02), "a").Should().Be("t");
     }
 
     [TestMethod]
@@ -532,7 +546,7 @@ public class CombatAlertTests
         var far = Target("far", 2, 1000);
         var world = World(a, far, Target("near", 3, 30));
         world.Attack(a.Object, far.Object);
-        Assert.AreEqual(0, Fired(world.Step(2), "a"));
+        Fired(world.Step(2), "a").Should().Be(0);
     }
 
     [TestMethod]
@@ -542,8 +556,8 @@ public class CombatAlertTests
         var world = World(a, Target("t", 2, 70));
         world.Move(a.Object, -500, 0); // the position stays while the ship turns, so the unit looks stopped
         world.Step(0.02);
-        Assert.AreEqual(MoveKind.None, world.State(a.Object)!.Intent.Kind); // no closing on the hostile; the player's move is the sandbox's
-        Assert.IsFalse(world.State(a.Object)!.AutoMove);
+        world.State(a.Object)!.Intent.Kind.Should().Be(MoveKind.None); // no closing on the hostile; the player's move is the sandbox's
+        world.State(a.Object)!.AutoMove.Should().BeFalse();
     }
 
     [TestMethod]
@@ -557,7 +571,7 @@ public class CombatAlertTests
         world.Attack(a.Object, far.Object);
         world.State(far.Object)!.Destroyed = true;
         world.Step(0.02);
-        Assert.AreEqual("near", world.State(a.Object)!.Target!.Unit.Label);
+        world.State(a.Object)!.Target!.Unit.Label.Should().Be("near");
     }
 
     [TestMethod]
@@ -577,18 +591,20 @@ public class CombatAlertTests
         engines.HitPoints = engines.Max;
         world.State(a.Object)!.RestoreSystem("Engines");
         world.Step(0.02);
-        Assert.IsNull(world.State(a.Object)!.PlayerMove);
+        world.State(a.Object)!.PlayerMove.Should().BeNull();
         // idle again, it returns to its tether point, the lost move's destination, beyond 300 units of it
-        Assert.AreEqual(
-            new MoveIntent
-            {
-                Kind = MoveKind.MoveTo,
-                X = -500,
-                Y = world.Band.Middle,
-                Z = 0,
-            },
-            world.State(a.Object)!.Intent
-        );
+        world
+            .State(a.Object)!
+            .Intent.Should()
+            .Be(
+                new MoveIntent
+                {
+                    Kind = MoveKind.MoveTo,
+                    X = -500,
+                    Y = world.Band.Middle,
+                    Z = 0,
+                }
+            );
     }
 
     [TestMethod]
@@ -600,16 +616,18 @@ public class CombatAlertTests
         world.Move(a.Object, 10, 0);
         Place(poses, a.Object, 10);
         world.Step(0.02);
-        Assert.AreEqual(
-            new MoveIntent
-            {
-                Kind = MoveKind.Dogfight,
-                X = 70,
-                Y = 0,
-                Z = 0,
-            },
-            world.State(a.Object)!.Intent
-        );
+        world
+            .State(a.Object)!
+            .Intent.Should()
+            .Be(
+                new MoveIntent
+                {
+                    Kind = MoveKind.Dogfight,
+                    X = 70,
+                    Y = 0,
+                    Z = 0,
+                }
+            );
     }
 
     [TestMethod]
@@ -620,11 +638,11 @@ public class CombatAlertTests
         var (world, poses) = WorldWithPoses(a, hostile);
         Place(poses, a.Object, 400); // beyond its tether, the hostile beyond its radius
         world.Step(1.2);
-        Assert.AreEqual(MoveKind.MoveTo, world.State(a.Object)!.Intent.Kind);
+        world.State(a.Object)!.Intent.Kind.Should().Be(MoveKind.MoveTo);
         world.State(a.Object)!.Alert = AlertStance.Yellow;
         var events = world.Step(0.02);
-        Assert.AreEqual(MoveKind.MoveTo, world.State(a.Object)!.Intent.Kind);
-        Assert.AreEqual(0, Fired(events, "a"));
+        world.State(a.Object)!.Intent.Kind.Should().Be(MoveKind.MoveTo);
+        Fired(events, "a").Should().Be(0);
     }
 
     [TestMethod]
@@ -633,10 +651,10 @@ public class CombatAlertTests
         var a = Ship("a", 1, 0);
         var world = World(a, Target("t", 2, 70));
         world.Step(0.02);
-        Assert.AreEqual(MoveKind.Dogfight, world.State(a.Object)!.Intent.Kind);
+        world.State(a.Object)!.Intent.Kind.Should().Be(MoveKind.Dogfight);
         world.State(a.Object)!.Alert = AlertStance.Yellow;
         world.Step(0.02);
-        Assert.AreNotEqual(MoveKind.Dogfight, world.State(a.Object)!.Intent.Kind);
+        world.State(a.Object)!.Intent.Kind.Should().NotBe(MoveKind.Dogfight);
     }
 
     [TestMethod]
@@ -646,7 +664,7 @@ public class CombatAlertTests
         var world = World(a, Target("t", 2, 70));
         world.Step(0.02);
         world.State(a.Object)!.Alert = AlertStance.Green;
-        Assert.AreEqual(0, Fired(world.Step(2), "a"));
+        Fired(world.Step(2), "a").Should().Be(0);
     }
 
     [TestMethod]
@@ -657,7 +675,7 @@ public class CombatAlertTests
         var world = World(a, t);
         world.Attack(a.Object, t.Object);
         world.State(a.Object)!.Alert = AlertStance.Green;
-        Assert.AreEqual("t", Aimed(world.Step(0.02), "a"));
+        Aimed(world.Step(0.02), "a").Should().Be("t");
     }
 
     [TestMethod]
@@ -669,7 +687,7 @@ public class CombatAlertTests
         world.State(a.Object)!.Alert = AlertStance.Yellow;
         world.Step(0.02);
         Place(poses, incomer.Object, 10);
-        CollectionAssert.AreEqual(new[] { "held" }, Targets(world.Step(2), "a"));
+        Targets(world.Step(2), "a").Should().Equal(new[] { "held" });
     }
 
     [TestMethod]
@@ -682,7 +700,7 @@ public class CombatAlertTests
         world.Attack(a.Object, far.Object);
         world.Step(0.02);
         Place(poses, incomer.Object, 10);
-        CollectionAssert.AreEqual(new[] { "held" }, Targets(world.Step(2), "a"));
+        Targets(world.Step(2), "a").Should().Equal(new[] { "held" });
     }
 
     [TestMethod]
@@ -690,12 +708,12 @@ public class CombatAlertTests
     {
         var a = Ship("a", 1, 0);
         var world = World(a, Target("first", 2, 20), Target("second", 3, 60));
-        Assert.AreEqual("first", Aimed(world.Step(0.02), "a"));
+        Aimed(world.Step(0.02), "a").Should().Be("first");
         world.Units.First(u => u.Unit.Label == "first").Derelict = true;
         world.Step(0.02);
-        Assert.AreEqual("second", world.State(a.Object)!.Target!.Unit.Label);
-        Assert.AreEqual(60, world.State(a.Object)!.Intent.X);
-        Assert.AreEqual("second", Aimed(world.Step(2), "a"));
+        world.State(a.Object)!.Target!.Unit.Label.Should().Be("second");
+        world.State(a.Object)!.Intent.X.Should().Be(60);
+        Aimed(world.Step(2), "a").Should().Be("second");
     }
 
     [TestMethod]
@@ -706,12 +724,12 @@ public class CombatAlertTests
         var (world, poses) = WorldWithPoses(a, Target("held", 2, 60), incomer);
         world.Step(0.02);
         Place(poses, incomer.Object, 10);
-        CollectionAssert.AreEqual(new[] { "held" }, Targets(world.Step(2), "a"));
+        Targets(world.Step(2), "a").Should().Equal(new[] { "held" });
         Place(poses, incomer.Object, 70);
         var held = world.Units.First(u => u.Unit.Label == "held");
         Place(poses, held.Unit, 500);
-        CollectionAssert.AreEqual(new[] { "near" }, Targets(world.Step(2), "a"));
-        Assert.AreEqual(70, world.State(a.Object)!.Intent.X);
+        Targets(world.Step(2), "a").Should().Equal(new[] { "near" });
+        world.State(a.Object)!.Intent.X.Should().Be(70);
     }
 
     [TestMethod]
@@ -722,8 +740,8 @@ public class CombatAlertTests
         var world = World(a, t, Target("other", 3, 40));
         world.State(t.Object)!.Derelict = true;
         world.Attack(a.Object, t.Object);
-        Assert.AreEqual("t", Aimed(world.Step(0.02), "a"));
-        Assert.AreSame(world.State(t.Object), world.State(a.Object)!.Order);
+        Aimed(world.Step(0.02), "a").Should().Be("t");
+        world.State(a.Object)!.Order.Should().BeSameAs(world.State(t.Object));
     }
 
     [TestMethod]
@@ -734,8 +752,8 @@ public class CombatAlertTests
         var world = World(a, t, Target("other", 3, 40));
         world.Attack(a.Object, t.Object);
         world.State(t.Object)!.Derelict = true;
-        Assert.AreEqual("other", Aimed(world.Step(0.02), "a"));
-        Assert.IsNull(world.State(a.Object)!.Order);
+        Aimed(world.Step(0.02), "a").Should().Be("other");
+        world.State(a.Object)!.Order.Should().BeNull();
     }
 
     [TestMethod]
@@ -744,7 +762,7 @@ public class CombatAlertTests
         var a = Ship("a", 1, 0);
         var world = World(a, Target("derelict", 2, 20), Target("live", 3, 60));
         world.Units.First(u => u.Unit.Label == "derelict").Derelict = true;
-        Assert.AreEqual("live", Aimed(world.Step(0.02), "a"));
+        Aimed(world.Step(0.02), "a").Should().Be("live");
     }
 
     [TestMethod]
@@ -752,6 +770,6 @@ public class CombatAlertTests
     {
         var world = World(Ship("a", 1, 0), Target("derelict", 2, 20));
         world.Units.First(u => u.Unit.Label == "derelict").Derelict = true;
-        Assert.AreEqual(0, Fired(world.Step(2), "a"));
+        Fired(world.Step(2), "a").Should().Be(0);
     }
 }

@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Text;
 using System.Text.RegularExpressions;
+using AwesomeAssertions;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using OpenArmada.Assets;
 using OpenArmada.Formats;
@@ -41,37 +42,34 @@ public class TextTableTests
         var t = Read(
             "switch {\r\n  Default {\r\n    string file \"default.ldl\"\r\n  }\r\n  string a \"b\"\r\n}\r\nplain:parent { string k \"v\" }\r\n"
         );
-        CollectionAssert.AreEqual(
-            new[] { "switch", "switch.Default", "plain" },
-            t.Blocks.Select(b => b.Path).ToArray()
-        );
-        Assert.AreEqual("parent", t.Blocks[2].Parent);
-        CollectionAssert.AreEqual(
-            new[] { "switch.Default/file/default.ldl", "switch/a/b", "plain/k/v" },
-            t.Entries.Select(e => $"{e.Block}/{e.Key}/{e.Value}").ToArray()
-        );
-        Assert.AreEqual(3, t.Entries[0].Line);
-        Assert.AreEqual("t.ldl", t.Entries[0].File);
-        Assert.AreEqual(0, t.Notes.Count);
+        t.Blocks.Select(b => b.Path).ToArray().Should().Equal(new[] { "switch", "switch.Default", "plain" });
+        t.Blocks[2].Parent.Should().Be("parent");
+        t.Entries.Select(e => $"{e.Block}/{e.Key}/{e.Value}")
+            .ToArray()
+            .Should()
+            .Equal(new[] { "switch.Default/file/default.ldl", "switch/a/b", "plain/k/v" });
+        t.Entries[0].Line.Should().Be(3);
+        t.Entries[0].File.Should().Be("t.ldl");
+        t.Notes.Count.Should().Be(0);
     }
 
     [TestMethod]
     public void ABlockReopenedWithAnotherParentKeepsTheFirstAndNotesTheDifference()
     {
         var t = Read("b:p { string a \"1\" }\nb:q { string c \"2\" }\nb:p { }\nb { }\n");
-        Assert.AreEqual("p", t.Blocks.Single().Parent);
-        Assert.AreEqual(2, t.Entries.Count);
+        t.Blocks.Single().Parent.Should().Be("p");
+        t.Entries.Count.Should().Be(2);
         var notes = t.Notes.Where(n => n.Contains("'b'") && n.Contains("parent")).ToList();
-        Assert.AreEqual(1, notes.Count, string.Join("|", t.Notes));
-        StringAssert.StartsWith(notes[0], "t.ldl:2:");
+        notes.Count.Should().Be(1, string.Join("|", t.Notes));
+        notes[0].Should().StartWith("t.ldl:2:");
     }
 
     [TestMethod]
     public void AHeaderWithoutASpaceBeforeTheBraceIsANoteNotABlock()
     {
         var t = Read("b{ string a \"1\" }\n");
-        Assert.AreEqual(0, t.Blocks.Count);
-        Assert.IsTrue(t.Notes.Any(n => n.StartsWith("t.ldl:1:") && n.Contains("b{")), string.Join("|", t.Notes));
+        t.Blocks.Count.Should().Be(0);
+        t.Notes.Any(n => n.StartsWith("t.ldl:1:") && n.Contains("b{")).Should().BeTrue(string.Join("|", t.Notes));
     }
 
     [TestMethod]
@@ -80,8 +78,8 @@ public class TextTableTests
         var t = Read(
             "# head\nb { # open\n string a \"x # not a comment\" # tail\n template\n string c \"d\"\n}\n$\nb { string never \"1\" }\n"
         );
-        CollectionAssert.AreEqual(new[] { "x # not a comment", "d" }, t.Entries.Select(e => e.Value).ToArray());
-        Assert.AreEqual(0, t.Notes.Count);
+        t.Entries.Select(e => e.Value).ToArray().Should().Equal(new[] { "x # not a comment", "d" });
+        t.Notes.Count.Should().Be(0);
     }
 
     [TestMethod]
@@ -90,25 +88,25 @@ public class TextTableTests
         var t = Read(
             "b {\n string e \"q\\\"s\\\\t\\tn\\nz\"\n string c \"\\\r\n  long\"\n string m \"one\r\ntwo\"\n}\n"
         );
-        Assert.AreEqual("q\"s\\t\tn\nz", t.Entries[0].Value);
-        Assert.AreEqual("  long", t.Entries[1].Value);
-        Assert.AreEqual("one\r\ntwo", t.Entries[2].Value);
+        t.Entries[0].Value.Should().Be("q\"s\\t\tn\nz");
+        t.Entries[1].Value.Should().Be("  long");
+        t.Entries[2].Value.Should().Be("one\r\ntwo");
     }
 
     [TestMethod]
     public void ByteBeyondAsciiIsReadAsWindows1252()
     {
-        Assert.AreEqual("Pentium®", Read("b { string p \"Pentium®\" }").Entries.Single().Value);
+        Read("b { string p \"Pentium®\" }").Entries.Single().Value.Should().Be("Pentium®");
         // 0x80 is the euro sign in Windows-1252 and a control character in Latin-1.
-        Assert.AreEqual("€", Read("b { string p \"\u0080\" }").Entries.Single().Value);
+        Read("b { string p \"\u0080\" }").Entries.Single().Value.Should().Be("€");
     }
 
     [TestMethod]
     public void ImportLoadsTheNamedFileAtTopLevelEachDecodedOnItsOwn()
     {
         var t = Read("import \"o.ldl\"\nb { string a \"1\" }\n", ("o.ldl", "b { string o \"2\" }\n"));
-        CollectionAssert.AreEqual(new[] { "o.ldl", "t.ldl" }, t.Entries.Select(e => e.File).ToArray());
-        CollectionAssert.AreEqual(new[] { "b" }, t.Blocks.Select(b => b.Path).ToArray());
+        t.Entries.Select(e => e.File).ToArray().Should().Equal(new[] { "o.ldl", "t.ldl" });
+        t.Blocks.Select(b => b.Path).ToArray().Should().Equal(new[] { "b" });
     }
 
     [TestMethod]
@@ -118,13 +116,12 @@ public class TextTableTests
             "import \"a.ldl\"\nimport \"nope.ldl\"\nb { import \"a.ldl\" }\n",
             ("a.ldl", "import \"t.ldl\"\nz { string y \"1\" }\n")
         );
-        Assert.AreEqual(1, t.Entries.Count);
-        Assert.IsTrue(t.Notes.Any(n => n.StartsWith("a.ldl:1:") && n.Contains("cycle")), string.Join("|", t.Notes));
-        Assert.IsTrue(t.Notes.Any(n => n.StartsWith("t.ldl:2:") && n.Contains("nope.ldl")), string.Join("|", t.Notes));
-        Assert.IsTrue(
-            t.Notes.Any(n => n.StartsWith("t.ldl:3:") && n.Contains("inside a block")),
-            string.Join("|", t.Notes)
-        );
+        t.Entries.Count.Should().Be(1);
+        t.Notes.Any(n => n.StartsWith("a.ldl:1:") && n.Contains("cycle")).Should().BeTrue(string.Join("|", t.Notes));
+        t.Notes.Any(n => n.StartsWith("t.ldl:2:") && n.Contains("nope.ldl")).Should().BeTrue(string.Join("|", t.Notes));
+        t.Notes.Any(n => n.StartsWith("t.ldl:3:") && n.Contains("inside a block"))
+            .Should()
+            .BeTrue(string.Join("|", t.Notes));
     }
 
     [TestMethod]
@@ -136,9 +133,9 @@ public class TextTableTests
     public void AnImportOfTheTopFileUnderAnotherSpellingIsOneCycleNoteAndTheRestLoads(string spelling)
     {
         var t = Read($"import \"{spelling.Replace("\\", "\\\\")}\"\nb {{ string k \"v\" }}\n");
-        Assert.AreEqual(1, t.Entries.Count);
-        Assert.AreEqual(1, t.Notes.Count, string.Join("|", t.Notes));
-        Assert.IsTrue(t.Notes[0].StartsWith("t.ldl:1:") && t.Notes[0].Contains("cycle"), t.Notes[0]);
+        t.Entries.Count.Should().Be(1);
+        t.Notes.Count.Should().Be(1, string.Join("|", t.Notes));
+        (t.Notes[0].StartsWith("t.ldl:1:") && t.Notes[0].Contains("cycle")).Should().BeTrue(t.Notes[0]);
     }
 
     [TestMethod]
@@ -148,9 +145,11 @@ public class TextTableTests
             "import \"sub/x.ldl\"\nb { string k \"v\" }\n",
             ("sub/x.ldl", "import \"\\\\x.ldl\"\nimport \"X.LDL\"\n")
         );
-        Assert.AreEqual(1, t.Entries.Count);
-        Assert.AreEqual(2, t.Notes.Count(n => n.Contains("cycle")), string.Join("|", t.Notes));
-        Assert.IsTrue(t.Notes.Any(n => n.StartsWith("sub/x.ldl:1:") && n.Contains("cycle")), string.Join("|", t.Notes));
+        t.Entries.Count.Should().Be(1);
+        t.Notes.Count(n => n.Contains("cycle")).Should().Be(2, string.Join("|", t.Notes));
+        t.Notes.Any(n => n.StartsWith("sub/x.ldl:1:") && n.Contains("cycle"))
+            .Should()
+            .BeTrue(string.Join("|", t.Notes));
     }
 
     [TestMethod]
@@ -161,8 +160,8 @@ public class TextTableTests
             ("./t.ldl", "b { string k \"dot\" }\n"),
             ("sub/../t.ldl", "c { string k \"dotdot\" }\n")
         );
-        CollectionAssert.AreEqual(new[] { "dot", "dotdot" }, t.Entries.Select(e => e.Value).ToArray());
-        Assert.AreEqual(0, t.Notes.Count, string.Join("|", t.Notes));
+        t.Entries.Select(e => e.Value).ToArray().Should().Equal(new[] { "dot", "dotdot" });
+        t.Notes.Count.Should().Be(0, string.Join("|", t.Notes));
     }
 
     [TestMethod]
@@ -173,12 +172,12 @@ public class TextTableTests
             .Select(i => ($"f{i}.ldl", (i < 65 ? $"import \"f{i + 1}.ldl\"\n" : "") + $"b{i} {{ string k \"{i}\" }}\n"))
             .ToArray();
         var t = Read("import \"f1.ldl\"\n", files);
-        Assert.AreEqual(1, t.Notes.Count, string.Join("|", t.Notes));
-        Assert.IsTrue(t.Notes[0].StartsWith("f63.ldl:1:") && t.Notes[0].Contains("64"), t.Notes[0]);
-        CollectionAssert.AreEqual(
-            Enumerable.Range(1, 63).Reverse().Select(i => $"{i}").ToArray(), // each file's import comes before its own entry
-            t.Entries.Select(e => e.Value).ToArray()
-        );
+        t.Notes.Count.Should().Be(1, string.Join("|", t.Notes));
+        (t.Notes[0].StartsWith("f63.ldl:1:") && t.Notes[0].Contains("64")).Should().BeTrue(t.Notes[0]);
+        t.Entries.Select(e => e.Value)
+            .ToArray()
+            .Should()
+            .Equal(Enumerable.Range(1, 63).Reverse().Select(i => $"{i}").ToArray());
     }
 
     [TestMethod]
@@ -195,47 +194,51 @@ public class TextTableTests
             )
             .ToArray();
         var t = Read("import \"f1.ldl\"\n", files);
-        Assert.AreEqual(1, t.Notes.Count, string.Join("|", t.Notes));
-        Assert.IsTrue(Regex.IsMatch(t.Notes[0], @"^f\d+\.ldl:[12]:") && t.Notes[0].Contains("1024"), t.Notes[0]);
-        Assert.AreEqual(1024, t.Entries.Count);
+        t.Notes.Count.Should().Be(1, string.Join("|", t.Notes));
+        (Regex.IsMatch(t.Notes[0], @"^f\d+\.ldl:[12]:") && t.Notes[0].Contains("1024")).Should().BeTrue(t.Notes[0]);
+        t.Entries.Count.Should().Be(1024);
     }
 
     [TestMethod]
     public void UnknownStatementsAndMalformedEntriesAreNotesWithFileAndLineAndTheRestLoads()
     {
         var t = Read("junk\nb {\n string a unquoted\n string c \"ok\"\n}\n}\nd {\n");
-        CollectionAssert.AreEqual(new[] { "ok" }, t.Entries.Select(e => e.Value).ToArray());
+        t.Entries.Select(e => e.Value).ToArray().Should().Equal(new[] { "ok" });
         var notes = string.Join("|", t.Notes);
-        Assert.IsTrue(t.Notes.Any(n => n.StartsWith("t.ldl:1:") && n.Contains("junk")), notes);
-        Assert.IsTrue(t.Notes.Any(n => n.StartsWith("t.ldl:3:") && n.Contains("not quoted")), notes);
-        Assert.IsTrue(t.Notes.Any(n => n.StartsWith("t.ldl:6:")), notes);
-        Assert.IsTrue(t.Notes.Any(n => n.StartsWith("t.ldl:7:") && n.Contains("not closed")), notes);
+        t.Notes.Any(n => n.StartsWith("t.ldl:1:") && n.Contains("junk")).Should().BeTrue(notes);
+        t.Notes.Any(n => n.StartsWith("t.ldl:3:") && n.Contains("not quoted")).Should().BeTrue(notes);
+        t.Notes.Any(n => n.StartsWith("t.ldl:6:")).Should().BeTrue(notes);
+        t.Notes.Any(n => n.StartsWith("t.ldl:7:") && n.Contains("not closed")).Should().BeTrue(notes);
     }
 
     [TestMethod]
     public void TextThatDoesNotDecodeWithTheKeyIsUnsupported()
     {
         var wrong = Key.Select(b => (byte)(b * 5 + 1)).ToArray(); // 200 decoded characters: some fall below 32
-        var e = Assert.ThrowsExactly<UnsupportedFormatException>(() =>
-            TextTable.Read("t.ldl", Encode("b { string a \"" + new string('a', 200) + "\" }\n"), wrong, _ => null)
-        );
-        StringAssert.Contains(e.Message, "t.ldl");
+        var e = FluentActions
+            .Invoking(() =>
+                TextTable.Read("t.ldl", Encode("b { string a \"" + new string('a', 200) + "\" }\n"), wrong, _ => null)
+            )
+            .Should()
+            .ThrowExactly<UnsupportedFormatException>()
+            .Which;
+        e.Message.Should().Contain("t.ldl");
     }
 
     [TestMethod]
     public void AnUnterminatedQuotedTokenIsANoteNamingFileAndLineWhereItOpens()
     {
         var t = Read("b {\n string a \"abc\n");
-        Assert.IsTrue(t.Notes.Contains("t.ldl:2: text is not closed"), string.Join("|", t.Notes));
+        t.Notes.Contains("t.ldl:2: text is not closed").Should().BeTrue(string.Join("|", t.Notes));
     }
 
     [TestMethod]
     public void AStringEntryCutOffAtTheEndIsANoteAndTheBlockIsLeftOpen()
     {
         var t = Read("b {\n string a");
-        Assert.AreEqual(0, t.Entries.Count);
-        Assert.IsTrue(t.Notes.Contains("t.ldl:2: 'string' entry is cut off"), string.Join("|", t.Notes));
-        Assert.IsTrue(t.Notes.Contains("t.ldl:1: block 'b' is not closed"), string.Join("|", t.Notes));
+        t.Entries.Count.Should().Be(0);
+        t.Notes.Contains("t.ldl:2: 'string' entry is cut off").Should().BeTrue(string.Join("|", t.Notes));
+        t.Notes.Contains("t.ldl:1: block 'b' is not closed").Should().BeTrue(string.Join("|", t.Notes));
     }
 
     [TestMethod]
@@ -244,7 +247,7 @@ public class TextTableTests
     public void AnImportWithNoQuotedNameIsANote(string text)
     {
         var t = Read(text + "\n");
-        Assert.IsTrue(t.Notes.Contains("t.ldl:1: import needs a quoted file name"), string.Join("|", t.Notes));
+        t.Notes.Contains("t.ldl:1: import needs a quoted file name").Should().BeTrue(string.Join("|", t.Notes));
     }
 
     [TestMethod]
@@ -258,9 +261,9 @@ public class TextTableTests
             Key,
             n => n == "x.ldl" ? imported : null
         );
-        Assert.AreEqual("c/k/v", string.Join("|", t.Entries.Select(e => $"{e.Block}/{e.Key}/{e.Value}")));
+        string.Join("|", t.Entries.Select(e => $"{e.Block}/{e.Key}/{e.Value}")).Should().Be("c/k/v");
         var note = t.Notes.Single();
-        StringAssert.StartsWith(note, "t.ldl:1: import 'x.ldl': x.ldl: does not decode to text with the key");
+        note.Should().StartWith("t.ldl:1: import 'x.ldl': x.ldl: does not decode to text with the key");
     }
 
     [TestMethod]
@@ -268,9 +271,13 @@ public class TextTableTests
     {
         var exe = new byte[TextTable.KeyOffset + TextTable.KeyLength];
         Key.CopyTo(exe, TextTable.KeyOffset);
-        CollectionAssert.AreEqual(Key, TextTable.KeyFrom("splash.exe", exe));
-        var e = Assert.ThrowsExactly<UnsupportedFormatException>(() => TextTable.KeyFrom("splash.exe", exe[..^1]));
-        StringAssert.Contains(e.Message, "too short");
+        TextTable.KeyFrom("splash.exe", exe).Should().Equal(Key);
+        var e = FluentActions
+            .Invoking(() => TextTable.KeyFrom("splash.exe", exe[..^1]))
+            .Should()
+            .ThrowExactly<UnsupportedFormatException>()
+            .Which;
+        e.Message.Should().Contain("too short");
     }
 
     [TestMethod]
@@ -278,10 +285,12 @@ public class TextTableTests
     {
         foreach (var key in new[] { Array.Empty<byte>(), Key[..^1] })
         {
-            var e = Assert.ThrowsExactly<UnsupportedFormatException>(() =>
-                TextTable.Read("t.ldl", Encode("b { }"), key, _ => null)
-            );
-            StringAssert.Contains(e.Message, "400");
+            var e = FluentActions
+                .Invoking(() => TextTable.Read("t.ldl", Encode("b { }"), key, _ => null))
+                .Should()
+                .ThrowExactly<UnsupportedFormatException>()
+                .Which;
+            e.Message.Should().Contain("400");
         }
     }
 
@@ -312,8 +321,8 @@ public class TextTableTests
     {
         var files = Install(true, ("string.ldl", Latin1(Encode("b { string p \"Pentium®\" }"))), ("a/b.ldl", ""));
         var kind = new TextTableKind();
-        CollectionAssert.AreEqual(new[] { "string.ldl" }, kind.Enumerate(files).ToArray());
-        Assert.AreEqual("Pentium®", ((TextTable)kind.Load(files, "string.ldl")).Entries.Single().Value);
+        kind.Enumerate(files).ToArray().Should().Equal(new[] { "string.ldl" });
+        ((TextTable)kind.Load(files, "string.ldl")).Entries.Single().Value.Should().Be("Pentium®");
     }
 
     [TestMethod]
@@ -324,10 +333,7 @@ public class TextTableTests
             ("default.ldl", Latin1(Encode("import \"string.ldl\"\n"))),
             ("string.ldl", Latin1(Encode("b { string p \"1\" }")))
         );
-        Assert.AreEqual(
-            "string.ldl",
-            ((TextTable)new TextTableKind().Load(files, "default.ldl")).Entries.Single().File
-        );
+        ((TextTable)new TextTableKind().Load(files, "default.ldl")).Entries.Single().File.Should().Be("string.ldl");
     }
 
     [TestMethod]
@@ -341,8 +347,8 @@ public class TextTableTests
             ("b.ldl", Latin1(Encode("b { string p \"root\" }")))
         );
         var t = (TextTable)new TextTableKind().Load(files, "default.ldl");
-        Assert.AreEqual("1", t.Entries.Single().Value);
-        Assert.AreEqual(0, t.Notes.Count, string.Join("|", t.Notes));
+        t.Entries.Single().Value.Should().Be("1");
+        t.Notes.Count.Should().Be(0, string.Join("|", t.Notes));
     }
 
     [TestMethod]
@@ -359,11 +365,7 @@ public class TextTableTests
         );
         var files = new GameFileSystem(System.IO.Path.Combine(root, "game"));
         var t = (TextTable)new TextTableKind().Load(files, "default.ldl");
-        Assert.AreEqual(
-            (0, 2),
-            (t.Entries.Count, t.Notes.Count(n => n.Contains("not found"))),
-            string.Join("|", t.Notes)
-        );
+        ((t.Entries.Count, t.Notes.Count(n => n.Contains("not found")))).Should().Be((0, 2), string.Join("|", t.Notes));
     }
 
     [TestMethod]
@@ -381,16 +383,23 @@ public class TextTableTests
             ("addon/only.ldl", Latin1(Encode("b { }")))
         );
         var t = (TextTable)new TextTableKind().Load(files, "default.ldl");
-        CollectionAssert.AreEqual(new[] { "root", "root" }, t.Entries.Select(e => e.Value).ToArray());
-        Assert.AreEqual(0, t.Notes.Count, string.Join("|", t.Notes));
-        Assert.ThrowsExactly<System.IO.FileNotFoundException>(() => new TextTableKind().Load(files, "only.ldl"));
+        t.Entries.Select(e => e.Value).ToArray().Should().Equal(new[] { "root", "root" });
+        t.Notes.Count.Should().Be(0, string.Join("|", t.Notes));
+        FluentActions
+            .Invoking(() => new TextTableKind().Load(files, "only.ldl"))
+            .Should()
+            .ThrowExactly<System.IO.FileNotFoundException>();
     }
 
     [TestMethod]
     public void WithoutSplashExeATextTableIsUnsupportedWithThatReason()
     {
         var files = Install(false, ("string.ldl", Latin1(Encode("b { }"))));
-        var e = Assert.ThrowsExactly<UnsupportedFormatException>(() => new TextTableKind().Load(files, "string.ldl"));
-        StringAssert.Contains(e.Message, "splash.exe");
+        var e = FluentActions
+            .Invoking(() => new TextTableKind().Load(files, "string.ldl"))
+            .Should()
+            .ThrowExactly<UnsupportedFormatException>()
+            .Which;
+        e.Message.Should().Contain("splash.exe");
     }
 }

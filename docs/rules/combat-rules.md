@@ -462,13 +462,12 @@ among the weapon's `weaponHardpoints`, or the unit's center when it has none. Th
 ### The Auto-Assimilator
 
 The plan reads the weapon's `buttonSlot` (3 for the Borg Assimilator, with the Holding Beam's stand-in) and three
-ordnance keys. `specialEnergyCost`
-is at +0x34 (0x4ea1e0). `specialValue` is at +0x110 (0x4ea1e0) and is the crew moved per second. `attackRange` is at
-+0x120 (0x4da590) and is the weapon's reach. The ordnance's `duration` is not read: Armada.exe's loader has no such key
-(0x4da590). The order is the Holding Beam's (see above). So are the start, the energy drain, and the ending by a
-second order, by the shooter's capture, or by the target's destruction. The start needs an enemy ship within the reach
-and the energy to cover the cost, spent once. The start's range is `attackRange`. A shooter that is a starbase
-starts nothing and spends nothing.
+ordnance keys. `specialEnergyCost` is at +0x34 (0x4ea1e0). `specialValue` is at +0x110 (0x4ea1e0) and is the crew
+moved per second. `attackRange` is at +0x120 (0x4da590) and is the weapon's reach. The ordnance's `duration` is not
+read: Armada.exe's loader has no such key (0x4da590). The order is the Holding Beam's (see above). So are the start,
+the energy drain, and the ending by a second order, by the shooter's capture, or by the target's destruction. The start
+needs an enemy ship within the reach and the energy to cover the cost, spent once. The start's range is `attackRange`.
+A shooter that is a starbase starts nothing and spends nothing.
 
 **Drain.** Each sandbox tick, while the weapon runs, `min(tick x specialValue, the target's crew)` leaves the target
 (0x563740 case 7, through 0x467390). The target has a maximum crew above 0 and is not derelict. A crew below one makes

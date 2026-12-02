@@ -258,6 +258,11 @@ public class PlayScriptTests
     [DataRow("dump", "PRN")]
     [DataRow("shot", "LPT9")]
     [DataRow("dump", "nul.a.b")]
+    [DataRow("dump", "COM¹")]
+    [DataRow("shot", "lpt².png")]
+    [DataRow("dump", "Com³")]
+    [DataRow("dump", "CONIN$")]
+    [DataRow("shot", "conout$.x")]
     public void ADumpOrShotNameThatIsNoPlainFileNameIsOneProblemAndTheNextLineStillParses(string step, string name)
     {
         var script = PlayScript.Parse($"{step} {name}\nwait 1\n", "play/x.play");
@@ -272,6 +277,8 @@ public class PlayScriptTests
     [DataRow("lpt0")]
     [DataRow("x.nul")]
     [DataRow("nulx.txt")]
+    [DataRow("com⁴")]
+    [DataRow("conin")]
     public void ADumpOrShotNameThatOnlyResemblesAReservedDeviceNameParses(string name)
     {
         var script = PlayScript.Parse($"dump {name}\nshot {name}\n", "play/x.play");

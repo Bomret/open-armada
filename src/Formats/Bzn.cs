@@ -300,8 +300,8 @@ public static class Bzn
     /// <exception cref="InvalidDataException">
     /// when the text preamble or a token is cut off, a line or token is not the one the layout expects, the bounds
     /// are not a finite, non-empty area, a count does not fit in the rest of the file, an object has no tail, a
-    /// non-finite position or orientation or path point, or a team outside 0..8, or tokens follow the last section. The message
-    /// names the offset.
+    /// non-finite position or orientation or path point, or a team outside 0..8, or tokens follow the last section.
+    /// The message names the offset.
     /// </exception>
     /// <exception cref="UnsupportedFormatException">
     /// when the version is outside 2050..2052, the map is in text form (binarySave false), it is a save game

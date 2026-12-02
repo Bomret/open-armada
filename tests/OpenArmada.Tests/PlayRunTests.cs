@@ -460,12 +460,12 @@ public class PlayRunTests
     }
 
     // A mkdir shim first on PATH that exits 0 for an existing directory stands in for uutils mkdir, which does so for
-    // each of two calls that make one directory at the same moment. It marks its call on the lock once that exists.
+    // each of two calls that make one directory at the same moment. It logs each call on the lock once that exists.
     const string LenientMkdirShim = """
         #!/bin/sh
         /bin/mkdir -p "$@"
         for a; do
-          [ "$a" = play-out/.lock-demo ] && : > "$FAKE_DIR/lock-mkdir"
+          [ "$a" = play-out/.lock-demo ] && echo >> "$FAKE_DIR/lock-mkdir"
         done
         exit 0
         """;
@@ -494,6 +494,45 @@ public class PlayRunTests
         }
 
         Directory.Delete(Out(".lock-demo"), true);
+        call.Wait();
+
+        Assert.AreEqual(0, call.Result.Status);
+        StringAssert.Contains(call.Result.Stderr, "waiting on play-out/.lock-demo");
+        Assert.AreEqual(1, Calls);
+    }
+
+    [TestMethod]
+    public void ATakeoverWaitsOnAHeldMutexThatMkdirReportsAsMade()
+    {
+        var shims = Path.Combine(root, "shims");
+        Directory.CreateDirectory(shims);
+        File.WriteAllText(Path.Combine(shims, "mkdir"), LenientMkdirShim);
+        File.SetUnixFileMode(
+            Path.Combine(shims, "mkdir"),
+            UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute
+        );
+        using var gone = Process.Start("true")!;
+        gone.WaitForExit();
+        HoldLock(gone.Id);
+        File.WriteAllText(Out(".lock-demo.takeover"), "");
+        var env = new Dictionary<string, string?>
+        {
+            ["PATH"] = shims + ":" + Environment.GetEnvironmentVariable("PATH"),
+            ["PLAY_RUN_POLL"] = "0.1",
+        };
+        var call = Task.Run(() => Run(Layout, env));
+        // The second mkdir of the lock comes after the call tried the held mutex once.
+        var marked = Path.Combine(fake, "lock-mkdir");
+        for (
+            var i = 0;
+            i < 200 && !(File.Exists(marked) && File.ReadAllLines(marked).Length >= 2) && !call.IsCompleted;
+            i++
+        )
+        {
+            Thread.Sleep(50);
+        }
+
+        File.Delete(Out(".lock-demo.takeover"));
         call.Wait();
 
         Assert.AreEqual(0, call.Result.Status);
@@ -551,24 +590,24 @@ public class PlayRunTests
         Assert.AreEqual(1, Calls);
     }
 
-    // A mkdir shim first on PATH stands in for a rival call: when the wrapper takes the takeover mutex, the shim
-    // rewrites the stale lock to a live owner, as a rival that took over first would. The live lock must survive.
-    const string MkdirShim = """
+    // A cat shim first on PATH stands in for a rival call: when the wrapper, holding the takeover mutex, reads the
+    // lock's pid again, the shim first rewrites the stale lock to a live owner, as a rival that took over first would.
+    // A later read of the pid without the mutex is the wrapper's retry. The live lock must survive.
+    const string LiveOnTakeoverShim = """
         #!/bin/sh
-        for a; do
-          case "$a" in
-            *.takeover)
+        case "$*" in
+          *.lock-demo/pid)
+            if [ -e play-out/.lock-demo.takeover ]; then
               if [ ! -f "$FAKE_DIR/shimmed" ]; then
                 echo "$FAKE_LIVE_PID" > play-out/.lock-demo/pid
                 : > "$FAKE_DIR/shimmed"
               fi
-              ;;
-          esac
-        done
-        /bin/mkdir "$@"
-        status=$?
-        if [ "$status" -ne 0 ] && [ -f "$FAKE_DIR/shimmed" ]; then : > "$FAKE_DIR/retried"; fi
-        exit "$status"
+            elif [ -f "$FAKE_DIR/shimmed" ]; then
+              : > "$FAKE_DIR/retried"
+            fi
+            ;;
+        esac
+        exec /bin/cat "$@"
         """;
 
     [TestMethod]
@@ -576,9 +615,9 @@ public class PlayRunTests
     {
         var shims = Path.Combine(root, "shims");
         Directory.CreateDirectory(shims);
-        File.WriteAllText(Path.Combine(shims, "mkdir"), MkdirShim);
+        File.WriteAllText(Path.Combine(shims, "cat"), LiveOnTakeoverShim);
         File.SetUnixFileMode(
-            Path.Combine(shims, "mkdir"),
+            Path.Combine(shims, "cat"),
             UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute
         );
         using var gone = Process.Start("true")!;
@@ -591,7 +630,7 @@ public class PlayRunTests
             ["FAKE_LIVE_PID"] = live,
         };
         var call = Task.Run(() => Run(Layout, env));
-        // A failed mkdir after the takeover is the retry on the kept lock, after which the call says it waits.
+        // A read of the pid after the takeover is the retry on the kept lock, after which the call says it waits.
         var retried = Path.Combine(fake, "retried");
         for (var i = 0; i < 200 && !File.Exists(retried) && !call.IsCompleted; i++)
         {
@@ -606,27 +645,26 @@ public class PlayRunTests
         StringAssert.Contains(call.Result.Stderr, "waiting on play-out/.lock-demo");
     }
 
-    // As MkdirShim, but the rival that held the dead lock removes it when the wrapper takes the mutex, and a waiter
-    // makes a fresh lock there, still without its pid (the gap before `echo $$`) and marked `fresh`. The wrapper, which
-    // counted a dead pid and not this lock, must leave it.
-    const string VanishShim = """
+    // As LiveOnTakeoverShim, but the rival that held the dead lock removes it, and a waiter makes a fresh lock there,
+    // still without its pid (the gap between its mkdir and its pid file) and marked `fresh`. The wrapper, which counted
+    // a dead pid and not this lock, must leave it.
+    const string VanishOnTakeoverShim = """
         #!/bin/sh
-        for a; do
-          case "$a" in
-            *.takeover)
+        case "$*" in
+          *.lock-demo/pid)
+            if [ -e play-out/.lock-demo.takeover ]; then
               if [ ! -f "$FAKE_DIR/shimmed" ]; then
                 /bin/rm -rf play-out/.lock-demo
                 /bin/mkdir play-out/.lock-demo
                 : > play-out/.lock-demo/fresh
                 : > "$FAKE_DIR/shimmed"
               fi
-              ;;
-          esac
-        done
-        /bin/mkdir "$@"
-        status=$?
-        if [ "$status" -ne 0 ] && [ -f "$FAKE_DIR/shimmed" ]; then : > "$FAKE_DIR/retried"; fi
-        exit "$status"
+            elif [ -f "$FAKE_DIR/shimmed" ]; then
+              : > "$FAKE_DIR/retried"
+            fi
+            ;;
+        esac
+        exec /bin/cat "$@"
         """;
 
     [TestMethod]
@@ -634,9 +672,9 @@ public class PlayRunTests
     {
         var shims = Path.Combine(root, "shims");
         Directory.CreateDirectory(shims);
-        File.WriteAllText(Path.Combine(shims, "mkdir"), VanishShim);
+        File.WriteAllText(Path.Combine(shims, "cat"), VanishOnTakeoverShim);
         File.SetUnixFileMode(
-            Path.Combine(shims, "mkdir"),
+            Path.Combine(shims, "cat"),
             UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute
         );
         using var gone = Process.Start("true")!;
@@ -664,14 +702,14 @@ public class PlayRunTests
         Assert.IsTrue(survived, "the fresh lock was removed");
     }
 
-    // As MkdirShim, but the rival replaces the pid-less lock with a fresh pid-less one marked `replacement` (as a
-    // call that took over first and is about to write its pid leaves it). The replacement lacks the waiting call's
-    // waiter-<pid> mark, wherever its inode, and must survive.
-    const string ReplaceShim = """
+    // As LiveOnTakeoverShim, but the rival replaces the pid-less lock with a fresh pid-less one marked `replacement`
+    // (as a call that took over first and is about to write its pid leaves it). The replacement lacks the waiting
+    // call's waiter-<pid> mark, wherever its inode, and must survive.
+    const string ReplaceOnTakeoverShim = """
         #!/bin/sh
-        for a; do
-          case "$a" in
-            *.takeover)
+        case "$*" in
+          *.lock-demo/pid)
+            if [ -e play-out/.lock-demo.takeover ]; then
               if [ ! -f "$FAKE_DIR/shimmed" ]; then
                 /bin/mkdir play-out/.lock-demo.new
                 : > play-out/.lock-demo.new/replacement
@@ -680,13 +718,12 @@ public class PlayRunTests
                 /bin/rmdir play-out/.lock-demo.old
                 : > "$FAKE_DIR/shimmed"
               fi
-              ;;
-          esac
-        done
-        /bin/mkdir "$@"
-        status=$?
-        if [ "$status" -ne 0 ] && [ -f "$FAKE_DIR/shimmed" ]; then : > "$FAKE_DIR/retried"; fi
-        exit "$status"
+            elif [ -f "$FAKE_DIR/shimmed" ]; then
+              : > "$FAKE_DIR/retried"
+            fi
+            ;;
+        esac
+        exec /bin/cat "$@"
         """;
 
     [TestMethod]
@@ -694,9 +731,9 @@ public class PlayRunTests
     {
         var shims = Path.Combine(root, "shims");
         Directory.CreateDirectory(shims);
-        File.WriteAllText(Path.Combine(shims, "mkdir"), ReplaceShim);
+        File.WriteAllText(Path.Combine(shims, "cat"), ReplaceOnTakeoverShim);
         File.SetUnixFileMode(
-            Path.Combine(shims, "mkdir"),
+            Path.Combine(shims, "cat"),
             UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute
         );
         Directory.CreateDirectory(Out(".lock-demo"));

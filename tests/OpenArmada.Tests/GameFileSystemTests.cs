@@ -148,6 +148,7 @@ public class GameFileSystemTests
         Assert.IsNull(fs.ReadByPath(name));
         var e = Assert.ThrowsExactly<FileNotFoundException>(() => fs.ReadAllBytes(name));
         StringAssert.Contains(e.Message, name);
+        StringAssert.Contains(e.Message, "is not in the install");
     }
 
     // The full path of a file outside the install is rooted on every platform (a drive letter on Windows).
@@ -169,6 +170,7 @@ public class GameFileSystemTests
     {
         var (fs, _) = InstallBesideSecret();
         Assert.IsNotNull(fs.Find("SOD/Software/x.sod"));
+        Assert.IsNotNull(fs.Entry("SOD/Software/x.sod"));
         Assert.IsNotNull(fs.ReadByPath("SOD\\Software\\x.sod"));
         Assert.AreEqual(1, fs.ReadAllBytes("SOD/Software/x.sod").Length);
     }

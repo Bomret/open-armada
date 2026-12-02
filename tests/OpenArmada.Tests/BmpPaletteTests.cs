@@ -76,6 +76,37 @@ public class BmpPaletteTests
     }
 
     [TestMethod]
+    [DataRow(0, 3)]
+    [DataRow(-1, 3)]
+    [DataRow(5, 0)]
+    public void NonPositiveWidthOrZeroHeightIsCorrupt(int width, int height)
+    {
+        var e = Assert.ThrowsExactly<InvalidDataException>(() => Bmp.Read(MakeBmp(width, height, 24)));
+        StringAssert.Contains(e.Message, $"{width}x{height}");
+    }
+
+    [TestMethod]
+    [DataRow(14)]
+    [DataRow(20)]
+    [DataRow(33)]
+    public void HeaderShorterThanInfoBlockIsCorrupt(int length)
+    {
+        var e = Assert.ThrowsExactly<InvalidDataException>(() => Bmp.Read(MakeBmp(5, 3, 24)[..length]));
+        StringAssert.Contains(e.Message, "cut off");
+    }
+
+    [TestMethod]
+    [DataRow(1)]
+    [DataRow(4)]
+    [DataRow(8)]
+    [DataRow(32)]
+    public void ReadsSizeAndDepthAtEachUncompressedDepth(int bpp)
+    {
+        var info = Bmp.Read(MakeBmp(5, 3, bpp));
+        Assert.AreEqual((5, 3, bpp), (info.Width, info.Height, info.BitsPerPixel));
+    }
+
+    [TestMethod]
     public void PaletteHolds256Colors()
     {
         var bytes = new byte[768];

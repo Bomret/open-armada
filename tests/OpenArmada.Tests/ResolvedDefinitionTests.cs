@@ -3,6 +3,7 @@ using System.Linq;
 using System.Text;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using OpenArmada.Assets;
+using OpenArmada.Formats;
 using static OpenArmada.Tests.ZfsBuilder;
 
 namespace OpenArmada.Tests;
@@ -422,6 +423,42 @@ public class ResolvedDefinitionTests
         {
             ResolvedDefinition.Resolve(install, name);
         }
+    }
+
+    // An install whose assets.zfs holds the given members, those with flags 2 compressed (no decompressor).
+    GameFileSystem InstallWithCompressed(params (string Name, string Text, uint Flags)[] members) =>
+        new(
+            temp.MakeInstall(
+                (
+                    "assets.zfs",
+                    Encoding.Latin1.GetString(Build(0, members.Select(m => M(m.Name, m.Text, m.Flags)).ToArray()))
+                ),
+                (
+                    "startrek.zix",
+                    "1\n-\nDIR: assets.zfs\n-\n" + string.Concat(members.Select(m => "1 " + m.Name + "\n"))
+                )
+            )
+        );
+
+    [TestMethod]
+    public void RootDefinitionThatIsACompressedArchiveMemberThrowsItsReadFailureNotNotFound()
+    {
+        var install = InstallWithCompressed(("a.odf", "x = 1", 2));
+        var e = Assert.ThrowsExactly<UnsupportedFormatException>(() => ResolvedDefinition.Resolve(install, "a.odf"));
+        StringAssert.Contains(e.Message, "a.odf");
+        StringAssert.Contains(e.Message, "compressed");
+    }
+
+    // The read failure of a root is thrown, never listed: an include that fails the same way is listed in Problems.
+    [TestMethod]
+    public void IncludeThatIsACompressedArchiveMemberIsListedAndTheRootStillResolves()
+    {
+        var install = InstallWithCompressed(("b.odf", "x = 1", 2), ("a.odf", "#include \"b.odf\"\r\ny = 2", 0));
+        var def = ResolvedDefinition.Resolve(install, "a.odf");
+        Assert.AreEqual(2, def.GetInt("y"));
+        Assert.AreEqual(1, def.Problems.Count);
+        StringAssert.Contains(def.Problems[0], "include 'b.odf' cannot be read (included by a.odf)");
+        Assert.AreEqual(0, def.MissingIncludes.Count);
     }
 
     [TestMethod]

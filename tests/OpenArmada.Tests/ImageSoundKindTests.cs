@@ -3,6 +3,7 @@ using System.Linq;
 using System.Text;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using OpenArmada.Assets;
+using OpenArmada.Formats;
 
 namespace OpenArmada.Tests;
 
@@ -47,6 +48,57 @@ public class ImageSoundKindTests
         CollectionAssert.AreEquivalent(new[] { "a.tga", "Textures/Index8/a.tga" }, kind.Enumerate(fs).ToArray());
         var t = (TextureAsset)kind.Load(fs, "Textures/Index8/a.tga");
         Assert.AreEqual((true, 1), (t.Base.Info.Indexed, t.Mips.Count));
+    }
+
+    // A level in a format the reader does not read, such as run-length true color (type 10).
+    static byte[] UnsupportedLevel(int size)
+    {
+        var bytes = Tga(size);
+        bytes[2] = 10;
+
+        return bytes;
+    }
+
+    [TestMethod]
+    public void UnsupportedMipLevelIsReportedNamingTheLevel()
+    {
+        var fs = Install(("Textures/RGB/a.tga", Tga(8)), ("Textures/RGB/a.1", UnsupportedLevel(4)));
+        var e = Assert.ThrowsExactly<UnsupportedFormatException>(() => new TextureKind().Load(fs, "a.tga"));
+        StringAssert.StartsWith(e.Message, "a.1: ");
+        StringAssert.Contains(e.Message, "TGA image type 10");
+    }
+
+    [TestMethod]
+    public void UnsupportedLaterMipLevelNamesThatLevel()
+    {
+        var fs = Install(
+            ("Textures/RGB/a.tga", Tga(8)),
+            ("Textures/RGB/a.1", Tga(4)),
+            ("Textures/RGB/a.2", UnsupportedLevel(2))
+        );
+        var e = Assert.ThrowsExactly<UnsupportedFormatException>(() => new TextureKind().Load(fs, "a.tga"));
+        StringAssert.StartsWith(e.Message, "a.2: ");
+    }
+
+    [TestMethod]
+    public void ReadsListTheBaseAndEachLevelOfAGoodChain()
+    {
+        var fs = Install(("Textures/RGB/a.tga", Tga(8)), ("Textures/RGB/a.1", Tga(4)), ("Textures/RGB/a.2", Tga(2)));
+        CollectionAssert.AreEqual(
+            new[] { "Textures/RGB/a.tga", "Textures/RGB/a.1", "Textures/RGB/a.2" },
+            new TextureKind().Reads(fs, "a.tga").ToArray()
+        );
+    }
+
+    [TestMethod]
+    public void ReadsSkipAMipChainThatFailsAndListOnlyTheBase()
+    {
+        var fs = Install(
+            ("Textures/RGB/a.tga", Tga(8)),
+            ("Textures/RGB/a.1", Tga(4)),
+            ("Textures/RGB/a.2", UnsupportedLevel(2))
+        );
+        CollectionAssert.AreEqual(new[] { "Textures/RGB/a.tga" }, new TextureKind().Reads(fs, "a.tga").ToArray());
     }
 
     // The classification agrees with the texture: a level that ends the chain by its size is not loaded.

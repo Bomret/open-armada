@@ -355,4 +355,37 @@ public class MapSandboxTests
         Assert.AreEqual(199f, sandbox.Plan!.Nebulae.Single().PathingCost);
         StringAssert.Contains(Assert.ContainsSingle(sandbox.Plan.Reports).Cause, "no finite number");
     }
+
+    // The combat reports the map sandbox shows are CombatPlan.Reports of the plan MapSandbox.Open returns.
+    [TestMethod]
+    public void ATransporterMaxBeyondTheWholeNumberRangeIsListedAmongTheCombatReportsOfAnOpenedMap()
+    {
+        var b = new BznBuilder { Background = "" };
+        b.Objects.Add(
+            new()
+            {
+                Class = "fbattle",
+                Team = 1,
+                Position = new Vector3(1, 2, 3),
+            }
+        );
+        var install = temp.MakeInstall(
+            ("bzn/2duel.bzn", Encoding.Latin1.GetString(b.Build())),
+            ("addon/fbattle.odf", "baseName = fdreadnought"),
+            ("SOD/fdreadnought.sod", ""),
+            ("RTS_CFG.h", "float TRANSPORTER_MAX = 1e10;\r\n")
+        );
+        var sandbox = MapSandbox.Open(install, "2duel", NoProblems);
+        var units = UnitPlan.Build(sandbox.Files!, sandbox.Plan!, _ => true).Units.ToArray();
+        var combat = CombatPlan.Build(
+            sandbox.Files!,
+            sandbox.Plan!,
+            units,
+            MovePlan.Build(sandbox.Plan!, units, sandbox.Files!)
+        );
+        Assert.AreEqual(
+            "game constant TRANSPORTER_MAX is no whole number in range, stand-in 5 used",
+            combat.Reports.Single(g => g.Cause.Contains("TRANSPORTER_MAX")).Cause
+        );
+    }
 }

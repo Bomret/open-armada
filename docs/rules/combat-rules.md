@@ -578,7 +578,8 @@ A unit moves crew to another unit by transporter. A transport has a source and a
 `RTS_CFG.h` (loaded at 0x44621f to 0x446294; the stock install gives 500, 1, 1, 5). Each race's `boardingStrength`
 comes from its race definition (0x4442b0); the game's default is 1.0. **Stand-in**: a missing constant takes the stock
 install's value, a missing or non-positive `boardingStrength` takes 1.0, and the stand-in race carries 1.0; each is
-reported once.
+reported once. A `TRANSPORTER_MAX` outside the whole-number range, from -2^31 up to but not including 2^31 (checked on
+the float value, so `int TRANSPORTER_MAX = 2147483647;` is outside), takes the stock 5 as a reported stand-in.
 
 **The order** (dispatch 0x426cb8). The ordering unit needs more than 9 crew (0x5ca860). The target must be a crewed
 unit that is not being destroyed. **Stand-in**: the order also refuses a live hostile target whose absolute shields

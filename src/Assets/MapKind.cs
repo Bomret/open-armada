@@ -137,9 +137,8 @@ public sealed class MapKind : AssetKind
 
     /// <summary>The definitions the map's object classes name that the install lacks.</summary>
     public override IReadOnlyList<string> Unresolved(GameFileSystem files, string name) =>
-        AssetReferences.Missing(
-            ((MapAsset)Load(files, name)).Map.Objects.Select(o => o.Class + ".odf"),
-            n => files.Find(n) != null
+        AssetReferences.Missing(((MapAsset)Load(files, name)).Map.Objects.Select(o => o.Class + ".odf"), n =>
+            files.Find(n) != null
         );
 
     /// <summary>

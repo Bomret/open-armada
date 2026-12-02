@@ -344,9 +344,8 @@ public class DamageNodesTests
     [TestMethod]
     public void AShortCrewChainHasFewerStages() =>
         DamageNodes
-            .Art(
-                Model(Node("root", ""), Node("damage", "root"), Node("crew", "damage"), Node("crew1", "crew")),
-                _ => true
+            .Art(Model(Node("root", ""), Node("damage", "root"), Node("crew", "damage"), Node("crew1", "crew")), _ =>
+                true
             )
             .CrewStages.Should()
             .Be(1);

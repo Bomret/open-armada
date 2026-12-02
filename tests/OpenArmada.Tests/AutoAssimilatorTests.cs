@@ -81,9 +81,7 @@ public class AutoAssimilatorTests
         var state = world.State(ship.Object)!;
         ((state.Crew, state.Derelict, state.Team, state.RaceName)).Should().Be((0.0, true, 2, "klingon"));
         // the last crew below one leaves with the derelict (CombatRules.CheckCrew): the total never grows
-        (Crew(world, borg) is > 61 and <= 62)
-            .Should()
-            .BeTrue($"borg crew {Crew(world, borg)}");
+        (Crew(world, borg) is > 61 and <= 62).Should().BeTrue($"borg crew {Crew(world, borg)}");
     }
 
     [TestMethod]

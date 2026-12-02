@@ -182,9 +182,7 @@ public class GroupMoveTests
         var all = rig.Ships.Concat([rig.World.Units.First(u => !u.Mobile).Unit]).ToList();
         rig.World.GroupMove(all, Click(2000, -2000), K, Mid, Map);
         // two ships take the move: a 2 x 2 grid's first two cells; the others hold no order
-        new[] { Dest(rig, 0), Dest(rig, 1) }
-            .Should()
-            .BeEquivalentTo(new[] { Cell(-1, 0), Cell(0, 0) });
+        new[] { Dest(rig, 0), Dest(rig, 1) }.Should().BeEquivalentTo(new[] { Cell(-1, 0), Cell(0, 0) });
         foreach (var i in new[] { 2, 3, 4 })
         {
             rig.State(i).PlayerMove.Should().BeNull($"ship {i}");

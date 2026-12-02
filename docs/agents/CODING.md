@@ -84,7 +84,7 @@ Default to `var`. Use explicit types only when it aids readability, e.g. `IReadO
 
 ### Modern C# features
 
-Use records, primary constructors, collection expressions, and other C# 12 features. Every project targets `net8.0` without a `<LangVersion>`, so C# 12 is the language version. Newer features, such as `field` or extension members, do not compile.
+Use records, primary constructors, collection expressions, and other C# 15 features. Every project targets `net11.0` without a `<LangVersion>`, so C# 15 is the language version.
 
 ### Classes
 

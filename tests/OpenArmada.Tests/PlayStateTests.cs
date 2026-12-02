@@ -125,10 +125,7 @@ public class PlayStateTests
     {
         // INV-0014: a Klingon unit captured by a party of another race reads the captor's race in its race values, its
         // overlay, and the dump.
-        var captorRace = Race with
-        {
-            CrewYellowStatus = 0.9f,
-        };
+        var captorRace = Race with { CrewYellowStatus = 0.9f };
         var captor = Placed("s", 1, 0);
         var target = Placed("t", 2, 100);
         var profiles = new[]

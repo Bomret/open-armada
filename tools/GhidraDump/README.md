@@ -32,16 +32,16 @@ In the output directory:
 
 ## Running it
 
-- Ghidra 12.1.x, the release line REA accepts, so one install serves REA and the dump. Extract the
-  official release from `github.com/NationalSecurityAgency/ghidra`. The release ships no native
-  decompiler for macOS on Apple silicon: build it with `gradle buildNatives` in the release's
-  `support/gradle/` folder (`brew install gradle`).
+- Ghidra 12.2, the version `mise.toml` pins. Extract the official release from
+  `github.com/NationalSecurityAgency/ghidra`. The release ships no native decompiler for macOS on Apple
+  silicon: build it with `gradle buildNatives` in the release's `support/gradle/` folder
+  (`brew install gradle`).
 - A JDK 21 or newer (`brew install openjdk@25`).
 
 ```bash
 export JAVA_HOME=/opt/homebrew/opt/openjdk@25/libexec/openjdk.jdk/Contents/Home
 export PATH="$JAVA_HOME/bin:$PATH"
-export HEADLESS=<Ghidra 12.1.x folder>/support/analyzeHeadless
+export HEADLESS=<Ghidra 12.2 folder>/support/analyzeHeadless
 ```
 
 The first run imports and analyses the program into a Ghidra project, creates the missing functions,

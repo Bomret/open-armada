@@ -33,8 +33,8 @@ public sealed class TextTableKind : AssetKind
                 $"{name}: the text table key is read from {Launcher}, which the install lacks"
             );
         var key = TextTable.KeyFrom(Launcher, exe);
-        var raw =
-            files.ReadByPath(name) ?? throw new FileNotFoundException($"'{name}' is not in the install root", name);
+        var raw = files.ReadByPath(name)
+            ?? throw new FileNotFoundException($"'{name}' is not in the install root", name);
 
         return TextTable.Read(name, raw, key, files.ReadByPath);
     }

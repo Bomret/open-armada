@@ -53,19 +53,13 @@ public sealed record ShieldEllipsoid(Vector3 Center, Vector3 Radii, Vector3 HitC
 
         // the farthest mesh vertex in the test ellipsoid's space, p / first − center / first (0x46bae0)
         var farthest = 0f;
-        Walk(
-            model,
-            root,
-            root.Transform,
-            new HashSet<Sod.Node>(),
-            (node, m) =>
+        Walk(model, root, root.Transform, new HashSet<Sod.Node>(), (node, m) =>
+        {
+            foreach (var v in node.Mesh?.Vertices ?? [])
             {
-                foreach (var v in node.Mesh?.Vertices ?? [])
-                {
-                    farthest = Math.Max(farthest, ((Apply(m, v) - center) / first).LengthSquared());
-                }
+                farthest = Math.Max(farthest, ((Apply(m, v) - center) / first).LengthSquared());
             }
-        );
+        });
         if (farthest <= 0)
             return new ShieldEllipsoid(center, first, center);
         var fit = first * MathF.Sqrt(farthest);
@@ -140,12 +134,8 @@ public sealed record ShieldEllipsoid(Vector3 Center, Vector3 Radii, Vector3 HitC
         var points = new List<Vector3>();
         if (model.Nodes.FirstOrDefault(n => n.Parent.Length == 0) is { } root)
         {
-            Walk(
-                model,
-                root,
-                Identity,
-                new HashSet<Sod.Node>(),
-                (node, m) => points.AddRange(Points(node, m, spriteNodes))
+            Walk(model, root, Identity, new HashSet<Sod.Node>(), (node, m) =>
+                points.AddRange(Points(node, m, spriteNodes))
             );
         }
 

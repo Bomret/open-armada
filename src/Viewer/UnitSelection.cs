@@ -179,8 +179,7 @@ public partial class UnitSelection : Node3D
     {
         var camera = GetViewport().GetCamera3D();
         // stand-in: the box around the model's meshes in world axes; whether the game's box turns with the unit is unknown
-        var extent =
-            (_nodes.TryGetValue(unit, out var node) ? Extent(node) : null)
+        var extent = (_nodes.TryGetValue(unit, out var node) ? Extent(node) : null)
             ?? (_lastBoxes.TryGetValue(unit, out var last) ? last : null);
         if (camera == null || extent is not { } box)
             return null;

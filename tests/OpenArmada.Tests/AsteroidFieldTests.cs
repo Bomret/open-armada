@@ -273,10 +273,8 @@ public class AsteroidFieldTests
     [TestMethod]
     public void AMissingModelIsReportedAndTheOthersAreUsed()
     {
-        var (fields, reports, _) = Collect(
-            MapOf("m", Obj("mafield", 1)),
-            Good,
-            m => Eight.Contains(m) && m != "master3"
+        var (fields, reports, _) = Collect(MapOf("m", Obj("mafield", 1)), Good, m =>
+            Eight.Contains(m) && m != "master3"
         );
         fields.Single().Models.ToList().Should().NotContain("master3");
         fields.Single().Models.Count.Should().Be(7);
@@ -286,10 +284,8 @@ public class AsteroidFieldTests
     [TestMethod]
     public void AMissingModelIsCountedOncePerFieldWhateverTheNumberOfMissingModels()
     {
-        var (_, reports, _) = Collect(
-            MapOf("m", Obj("mafield", 1), Obj("mafield", 2), Obj("mafield", 3)),
-            Good,
-            m => Eight.Contains(m) && m != "master3" && m != "master4"
+        var (_, reports, _) = Collect(MapOf("m", Obj("mafield", 1), Obj("mafield", 2), Obj("mafield", 3)), Good, m =>
+            Eight.Contains(m) && m != "master3" && m != "master4"
         );
         reports.Single().Count.Should().Be(3);
         reports.Single().Names.ToArray().Should().Equal(new[] { "master3", "master4" });

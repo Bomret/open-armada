@@ -214,10 +214,8 @@ public class ImageSoundKindTests
     {
         var dir = Dir(("Textures/RGB/a.tga", Tga(8)), ("Textures/RGB/a.1", Tga(3)));
         using var output = new CapturedLog();
-        var code = AssetCheck.Run(
-            dir,
-            new AssetKind[] { new TextureKind() },
-            (kind, files, name) => throw new InvalidDataException("Godot cannot decode it")
+        var code = AssetCheck.Run(dir, new AssetKind[] { new TextureKind() }, (kind, files, name) =>
+            throw new InvalidDataException("Godot cannot decode it")
         );
         output.ToString().Should().Contain("NOTE textures/a.tga: level a.1 is 3x3, expected 4x4");
         output.ToString().Should().Contain("FAIL textures/a.tga: Godot cannot decode it");
@@ -242,15 +240,11 @@ public class ImageSoundKindTests
     {
         var dir = Dir(("sounds/ok.wav", WavTests.Make()), ("sounds/godot-rejects.wav", WavTests.Make()));
         using var output = new CapturedLog();
-        var code = AssetCheck.Run(
-            dir,
-            new AssetKind[] { new SoundKind() },
-            (kind, files, name) =>
-            {
-                if (name.Contains("godot-rejects"))
-                    throw new InvalidDataException("Godot cannot decode it (ErrFileCorrupt)");
-            }
-        );
+        var code = AssetCheck.Run(dir, new AssetKind[] { new SoundKind() }, (kind, files, name) =>
+        {
+            if (name.Contains("godot-rejects"))
+                throw new InvalidDataException("Godot cannot decode it (ErrFileCorrupt)");
+        });
         output.ToString().Should().Contain("FAIL sounds/sounds/godot-rejects.wav: Godot cannot decode it");
         output.ToString().Should().Contain("sounds: 1 loaded, 0 unsupported, 1 failed");
         code.Should().Be(1);

@@ -56,30 +56,28 @@ public sealed class SpriteTableKind : AssetKind
     /// that fails to load is left out. Not thread-safe.
     /// </summary>
     public IReadOnlyList<SpriteTable> Loaded(GameFileSystem files) =>
-        All.GetValue(
-            files,
-            f =>
-                Enumerate(f)
-                    .OrderBy(n => n, System.StringComparer.OrdinalIgnoreCase)
-                    .Select(n =>
+        All.GetValue(files, f =>
+            Enumerate(f)
+                .OrderBy(n => n, System.StringComparer.OrdinalIgnoreCase)
+                .Select(n =>
+                {
+                    try
                     {
-                        try
-                        {
-                            return (SpriteTable)Load(f, n);
-                        }
-                        catch (System.Exception e)
-                            when (e
-                                    is IOException
-                                        or InvalidDataException
-                                        or System.UnauthorizedAccessException
-                                        or UnsupportedFormatException
-                            )
-                        {
-                            return null;
-                        }
-                    })
-                    .OfType<SpriteTable>()
-                    .ToList()
+                        return (SpriteTable)Load(f, n);
+                    }
+                    catch (System.Exception e)
+                        when (e
+                                is IOException
+                                    or InvalidDataException
+                                    or System.UnauthorizedAccessException
+                                    or UnsupportedFormatException
+                        )
+                    {
+                        return null;
+                    }
+                })
+                .OfType<SpriteTable>()
+                .ToList()
         );
 
     // The tables of the install except `except`, for the animations they define; a table that fails to
@@ -118,9 +116,8 @@ public sealed class SpriteTableKind : AssetKind
 
     /// <summary>The textures the table's sprites name that the install lacks.</summary>
     public override IReadOnlyList<string> Unresolved(GameFileSystem files, string name) =>
-        AssetReferences.Missing(
-            ((SpriteTable)Load(files, name)).Sprites.Select(s => s.Texture),
-            n => AssetReferences.HasTexture(files, n)
+        AssetReferences.Missing(((SpriteTable)Load(files, name)).Sprites.Select(s => s.Texture), n =>
+            AssetReferences.HasTexture(files, n)
         );
 
     /// <summary>

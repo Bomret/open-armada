@@ -130,8 +130,12 @@ public class PathPlanningTests
             // the planner's observable tunables (the map-edge buffer and epsilon) are the game's defaults: the same
             // clamps as a planner built straight over PathPlanConfig.Game
             var reference = PathPlanner.Create(plan.Bounds, PathPlanConfig.Game with { FormationSpacing = 40 }, [])!;
-            foreach (var goal in new[] { new Vector2(-1e6f, 1e6f), new Vector2(1e6f, -1e6f), new Vector2(-1e6f, -1e6f) })
+            foreach (
+                var goal in new[] { new Vector2(-1e6f, 1e6f), new Vector2(1e6f, -1e6f), new Vector2(-1e6f, -1e6f) }
+            )
+            {
                 Assert.AreEqual(reference.ClampToMapEdge(goal), planner.ClampToMapEdge(goal));
+            }
             Assert.AreEqual(0, gapCalls);
             Assert.AreEqual(0, alone.Lines.Count, alone.Text);
         }

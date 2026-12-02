@@ -1,20 +1,22 @@
 # Verification
 
 ```sh
-dotnet tool restore && dotnet csharpier check . && dotnet test --project tests/OpenArmada.Tests --filter 'TestCategory!=Install&TestCategory!=Godot' && dotnet build OpenArmada.csproj && godot-mono --headless --path . -- --check --game "${ARMADA_DIR:?set ARMADA_DIR to an Armada install}"
+mise run check
 ```
 
 ```sh
 sh tools/focused-tests.sh {paths}
 ```
 
-The full command first checks formatting (`docs/agents/toolchain.md` has the formatter commands); a
-failed check names each unformatted file. It then runs the unit tests, builds the project, and runs the asset check: the
-engine started headless, loading every asset of the user's own Armada install; images and sounds are
-also decoded by Godot's own loaders. The asset check exits non-zero when any asset fails;
-unsupported assets and `NOTE` lines (such as a texture whose mip chain ends at a level of the wrong
-size) are listed and do not fail it. It needs `ARMADA_DIR` to point at that install; without it the
-command fails with `set ARMADA_DIR to an Armada install`.
+The full command restores the local tools, then checks formatting (`docs/agents/toolchain.md` has the formatter
+commands); a failed check names each unformatted file. It then runs the unit tests and builds the project.
+`mise.toml` holds the steps. It needs neither the install nor Godot, and CI runs it on every pull request (`## CI`).
+
+The asset check is no part of the full command: `mise run assets` starts the engine headless and loads every asset of
+the user's own Armada install; images and sounds are also decoded by Godot's own loaders. It exits non-zero when any
+asset fails; unsupported assets and `NOTE` lines (such as a texture whose mip chain ends at a level of the wrong size)
+are listed and do not fail it. It needs `ARMADA_DIR` to point at that install. Run it before a pull request that
+changes how an asset kind reads or decodes a file.
 
 The focused command runs the unit tests the changed paths need. They build their fixtures in code and
 need neither an install nor Godot. A changed test file runs the test classes it holds, through
@@ -177,10 +179,9 @@ The focused command selects every test a changed path can affect.
 
 ## CI
 
-`none`
-
-The CI check Format, unit tests, build runs only part of the full command: it skips the asset check, which needs a
-local Armada install. Ship therefore takes the full-suite evidence from a local run.
+- `check (ubuntu-latest)`
+- `check (macos-latest)`
+- `check (windows-latest)`
 
 ## Verify skill
 

@@ -459,6 +459,48 @@ public class PlayRunTests
         Assert.AreEqual("state 1\n", File.ReadAllText(Out("demo/end.txt")));
     }
 
+    // A mkdir shim first on PATH that exits 0 for an existing directory stands in for uutils mkdir, which does so for
+    // each of two calls that make one directory at the same moment. It marks its call on the lock once that exists.
+    const string LenientMkdirShim = """
+        #!/bin/sh
+        /bin/mkdir -p "$@"
+        for a; do
+          [ "$a" = play-out/.lock-demo ] && : > "$FAKE_DIR/lock-mkdir"
+        done
+        exit 0
+        """;
+
+    [TestMethod]
+    public void ACallWaitsOnALiveLockThatMkdirReportsAsMade()
+    {
+        var shims = Path.Combine(root, "shims");
+        Directory.CreateDirectory(shims);
+        File.WriteAllText(Path.Combine(shims, "mkdir"), LenientMkdirShim);
+        File.SetUnixFileMode(
+            Path.Combine(shims, "mkdir"),
+            UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute
+        );
+        HoldLock(Environment.ProcessId);
+        var env = new Dictionary<string, string?>
+        {
+            ["PATH"] = shims + ":" + Environment.GetEnvironmentVariable("PATH"),
+            ["PLAY_RUN_POLL"] = "0.1",
+        };
+        var call = Task.Run(() => Run(Layout, env));
+        var marked = Path.Combine(fake, "lock-mkdir");
+        for (var i = 0; i < 200 && !File.Exists(marked) && !call.IsCompleted; i++)
+        {
+            Thread.Sleep(50);
+        }
+
+        Directory.Delete(Out(".lock-demo"), true);
+        call.Wait();
+
+        Assert.AreEqual(0, call.Result.Status);
+        StringAssert.Contains(call.Result.Stderr, "waiting on play-out/.lock-demo");
+        Assert.AreEqual(1, Calls);
+    }
+
     void HoldLock(int pid)
     {
         Directory.CreateDirectory(Out(".lock-demo"));

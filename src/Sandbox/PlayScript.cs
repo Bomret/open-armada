@@ -309,7 +309,9 @@ public sealed class PlayScript
         }
     }
 
-    static bool NoFileName(string name) => name is "." or ".." || name.IndexOfAny(['/', '\\']) >= 0;
+    // A plain file name only: '/', '\' and ':' are refused on every platform, since a ':' makes a drive-relative
+    // name such as "C:x" rooted on Windows and the step would write outside the output folder (INV-0015).
+    static bool NoFileName(string name) => name is "." or ".." || name.IndexOfAny(['/', '\\', ':']) >= 0;
 
     // The steps that reach the sandbox as input events.
     static (PlayStep? Step, string? Problem) ParseInput(string word, string[] args, int number)

@@ -235,4 +235,45 @@ public class PlayScriptTests
             File.Delete(path);
         }
     }
+
+    [TestMethod]
+    [DataRow("dump", ".")]
+    [DataRow("dump", "..")]
+    [DataRow("dump", "a/b")]
+    [DataRow("dump", "a\\b")]
+    [DataRow("dump", "C:x")]
+    [DataRow("dump", "a:b")]
+    [DataRow("dump", ":")]
+    [DataRow("shot", ".")]
+    [DataRow("shot", "..")]
+    [DataRow("shot", "a/b")]
+    [DataRow("shot", "a\\b")]
+    [DataRow("shot", "C:x")]
+    [DataRow("shot", "a:b")]
+    [DataRow("shot", ":")]
+    public void ADumpOrShotNameThatIsNoPlainFileNameIsOneProblemAndTheNextLineStillParses(string step, string name)
+    {
+        var script = PlayScript.Parse($"{step} {name}\nwait 1\n", "play/x.play");
+
+        CollectionAssert.AreEqual(new[] { $"play/x.play line 1: '{name}' is no file name" }, script.Problems.ToArray());
+        Assert.AreEqual(2, script.Steps.Single().Line);
+    }
+
+    [TestMethod]
+    public void AScriptFileHoldingADriveRelativeDumpNameReadsAsOneProblemNamingTheLine()
+    {
+        var path = Path.Combine(Path.GetTempPath(), $"{Guid.NewGuid():N}.play");
+        File.WriteAllText(path, "wait 1\ndump C:x\n");
+        try
+        {
+            var script = PlayScript.Read(path);
+
+            Assert.AreEqual(1, script.Problems.Count);
+            StringAssert.Contains(script.Problems[0], $"{path} line 2: 'C:x' is no file name");
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
 }

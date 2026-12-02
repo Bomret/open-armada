@@ -37,6 +37,12 @@ internal sealed class BznBuilder
     internal List<(string Name, Vector3[] Points)> Paths = new();
     internal Dictionary<string, int> PathTypes = new(); // a path's type value by name; 0 when unlisted
     internal int? CountOverride; // the object count written, to build a map whose count lies
+    internal Func<string, string>? Preamble; // maps the default ASCII preamble to the one written
+    internal List<byte[][]> Aois = new(); // area-of-interest entries, each the tokens of one record; see Aoi()
+    internal int? AoiCountOverride; // the area-of-interest count written
+    internal int? PathCountOverride; // the path count written
+    internal Dictionary<string, int> PathNameLengths = new(); // the name length written for a path, by name
+    internal Dictionary<string, int> PathPointCounts = new(); // the point count written for a path, by name
     internal List<byte[]>? Extra; // tokens appended after the AiPaths, to build corrupt maps
 
     internal static byte[] Token(byte type, byte[] payload)
@@ -77,6 +83,9 @@ internal sealed class BznBuilder
     internal static byte[] Vec(Vector3 v) => Token(9, Floats(v.X, v.Y, v.Z));
 
     internal static byte[] Floats(params float[] f) => f.SelectMany(BitConverter.GetBytes).ToArray();
+
+    // One area-of-interest record: pointer, int, two bools, two ints.
+    internal static byte[][] Aoi() => new[] { Ptr(9), Int(1), Bool(true), Bool(false), Int(3), Int(4) };
 
     static byte[] ObjectTokens(Obj o)
     {
@@ -129,6 +138,7 @@ internal sealed class BznBuilder
     {
         var text =
             $"version [1] =\r\n{Version}\r\nsaveGameDesc = {Convert.ToHexString(Encoding.Latin1.GetBytes(Description).Concat(new byte[128]).Take(128).ToArray()).ToLowerInvariant()}\r\nbinarySave [1] =\r\ntrue\r\n";
+        text = Preamble?.Invoke(text) ?? text;
         var tokens = new List<byte[]> { Str("test.bzn", 16), Bool(MissionSave), Str("test.bzn", 100) };
         tokens.AddRange(new[] { 0, 1, 2, 3, 4, 5 }.Select(i => Float(Bounds[i])));
         tokens.Add(Bool(Rescale));
@@ -162,26 +172,26 @@ internal sealed class BznBuilder
         }
 
         body.AddRange(
-            new[]
-            {
-                Str("EmptyMission", 40),
-                Ptr(7),
-                Str("", 64),
-                Str("", 64),
-                Token(0, new byte[64]),
-                Int(0),
-                Int(Paths.Count),
-            }.SelectMany(t => t)
+            new[] { Str("EmptyMission", 40), Ptr(7), Str("", 64), Str("", 64), Token(0, new byte[64]) }.SelectMany(t =>
+                t
+            )
         );
+        body.AddRange(Int(AoiCountOverride ?? Aois.Count));
+        body.AddRange(Aois.SelectMany(a => a.SelectMany(t => t)));
+        body.AddRange(Int(PathCountOverride ?? Paths.Count));
         foreach (var (name, points) in Paths)
         {
-            body.AddRange(new[] { Token(0, new byte[4]), Int(name.Length) }.SelectMany(t => t));
+            body.AddRange(
+                new[] { Token(0, new byte[4]), Int(PathNameLengths.GetValueOrDefault(name, name.Length)) }.SelectMany(
+                    t => t
+                )
+            );
             if (name.Length > 0)
             {
                 body.AddRange(Token(2, Encoding.Latin1.GetBytes(name)));
             }
 
-            body.AddRange(Int(points.Length));
+            body.AddRange(Int(PathPointCounts.GetValueOrDefault(name, points.Length)));
             body.AddRange(Token(9, Floats(points.SelectMany(p => new[] { p.X, p.Y, p.Z }).ToArray())));
             body.AddRange(Token(0, BitConverter.GetBytes(PathTypes.GetValueOrDefault(name))));
             body.AddRange(Float(0.01f));

@@ -300,7 +300,7 @@ public static class Bzn
     /// <exception cref="InvalidDataException">
     /// when the text preamble or a token is cut off, a line or token is not the one the layout expects, the bounds
     /// are not a finite, non-empty area, a count does not fit in the rest of the file, an object has no tail, a
-    /// non-finite position or orientation, or a team outside 0..8, or tokens follow the last section. The message
+    /// non-finite position or orientation or path point, or a team outside 0..8, or tokens follow the last section. The message
     /// names the offset.
     /// </exception>
     /// <exception cref="UnsupportedFormatException">
@@ -420,7 +420,16 @@ public static class Bzn
             var n = c.Int("path point count");
             if (n < 0 || n > d.Length / 12)
                 throw new InvalidDataException($"path '{name}' point count {n} does not fit (offset {c.Offset})");
+            var pointsOffset = c.Offset;
             var raw = c.Next(9, n * 12, "path points").Data;
+            for (var k = 0; k < n * 3; k++)
+            {
+                if (!float.IsFinite(BitConverter.ToSingle(raw, k * 4)))
+                    throw new InvalidDataException(
+                        $"path '{name}' point {k / 3} is not a finite position (offset {pointsOffset})"
+                    );
+            }
+
             var type = BitConverter.ToInt32(c.Next(0, 4, "path type").Data);
             c.Next(5, 4, "path float");
             paths.Add(

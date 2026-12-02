@@ -176,7 +176,7 @@ public class ModelCheckTests
     }
 
     [TestMethod]
-    public void CheckReportsAnAnimationReferenceOfAnUnknownTypeNamingTheReference()
+    public void CheckReportsAnAnimationReferenceOfAnUnknownTypeNamingTheNodeAndType()
     {
         var files = Install(
             (

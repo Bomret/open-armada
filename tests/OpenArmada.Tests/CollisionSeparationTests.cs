@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
+using AwesomeAssertions;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using OpenArmada.Formats;
 using OpenArmada.Sandbox;
@@ -119,8 +120,8 @@ public class CollisionSeparationTests
             new Ship("b", new Vector3(0, 0, 12))
         );
         rig.Tick();
-        Assert.AreEqual(12f, rig.At("b").Z, 1e-4); // the still ship's share is 0
-        Assert.AreEqual(-8f, rig.At("a").Z, 0.05); // 0.2 of its own flight, then back out of the 8.2 overlap
+        rig.At("b").Z.Should().BeApproximately(12f, 1e-4f); // the still ship's share is 0
+        rig.At("a").Z.Should().BeApproximately(-8f, 0.05f); // 0.2 of its own flight, then back out of the 8.2 overlap
     }
 
     [TestMethod]
@@ -133,8 +134,8 @@ public class CollisionSeparationTests
         rig.Tick();
         var bMoved = rig.At("b").Z - 12 - 0.01f; // minus its own flight of 0.5 * 0.02
         var aMoved = 0.2f - rig.At("a").Z;
-        Assert.IsTrue(bMoved > 0 && bMoved < 0.5, $"b moved {bMoved}");
-        Assert.AreEqual(8.2f * 10f / 10.5f, aMoved, 0.1);
+        (bMoved > 0 && bMoved < 0.5).Should().BeTrue($"b moved {bMoved}");
+        aMoved.Should().BeApproximately(8.2f * 10f / 10.5f, 0.1f);
     }
 
     [TestMethod]
@@ -142,8 +143,8 @@ public class CollisionSeparationTests
     {
         var rig = Build(new Ship("a", Vector3.Zero), new Ship("b", new Vector3(0, 0, 12)));
         rig.Tick();
-        Assert.AreEqual(-4f, rig.At("a").Z, 1e-3);
-        Assert.AreEqual(16f, rig.At("b").Z, 1e-3);
+        rig.At("a").Z.Should().BeApproximately(-4f, 1e-3f);
+        rig.At("b").Z.Should().BeApproximately(16f, 1e-3f);
     }
 
     [TestMethod]
@@ -151,10 +152,10 @@ public class CollisionSeparationTests
     {
         var rig = Build(new Ship("a", Vector3.Zero), new Ship("station", new Vector3(0, 0, 12), Station: true));
         rig.Tick();
-        Assert.AreEqual(-4f, rig.At("a").Z, 1e-3); // half of the 8; the station's half is lost
+        rig.At("a").Z.Should().BeApproximately(-4f, 1e-3f); // half of the 8; the station's half is lost
         rig.Tick(40);
-        Assert.AreEqual(new Vector3(0, 0, 12), rig.At("station"));
-        Assert.AreEqual(-8f, rig.At("a").Z, 0.1); // the remainder halves each tick until the surfaces just meet
+        rig.At("station").Should().Be(new Vector3(0, 0, 12));
+        rig.At("a").Z.Should().BeApproximately(-8f, 0.1f); // the remainder halves each tick until the surfaces just meet
     }
 
     [TestMethod]
@@ -162,11 +163,11 @@ public class CollisionSeparationTests
     {
         var rig = Build(new Ship("a", Vector3.Zero), new Ship("b", new Vector3(0, 0, 12)));
         rig.Tick();
-        Assert.AreEqual(0.21f, rig.At("a").Y, 1e-4); // 0.42 at half the share
-        Assert.AreEqual(-0.21f, rig.At("b").Y, 1e-4);
+        rig.At("a").Y.Should().BeApproximately(0.21f, 1e-4f); // 0.42 at half the share
+        rig.At("b").Y.Should().BeApproximately(-0.21f, 1e-4f);
         rig.Tick(10);
-        Assert.AreEqual(0.21f, rig.At("a").Y, 1e-4);
-        Assert.AreEqual(Vector3.Zero, rig.State("a").Velocity);
+        rig.At("a").Y.Should().BeApproximately(0.21f, 1e-4f);
+        rig.State("a").Velocity.Should().Be(Vector3.Zero);
     }
 
     [TestMethod]
@@ -174,8 +175,8 @@ public class CollisionSeparationTests
     {
         var rig = Build(new Ship("a", new Vector3(0, 1, 0)), new Ship("b", new Vector3(0, 3, 12)));
         rig.Tick();
-        Assert.IsTrue(rig.At("a").Y < 1, "a, the lower ship, goes down");
-        Assert.IsTrue(rig.At("b").Y > 3, "b, the higher ship, goes up");
+        (rig.At("a").Y < 1).Should().BeTrue("a, the lower ship, goes down");
+        (rig.At("b").Y > 3).Should().BeTrue("b, the higher ship, goes up");
     }
 
     [TestMethod]
@@ -186,8 +187,8 @@ public class CollisionSeparationTests
             new Ship("b", new Vector3(0, 0, 12), Coasting: new Vector3(0, 0, 0.5f))
         );
         rig.Tick();
-        Assert.AreEqual(10f - 2 * CombatWorld.Tick, rig.State("a").Speed, 1e-3);
-        Assert.AreEqual(0.5f - 2 * CombatWorld.Tick, rig.State("b").Speed, 1e-3);
+        rig.State("a").Speed.Should().BeApproximately(10f - 2 * CombatWorld.Tick, 1e-3);
+        rig.State("b").Speed.Should().BeApproximately(0.5f - 2 * CombatWorld.Tick, 1e-3);
     }
 
     // B sits to the side of A's nose, so the push turns A's nose away from it: toward -X.
@@ -268,11 +269,11 @@ public class CollisionSeparationTests
         var v = new Vector3(-3, 0.42f, -5);
         var turn = CollisionSeparation.Turn(pose, pose.Position, positionO, 0.5f, false, v, 8.34f, 0.4f);
         var expected = ReferenceTurn(pose, pose.Position, positionO, v, 8.34f, 0.4);
-        Assert.IsNotNull(turn);
-        Assert.AreEqual(expected.Pitch, turn.Value.Pitch, 1e-4);
-        Assert.AreEqual(expected.Yaw, turn.Value.Yaw, 1e-4);
-        Assert.AreEqual(expected.Roll, turn.Value.Roll, 1e-4);
-        Assert.AreNotEqual(pose.Pitch, turn.Value.Pitch, 1e-3f, "the nose pitches as well as yaws");
+        turn.Should().NotBeNull();
+        turn.Value.Pitch.Should().BeApproximately((float)expected.Pitch, 1e-4f);
+        turn.Value.Yaw.Should().BeApproximately((float)expected.Yaw, 1e-4f);
+        turn.Value.Roll.Should().BeApproximately((float)expected.Roll, 1e-4f);
+        turn.Value.Pitch.Should().NotBeApproximately(pose.Pitch, 1e-3f, "the nose pitches as well as yaws");
     }
 
     [TestMethod]
@@ -288,7 +289,7 @@ public class CollisionSeparationTests
         // the nose faces +Z, and V along it has no axis (the game divides by its zero length)
         var v = new Vector3(0, 0, 2);
         var turn = CollisionSeparation.Turn(pose, pose.Position, new Vector3(6, 0, 10), 0.5f, false, v, 8, 0.4f);
-        Assert.IsNull(turn);
+        turn.Should().BeNull();
     }
 
     // A ship at the origin with its nose at `pitch` (negative raises it) and heading 0.
@@ -307,10 +308,13 @@ public class CollisionSeparationTests
         // the nose points up at 80 degrees. O lies below and ahead: its bearing is straight along the nose's horizontal
         // part, yet the angle in 3D is beyond 1.57, so there is no turn; O above and ahead is within it
         var pose = Pitched(-1.4f);
-        Assert.IsTrue(Vector3.Transform(-Vector3.UnitZ, pose.Orientation).Y > 0.9f, "the nose points up");
+        (Vector3.Transform(-Vector3.UnitZ, pose.Orientation).Y > 0.9f).Should().BeTrue("the nose points up");
         var v = new Vector3(1, 0, 0);
-        Assert.IsNull(CollisionSeparation.Turn(pose, pose.Position, new Vector3(0, -5, 5), 0.5f, false, v, 8, 0.4f));
-        Assert.IsNotNull(CollisionSeparation.Turn(pose, pose.Position, new Vector3(0, 5, 5), 0.5f, false, v, 8, 0.4f));
+        CollisionSeparation.Turn(pose, pose.Position, new Vector3(0, -5, 5), 0.5f, false, v, 8, 0.4f).Should().BeNull();
+        CollisionSeparation
+            .Turn(pose, pose.Position, new Vector3(0, 5, 5), 0.5f, false, v, 8, 0.4f)
+            .Should()
+            .NotBeNull();
     }
 
     [TestMethod]
@@ -330,9 +334,9 @@ public class CollisionSeparationTests
             8,
             0.4f
         );
-        Assert.IsNotNull(turn);
-        Assert.AreEqual(-MathF.PI / 2, turn.Value.Pitch, 1e-6);
-        Assert.AreEqual(0, turn.Value.Roll, 1e-6);
+        turn.Should().NotBeNull();
+        turn.Value.Pitch.Should().BeApproximately(-MathF.PI / 2, 1e-6f);
+        turn.Value.Roll.Should().BeApproximately(0f, 1e-6f);
     }
 
     [TestMethod]
@@ -343,7 +347,7 @@ public class CollisionSeparationTests
         // nose and -V, nearly horizontal: b's heading moves from pi toward +X by about that
         var rig = Build(SideBySide(false, bHeading: MathF.PI));
         rig.Tick();
-        Assert.AreEqual(MathF.PI - 0.309f, rig.Heading("b"), 0.03);
+        rig.Heading("b").Should().BeApproximately(MathF.PI - 0.309f, 0.03f);
     }
 
     [TestMethod]
@@ -352,9 +356,9 @@ public class CollisionSeparationTests
         var rig = Build(SideBySide(false));
         rig.Tick();
         var pose = rig.Poses.Pose(rig.Objects["a"]);
-        Assert.IsTrue(Math.Abs(pose.Pitch) > 1e-3f, $"pitch {pose.Pitch}");
-        Assert.IsTrue(pose.Pitch < 0, $"a is pushed up and its nose follows: pitch {pose.Pitch}");
-        Assert.IsTrue(pose.Heading < -0.1f, $"yaw away from b: heading {pose.Heading}");
+        (Math.Abs(pose.Pitch) > 1e-3f).Should().BeTrue($"pitch {pose.Pitch}");
+        (pose.Pitch < 0).Should().BeTrue($"a is pushed up and its nose follows: pitch {pose.Pitch}");
+        (pose.Heading < -0.1f).Should().BeTrue($"yaw away from b: heading {pose.Heading}");
     }
 
     [TestMethod]
@@ -366,7 +370,7 @@ public class CollisionSeparationTests
         // away, so |e| = 11.66 + 4.17 = 15.83 on the same line, and alpha = acos(10 / 11.66) = 0.540. The angle is
         // 8.34 / 15.83 * 0.4 / 0.540 = 0.390 rad about the axis of the nose and the push, which is nearly
         // horizontal, so nearly all of it is heading
-        Assert.AreEqual(-0.388f, rig.Heading("a"), 0.01);
+        rig.Heading("a").Should().BeApproximately(-0.388f, 0.01f);
     }
 
     [TestMethod]
@@ -374,7 +378,7 @@ public class CollisionSeparationTests
     {
         var half = Build(0.2f, SideBySide(false));
         half.Tick();
-        Assert.AreEqual(-0.194f, half.Heading("a"), 0.01); // half the angle of the test above
+        half.Heading("a").Should().BeApproximately(-0.194f, 0.01f); // half the angle of the test above
     }
 
     [TestMethod]
@@ -382,8 +386,8 @@ public class CollisionSeparationTests
     {
         var rig = Build(SideBySide(true));
         rig.Tick();
-        Assert.AreEqual(0f, rig.Heading("a"));
-        Assert.AreEqual(0.42f, rig.At("a").Y, 1e-4); // 0.42 + 0.42 at half the share
+        rig.Heading("a").Should().Be(0f);
+        rig.At("a").Y.Should().BeApproximately(0.42f, 1e-4f); // 0.42 + 0.42 at half the share
     }
 
     [TestMethod]
@@ -392,8 +396,8 @@ public class CollisionSeparationTests
         // a flies at 0.5 beside b at 10: a's share is below a tenth; b's nose points away from a
         var rig = Build(SideBySide(false, aSpeed: 0.5f, bSpeed: 10));
         rig.Tick();
-        Assert.AreEqual(0f, rig.Heading("a"));
-        Assert.AreEqual(0f, rig.Heading("b"));
+        rig.Heading("a").Should().Be(0f);
+        rig.Heading("b").Should().Be(0f);
     }
 
     [TestMethod]
@@ -402,8 +406,8 @@ public class CollisionSeparationTests
         var rig = Build(new Ship("a", Vector3.Zero), new Ship("b", new Vector3(0, 0, 12)));
         rig.State("a").Dying = true;
         rig.Tick(3);
-        Assert.AreEqual(Vector3.Zero, rig.At("a"));
-        Assert.AreEqual(new Vector3(0, 0, 12), rig.At("b"));
+        rig.At("a").Should().Be(Vector3.Zero);
+        rig.At("b").Should().Be(new Vector3(0, 0, 12));
     }
 
     [TestMethod]
@@ -414,11 +418,11 @@ public class CollisionSeparationTests
             new Ship("station", new Vector3(0, 0, 12), Station: true)
         );
         beside.Tick();
-        Assert.AreEqual(Vector3.Zero, beside.At("derelict")); // no pass of its own, and a station runs none
+        beside.At("derelict").Should().Be(Vector3.Zero); // no pass of its own, and a station runs none
 
         var rig = Build(new Ship("derelict", Vector3.Zero, Derelict: true), new Ship("b", new Vector3(0, 0, 12)));
         rig.Tick();
-        Assert.AreEqual(-4f, rig.At("derelict").Z, 1e-3); // b's pass moves it by half
+        rig.At("derelict").Z.Should().BeApproximately(-4f, 1e-3f); // b's pass moves it by half
     }
 
     [TestMethod]
@@ -428,16 +432,15 @@ public class CollisionSeparationTests
         var rig = Build(new Ship("a", Vector3.Zero), new Ship("b", new Vector3(0, 0, 100)));
         rig.World.Move(rig.Objects["a"], 0, 100);
         rig.Tick(750); // 15 s
-        Assert.IsNull(rig.State("a").PlayerMove);
-        Assert.IsTrue(Vector3.Distance(rig.At("a"), rig.At("b")) >= 19.9f, "apart");
-        Assert.AreNotEqual(rig.At("a").Y, rig.At("b").Y);
+        rig.State("a").PlayerMove.Should().BeNull();
+        (Vector3.Distance(rig.At("a"), rig.At("b")) >= 19.9f).Should().BeTrue("apart");
+        rig.At("b").Y.Should().NotBe(rig.At("a").Y);
         var (a, b) = (rig.At("a"), rig.At("b"));
         rig.Tick(250);
-        Assert.IsTrue(
-            Vector3.Distance(a, rig.At("a")) < 0.05f,
-            "a rests (the brake's last creep is below a twentieth)"
-        );
-        Assert.AreEqual(b, rig.At("b"));
+        (Vector3.Distance(a, rig.At("a")) < 0.05f)
+            .Should()
+            .BeTrue("a rests (the brake's last creep is below a twentieth)");
+        rig.At("b").Should().Be(b);
     }
 
     [TestMethod]
@@ -456,8 +459,8 @@ public class CollisionSeparationTests
         }
 
         rig.Tick(5);
-        Assert.AreEqual(40f, rig.At("a").Z, 0.3);
-        Assert.IsNotNull(rig.State("a").PlayerMove);
+        rig.At("a").Z.Should().BeApproximately(40f, 0.3f);
+        rig.State("a").PlayerMove.Should().NotBeNull();
     }
 
     [TestMethod]
@@ -466,16 +469,15 @@ public class CollisionSeparationTests
         var rig = Build(new Ship("a", Vector3.Zero, Radius: 30), new Ship("b", new Vector3(0, 0, 100), Radius: 30));
         rig.World.Move(rig.Objects["a"], 0, 100);
         rig.Tick(800); // 16 s: the contact at 4 s, the lift, and the arrival above the holder
-        Assert.IsNull(rig.State("a").PlayerMove);
-        Assert.IsTrue(rig.At("a").Y > rig.At("b").Y, $"a at {rig.At("a").Y}, b at {rig.At("b").Y}");
-        Assert.IsTrue(
-            Vector2.Distance(new Vector2(rig.At("a").X, rig.At("a").Z), new Vector2(0, 100)) <= 25,
-            $"a at {rig.At("a")}"
-        );
+        rig.State("a").PlayerMove.Should().BeNull();
+        (rig.At("a").Y > rig.At("b").Y).Should().BeTrue($"a at {rig.At("a").Y}, b at {rig.At("b").Y}");
+        (Vector2.Distance(new Vector2(rig.At("a").X, rig.At("a").Z), new Vector2(0, 100)) <= 25)
+            .Should()
+            .BeTrue($"a at {rig.At("a")}");
         var (a, b) = (rig.At("a"), rig.At("b"));
         rig.Tick(250);
-        Assert.AreEqual(a, rig.At("a"));
-        Assert.AreEqual(b, rig.At("b"));
+        rig.At("a").Should().Be(a);
+        rig.At("b").Should().Be(b);
     }
 
     [TestMethod]
@@ -490,8 +492,8 @@ public class CollisionSeparationTests
             new ShieldEllipsoid(Vector3.Zero, new Vector3(30, 5, 5), Vector3.Zero)
         );
         var contact = CollisionSeparation.Between(a, b);
-        Assert.IsNotNull(contact);
-        Assert.AreEqual(3f, contact.Value.Penetration, 1e-4);
+        contact.Should().NotBeNull();
+        contact.Value.Penetration.Should().BeApproximately(3f, 1e-4f);
     }
 
     [TestMethod]
@@ -499,8 +501,8 @@ public class CollisionSeparationTests
     {
         var rig = Build(new Ship("a", Vector3.Zero, Borg: true), new Ship("b", new Vector3(0, 0, 12), Borg: true));
         rig.Tick();
-        Assert.AreEqual(0.63f, rig.At("a").Y, 1e-4); // 0.42 * 3 at half the share
-        Assert.AreEqual(-0.63f, rig.At("b").Y, 1e-4);
+        rig.At("a").Y.Should().BeApproximately(0.63f, 1e-4f); // 0.42 * 3 at half the share
+        rig.At("b").Y.Should().BeApproximately(-0.63f, 1e-4f);
     }
 
     [TestMethod]
@@ -513,12 +515,11 @@ public class CollisionSeparationTests
         rig.Tick();
         var heading = rig.Heading("a");
         var velocity = rig.State("a").Velocity;
-        Assert.IsTrue(heading < -0.1f, $"turned away from b: {heading}");
-        Assert.IsTrue(velocity.Length() > 0.01f, $"a flies: {velocity}");
-        Assert.IsTrue(
-            velocity.Z > 0 && Math.Abs(velocity.X) < 1e-4f,
-            $"its velocity keeps the direction it had: {velocity}"
-        );
+        (heading < -0.1f).Should().BeTrue($"turned away from b: {heading}");
+        (velocity.Length() > 0.01f).Should().BeTrue($"a flies: {velocity}");
+        (velocity.Z > 0 && Math.Abs(velocity.X) < 1e-4f)
+            .Should()
+            .BeTrue($"its velocity keeps the direction it had: {velocity}");
     }
 
     [TestMethod]
@@ -537,11 +538,11 @@ public class CollisionSeparationTests
         foreach (var label in new[] { "a", "b", "c", "d", "e" })
         {
             var p = rig.At(label);
-            Assert.IsTrue(float.IsFinite(p.X) && float.IsFinite(p.Y) && float.IsFinite(p.Z), label);
-            Assert.IsTrue(float.IsFinite(rig.Heading(label)), label);
+            (float.IsFinite(p.X) && float.IsFinite(p.Y) && float.IsFinite(p.Z)).Should().BeTrue(label);
+            float.IsFinite(rig.Heading(label)).Should().BeTrue(label);
         }
 
-        Assert.AreEqual(0, log.Lines.Count(l => l.Contains("ERROR")), log.Text);
+        log.Lines.Count(l => l.Contains("ERROR")).Should().Be(0, log.Text);
     }
 
     [TestMethod]
@@ -558,11 +559,11 @@ public class CollisionSeparationTests
         foreach (var label in new[] { "a", "b", "bare", "sphere" })
         {
             var p = rig.At(label);
-            Assert.IsTrue(float.IsFinite(p.X) && float.IsFinite(p.Y) && float.IsFinite(p.Z), label);
-            Assert.IsTrue(float.IsFinite(rig.Heading(label)), label);
+            (float.IsFinite(p.X) && float.IsFinite(p.Y) && float.IsFinite(p.Z)).Should().BeTrue(label);
+            float.IsFinite(rig.Heading(label)).Should().BeTrue(label);
         }
 
-        Assert.AreEqual(0, log.Lines.Count(l => l.Contains("ERROR")), log.Text);
+        log.Lines.Count(l => l.Contains("ERROR")).Should().Be(0, log.Text);
     }
 
     [TestMethod]
@@ -580,6 +581,6 @@ public class CollisionSeparationTests
             new Ship("b", new Vector3(120, 0, 0))
         );
         rig.Tick();
-        Assert.IsTrue(rig.At("a").X < 100 && rig.At("b").X > 120, "pushed apart by the long ellipsoid axis");
+        (rig.At("a").X < 100 && rig.At("b").X > 120).Should().BeTrue("pushed apart by the long ellipsoid axis");
     }
 }

@@ -1,4 +1,5 @@
 using System.Linq;
+using AwesomeAssertions;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using OpenArmada.Diagnostics;
 
@@ -17,10 +18,10 @@ public class RepeatedFaultsTests
             faults.Report("combat step failed: boom");
         }
 
-        StringAssert.Contains(log.Lines.Single(), " ERROR combat: combat step failed: boom");
+        log.Lines.Single().Should().Contain(" ERROR combat: combat step failed: boom");
         faults.Flush();
-        Assert.AreEqual(2, log.Lines.Count, log.Text);
-        StringAssert.Contains(log.Lines[1], " ERROR combat: combat step failed: boom (99 more times)");
+        log.Lines.Count.Should().Be(2, log.Text);
+        log.Lines[1].Should().Contain(" ERROR combat: combat step failed: boom (99 more times)");
     }
 
     [TestMethod]
@@ -31,9 +32,9 @@ public class RepeatedFaultsTests
         faults.Report("combat step failed: a");
         faults.Report("combat step failed: b");
 
-        Assert.AreEqual(2, log.Lines.Count, log.Text);
-        StringAssert.Contains(log.Lines[0], "failed: a");
-        StringAssert.Contains(log.Lines[1], "failed: b");
+        log.Lines.Count.Should().Be(2, log.Text);
+        log.Lines[0].Should().Contain("failed: a");
+        log.Lines[1].Should().Contain("failed: b");
     }
 
     [TestMethod]
@@ -43,11 +44,11 @@ public class RepeatedFaultsTests
         var faults = new RepeatedFaults(Area.Combat);
         faults.Report("x");
         faults.Flush();
-        Assert.AreEqual(1, log.Lines.Count, log.Text);
+        log.Lines.Count.Should().Be(1, log.Text);
         faults.Report("x");
         faults.Flush();
         faults.Flush();
-        Assert.AreEqual(2, log.Lines.Count, log.Text);
-        StringAssert.Contains(log.Lines[1], "x (1 more time)");
+        log.Lines.Count.Should().Be(2, log.Text);
+        log.Lines[1].Should().Contain("x (1 more time)");
     }
 }

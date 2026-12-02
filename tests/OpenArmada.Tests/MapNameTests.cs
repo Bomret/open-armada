@@ -1,3 +1,4 @@
+using AwesomeAssertions;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using OpenArmada.Sandbox;
 
@@ -15,14 +16,14 @@ public class MapNameTests
     [DataRow("BZN/2DUEL.BZN")]
     [DataRow("bzn\\2duel")]
     public void ASpellingOfTheNameResolvesToTheInstallsMap(string spelling) =>
-        Assert.AreEqual("bzn/2duel.bzn", MapName.Resolve(Maps, spelling).Name);
+        MapName.Resolve(Maps, spelling).Name.Should().Be("bzn/2duel.bzn");
 
     [TestMethod]
     public void AnUnknownMapIsAProblemNamingItAndTheMapsOfTheInstall()
     {
         var r = MapName.Resolve(Maps, "nope");
-        Assert.IsNull(r.Name);
-        StringAssert.Contains(r.Problem, "'nope'");
-        StringAssert.Contains(r.Problem, "4mama");
+        r.Name.Should().BeNull();
+        r.Problem.Should().Contain("'nope'");
+        r.Problem.Should().Contain("4mama");
     }
 }

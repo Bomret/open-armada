@@ -3,6 +3,7 @@ using System.Linq;
 using System.Numerics;
 using System.Text;
 using System.Text.RegularExpressions;
+using AwesomeAssertions;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using OpenArmada.Assets;
 using OpenArmada.Diagnostics;
@@ -125,25 +126,25 @@ public class CombatPlanTests
     public void TheTransporterValuesAndTheBoardingStrengthAreReadFromTheInstall()
     {
         var r = OneShip("");
-        Assert.AreEqual(new TransporterValues(800, 2, 3, 7), r.Plan.Transporter);
-        Assert.AreEqual(1.5f, ProfileOf(r).Race.BoardingStrength);
-        Assert.AreEqual(0, r.Plan.Reports.Count);
+        r.Plan.Transporter.Should().Be(new TransporterValues(800, 2, 3, 7));
+        ProfileOf(r).Race.BoardingStrength.Should().Be(1.5f);
+        r.Plan.Reports.Count.Should().Be(0);
     }
 
     [TestMethod]
     public void TheCrewAccumulationRateAndItsPlanetModifierAreReadFromTheRace()
     {
         var race = ProfileOf(OneShip("")).Race;
-        Assert.AreEqual(3.5f, race.CrewAccumulationRate);
-        Assert.AreEqual(1.5f, race.PlanetCrewAccumulationModifier);
+        race.CrewAccumulationRate.Should().Be(3.5f);
+        race.PlanetCrewAccumulationModifier.Should().Be(1.5f);
     }
 
     [TestMethod]
     public void TheCrewPoolCapIsCfgMaxCrewAndTheStockValueWithoutIt()
     {
-        Assert.AreEqual(5000, OneShip("").Plan.CrewPoolCap);
+        OneShip("").Plan.CrewPoolCap.Should().Be(5000);
         var r = Plan(new[] { "s" }, new[] { ("s", Ship), ("fed", Race) }, ("RTS_CFG.h", ConstantsWithoutPrevention));
-        Assert.AreEqual(CombatWorld.DefaultCrewPoolCap, r.Plan.CrewPoolCap);
+        r.Plan.CrewPoolCap.Should().Be(CombatWorld.DefaultCrewPoolCap);
     }
 
     [TestMethod]
@@ -154,11 +155,11 @@ public class CombatPlanTests
             new[] { ("s", Ship), ("fed", Race) },
             ("RTS_CFG.h", "#include \"ART_CFG.h\"\r\nfloat TRANSPORTER_RANGE = 800.0;\r\n" + AvoidanceConstants)
         );
-        Assert.AreEqual(new TransporterValues(800, 1, 1, 5), r.Plan.Transporter);
+        r.Plan.Transporter.Should().Be(new TransporterValues(800, 1, 1, 5));
         foreach (var name in new[] { "TRANSPORTER_DELAY", "TRANSPORTER_ACTION_DELAY", "TRANSPORTER_MAX" })
         {
             var gap = r.Plan.Reports.Single(g => g.Cause.Contains(name));
-            StringAssert.Contains(gap.Cause, "stand-in");
+            gap.Cause.Should().Contain("stand-in");
         }
     }
 
@@ -170,17 +171,17 @@ public class CombatPlanTests
             new[] { ("s", Ship), ("fed", Race.Replace("boardingStrength = 1.5\r\n", "")) },
             ("RTS_CFG.h", Constants)
         );
-        Assert.AreEqual(1f, r.Plan.Profiles[r.Units[0].Object].Race.BoardingStrength);
+        r.Plan.Profiles[r.Units[0].Object].Race.BoardingStrength.Should().Be(1f);
         var gap = r.Plan.Reports.Single(g => g.Cause.Contains("boardingStrength"));
-        StringAssert.Contains(gap.Cause, "stand-in 1 used");
+        gap.Cause.Should().Contain("stand-in 1 used");
     }
 
     [TestMethod]
     public void ABoardingStrengthThatIsNotAboveZeroTakesTheStandInAndIsReported()
     {
         var r = OneShip("", ("fed", Race.Replace("boardingStrength = 1.5", "boardingStrength = 0")));
-        Assert.AreEqual(1f, ProfileOf(r).Race.BoardingStrength);
-        Assert.IsTrue(r.Plan.Reports.Any(g => g.Cause.Contains("boardingStrength")));
+        ProfileOf(r).Race.BoardingStrength.Should().Be(1f);
+        r.Plan.Reports.Any(g => g.Cause.Contains("boardingStrength")).Should().BeTrue();
     }
 
     [TestMethod]
@@ -192,7 +193,7 @@ public class CombatPlanTests
             ("RTS_CFG.h", Constants),
             ("addon/races.odf", "numberOfRaces = 0\r\n")
         );
-        Assert.AreEqual(1f, ProfileOf(r).Race.BoardingStrength);
+        ProfileOf(r).Race.BoardingStrength.Should().Be(1f);
     }
 
     [TestMethod]
@@ -200,16 +201,16 @@ public class CombatPlanTests
     {
         var r = OneShip("weapon1 = \"beam\"\r\nweaponHardpoints1 = \"hp1\" \"hp2\"\r\n");
         var w = ProfileOf(r).Weapons.Single();
-        CollectionAssert.AreEqual(new[] { "hp1", "hp2" }, w.Hardpoints.ToArray());
-        Assert.AreEqual(2f, w.ShotDelay);
-        Assert.AreEqual(250f, w.Range);
-        Assert.AreEqual(0.25f, w.StopToHitModifier);
-        Assert.IsTrue(w.CrewAffectsWeaponDelay);
-        Assert.AreEqual("b.wav", w.FireSound);
-        Assert.AreEqual("phaser", w.Ordnance.ClassLabel);
-        Assert.AreEqual(2f, w.Ordnance.DamageBase.For("zmama.odf"));
-        Assert.AreEqual(1f, w.HitChance.For("zmama.odf"));
-        Assert.AreEqual("bp", w.Ordnance.Sprite);
+        w.Hardpoints.ToArray().Should().Equal(new[] { "hp1", "hp2" });
+        w.ShotDelay.Should().Be(2f);
+        w.Range.Should().Be(250f);
+        w.StopToHitModifier.Should().Be(0.25f);
+        w.CrewAffectsWeaponDelay.Should().BeTrue();
+        w.FireSound.Should().Be("b.wav");
+        w.Ordnance.ClassLabel.Should().Be("phaser");
+        w.Ordnance.DamageBase.For("zmama.odf").Should().Be(2f);
+        w.HitChance.For("zmama.odf").Should().Be(1f);
+        w.Ordnance.Sprite.Should().Be("bp");
     }
 
     [TestMethod]
@@ -220,10 +221,10 @@ public class CombatPlanTests
             ("flagged", Beam + "special = 1\r\ntargetLocation = 1\r\n")
         );
         var weapons = ProfileOf(r).Weapons;
-        Assert.IsFalse(weapons.Single(w => w.Slot == 1).Special);
-        Assert.IsFalse(weapons.Single(w => w.Slot == 1).TargetLocation);
-        Assert.IsTrue(weapons.Single(w => w.Slot == 2).Special);
-        Assert.IsTrue(weapons.Single(w => w.Slot == 2).TargetLocation);
+        weapons.Single(w => w.Slot == 1).Special.Should().BeFalse();
+        weapons.Single(w => w.Slot == 1).TargetLocation.Should().BeFalse();
+        weapons.Single(w => w.Slot == 2).Special.Should().BeTrue();
+        weapons.Single(w => w.Slot == 2).TargetLocation.Should().BeTrue();
     }
 
     const string HoldWeapon =
@@ -237,13 +238,12 @@ public class CombatPlanTests
     {
         var r = OneShip("weapon1 = \"hold\"\r\n", ("hold", HoldWeapon), ("holdo", HoldOrd));
         var hold = ProfileOf(r).SpecialWeapons.Single();
-        Assert.AreEqual(
-            (4, 300f, 50f, 310f, 30f),
-            (hold.Slot, hold.Range, hold.EnergyCost, hold.TargetRange, hold.LifeSpan)
-        );
-        Assert.AreEqual((20f, 2f, 1.5f), (hold.BoardingSize, hold.BoardingInterval, hold.BoardingDelay));
-        Assert.AreEqual(0, ProfileOf(r).Weapons.Count);
-        Assert.AreEqual(0, r.Plan.Reports.Count);
+        ((hold.Slot, hold.Range, hold.EnergyCost, hold.TargetRange, hold.LifeSpan))
+            .Should()
+            .Be((4, 300f, 50f, 310f, 30f));
+        ((hold.BoardingSize, hold.BoardingInterval, hold.BoardingDelay)).Should().Be((20f, 2f, 1.5f));
+        ProfileOf(r).Weapons.Count.Should().Be(0);
+        r.Plan.Reports.Count.Should().Be(0);
     }
 
     [TestMethod]
@@ -266,13 +266,11 @@ public class CombatPlanTests
         var specials = ProfileOf(r).SpecialWeapons;
         var hold = specials.Single(w => w.Kind == SpecialWeaponKind.HoldingBeam);
         var assimilator = specials.Single(w => w.Kind == SpecialWeaponKind.AutoAssimilator);
-        Assert.AreEqual(
-            ("hold", "swbhb.wav", "wholdbm.sod", 2.5f, 5f),
-            (hold.Name, hold.FireSound, hold.Geometry, hold.RadiusScale, hold.LengthScale)
-        );
-        CollectionAssert.AreEqual(new[] { "hp03", "hp05" }, hold.Hardpoints.ToArray());
-        Assert.AreEqual(
-            ("assim", "swbauto.wav", "wborgbor.sod", 3f, 4f),
+        ((hold.Name, hold.FireSound, hold.Geometry, hold.RadiusScale, hold.LengthScale))
+            .Should()
+            .Be(("hold", "swbhb.wav", "wholdbm.sod", 2.5f, 5f));
+        hold.Hardpoints.ToArray().Should().Equal(new[] { "hp03", "hp05" });
+        (
             (
                 assimilator.Name,
                 assimilator.FireSound,
@@ -280,9 +278,11 @@ public class CombatPlanTests
                 assimilator.RadiusScale,
                 assimilator.LengthScale
             )
-        );
-        CollectionAssert.AreEqual(new[] { "hp07" }, assimilator.Hardpoints.ToArray());
-        Assert.AreEqual(0, r.Plan.Reports.Count);
+        )
+            .Should()
+            .Be(("assim", "swbauto.wav", "wborgbor.sod", 3f, 4f));
+        assimilator.Hardpoints.ToArray().Should().Equal(new[] { "hp07" });
+        r.Plan.Reports.Count.Should().Be(0);
     }
 
     [TestMethod]
@@ -298,8 +298,7 @@ public class CombatPlanTests
             )
         );
         var assimilator = ProfileOf(r).SpecialWeapons.Single();
-        Assert.AreEqual(
-            (SpecialWeaponKind.AutoAssimilator, 3, 400f, 8f, 5f, 0f),
+        (
             (
                 assimilator.Kind,
                 assimilator.Slot,
@@ -308,9 +307,11 @@ public class CombatPlanTests
                 assimilator.CrewRate,
                 assimilator.LifeSpan
             )
-        );
-        Assert.AreEqual(0, ProfileOf(r).Weapons.Count);
-        Assert.AreEqual(0, r.Plan.Reports.Count);
+        )
+            .Should()
+            .Be((SpecialWeaponKind.AutoAssimilator, 3, 400f, 8f, 5f, 0f));
+        ProfileOf(r).Weapons.Count.Should().Be(0);
+        r.Plan.Reports.Count.Should().Be(0);
     }
 
     [TestMethod]
@@ -323,8 +324,8 @@ public class CombatPlanTests
             ("holdo", HoldOrd),
             ("othero", HoldOrd.Replace("holding_bm", "tractor_bm"))
         );
-        Assert.AreEqual(0, ProfileOf(r).SpecialWeapons.Count);
-        Assert.AreEqual(0, r.Plan.Reports.Count);
+        ProfileOf(r).SpecialWeapons.Count.Should().Be(0);
+        r.Plan.Reports.Count.Should().Be(0);
     }
 
     [TestMethod]
@@ -332,10 +333,10 @@ public class CombatPlanTests
     {
         var o = ProfileOf(OneShip("weapon1 = \"beam\"\r\nweaponHardpoints1 = \"hp1\"\r\n")).Weapons.Single().Ordnance;
 
-        Assert.AreEqual("xshldx01", o.ShieldGeometryName);
-        Assert.AreEqual(0.8f, o.ShieldDuration);
-        Assert.IsFalse(o.IgnoreShield);
-        Assert.AreEqual(1f, o.Size);
+        o.ShieldGeometryName.Should().Be("xshldx01");
+        o.ShieldDuration.Should().Be(0.8f);
+        o.IgnoreShield.Should().BeFalse();
+        o.Size.Should().Be(1f);
     }
 
     [TestMethod]
@@ -352,10 +353,10 @@ public class CombatPlanTests
 
         var o = ProfileOf(r).Weapons.Single().Ordnance;
 
-        Assert.IsTrue(o.IgnoreShield);
-        Assert.AreEqual("xother", o.ShieldGeometryName);
-        Assert.AreEqual(2.5f, o.ShieldDuration);
-        Assert.AreEqual(3f, o.Size);
+        o.IgnoreShield.Should().BeTrue();
+        o.ShieldGeometryName.Should().Be("xother");
+        o.ShieldDuration.Should().Be(2.5f);
+        o.Size.Should().Be(3f);
     }
 
     [TestMethod]
@@ -366,8 +367,8 @@ public class CombatPlanTests
                 + "weaponHardpoints2 = \"b\"\r\n"
         );
         var w = ProfileOf(r).Weapons;
-        CollectionAssert.AreEqual(new[] { 1, 3 }, w.Select(x => x.Slot).ToArray());
-        Assert.AreEqual("c", w[1].Hardpoints.Single());
+        w.Select(x => x.Slot).ToArray().Should().Equal(new[] { 1, 3 });
+        w[1].Hardpoints.Single().Should().Be("c");
     }
 
     [TestMethod]
@@ -376,10 +377,10 @@ public class CombatPlanTests
         var r = OneShip(
             "weapon1 = \"nope\"\r\nweaponHardpoints1 = \"a\"\r\nweapon2 = \"beam\"\r\nweaponHardpoints2 = \"b\"\r\n"
         );
-        Assert.AreEqual(1, ProfileOf(r).Weapons.Count);
+        ProfileOf(r).Weapons.Count.Should().Be(1);
         var gap = r.Plan.Reports.Single(g => g.Cause.Contains("weapon definition"));
-        CollectionAssert.AreEqual(new[] { "nope" }, gap.Names.ToArray());
-        Assert.AreEqual(1, gap.Count);
+        gap.Names.ToArray().Should().Equal(new[] { "nope" });
+        gap.Count.Should().Be(1);
     }
 
     [TestMethod]
@@ -392,16 +393,16 @@ public class CombatPlanTests
             new[] { ("s", Ship + weapon), ("t", Ship + weapon), ("fed", Race) },
             ("RTS_CFG.h", Constants)
         );
-        Assert.IsTrue(r.Plan.Reports.Count > 0);
+        (r.Plan.Reports.Count > 0).Should().BeTrue();
         // The fixture also builds a move plan, whose own grouped report is one WARN sandbox entry.
         var combat = log.Lines.Where(l => l.Contains(" WARN combat: ")).ToList();
-        Assert.AreEqual(r.Plan.Reports.Count, combat.Count, log.Text);
+        combat.Count.Should().Be(r.Plan.Reports.Count, log.Text);
         for (var i = 0; i < combat.Count; i++)
         {
-            StringAssert.Contains(combat[i], r.Plan.Reports[i].Text);
+            combat[i].Should().Contain(r.Plan.Reports[i].Text);
         }
 
-        Assert.AreEqual(log.Lines.Count, Log.WarnCount);
+        Log.WarnCount.Should().Be(log.Lines.Count);
     }
 
     // An archive whose one member is stored compressed, so reading that member throws.
@@ -452,9 +453,9 @@ public class CombatPlanTests
             using var log = new CapturedLog();
             var r = Plan(c.Classes, c.Definitions, c.Loose);
             var errors = log.Lines.Where(l => l.Contains(" ERROR combat: " + c.Name + ": ")).ToList();
-            Assert.AreEqual(1, errors.Count, c.Name + "\n" + log.Text);
-            Assert.IsFalse(log.Lines.Any(l => l.Contains(" WARN ") && l.Contains("cannot be read")), c.Name);
-            Assert.IsTrue(r.Plan.Reports.Any(g => g.Cause.Contains("cannot be read")), c.Name);
+            errors.Count.Should().Be(1, c.Name + "\n" + log.Text);
+            log.Lines.Any(l => l.Contains(" WARN ") && l.Contains("cannot be read")).Should().BeFalse(c.Name);
+            r.Plan.Reports.Any(g => g.Cause.Contains("cannot be read")).Should().BeTrue(c.Name);
         }
     }
 
@@ -465,10 +466,10 @@ public class CombatPlanTests
             "weapon1 = \"bad\"\r\nweaponHardpoints1 = \"a\"\r\nweapon2 = \"beam\"\r\nweaponHardpoints2 = \"b\"\r\n",
             ("bad", Beam.Replace("beamo", "gone"))
         );
-        Assert.AreEqual(2, ProfileOf(r).Weapons.Single().Slot);
+        ProfileOf(r).Weapons.Single().Slot.Should().Be(2);
         var gap = r.Plan.Reports.Single(g => g.Cause.Contains("ordnance definition"));
-        CollectionAssert.AreEqual(new[] { "gone" }, gap.Names.ToArray());
-        Assert.AreEqual(1, gap.Count);
+        gap.Names.ToArray().Should().Equal(new[] { "gone" });
+        gap.Count.Should().Be(1);
     }
 
     [TestMethod]
@@ -481,8 +482,8 @@ public class CombatPlanTests
             ("RTS_CFG.h", Constants)
         );
         var gap = r.Plan.Reports.Single(g => g.Cause.Contains("weapon definition"));
-        CollectionAssert.AreEqual(new[] { "nope" }, gap.Names.ToArray());
-        Assert.AreEqual(2, gap.Count);
+        gap.Names.ToArray().Should().Equal(new[] { "nope" });
+        gap.Count.Should().Be(2);
     }
 
     [TestMethod]
@@ -492,8 +493,8 @@ public class CombatPlanTests
             "weapon99999999999 = \"beam\"\r\nweaponHardpoints99999999999 = \"a\"\r\n"
                 + "weapon1 = \"beam\"\r\nweaponHardpoints1 = \"b\"\r\n"
         );
-        Assert.AreEqual(1, ProfileOf(r).Weapons.Single().Slot);
-        Assert.IsTrue(r.Plan.Reports.Any(g => g.Names.Any(n => n.Contains("s.weapon99999999999"))));
+        ProfileOf(r).Weapons.Single().Slot.Should().Be(1);
+        r.Plan.Reports.Any(g => g.Names.Any(n => n.Contains("s.weapon99999999999"))).Should().BeTrue();
     }
 
     [TestMethod]
@@ -503,16 +504,16 @@ public class CombatPlanTests
             "weapon1 = \"sp\"\r\nweaponHardpoints1 = \"a\"\r\n",
             ("sp", "classLabel = \"special\"\r\nordName = \"beamo\"\r\n")
         );
-        Assert.AreEqual(0, ProfileOf(r).Weapons.Count);
-        Assert.AreEqual(0, r.Plan.Reports.Count);
+        ProfileOf(r).Weapons.Count.Should().Be(0);
+        r.Plan.Reports.Count.Should().Be(0);
     }
 
     [TestMethod]
     public void AWeaponWithoutHardpointsIsReportedAndLeftOut()
     {
         var r = OneShip("weapon1 = \"beam\"\r\nweapon2 = \"beam\"\r\nweaponHardpoints2 = \"b\"\r\n");
-        Assert.AreEqual(2, ProfileOf(r).Weapons.Single().Slot);
-        Assert.IsTrue(r.Plan.Reports.Any(g => g.Cause == "weapon without hardpoints, weapon left out"));
+        ProfileOf(r).Weapons.Single().Slot.Should().Be(2);
+        r.Plan.Reports.Any(g => g.Cause == "weapon without hardpoints, weapon left out").Should().BeTrue();
     }
 
     static string Tiny(string delay) => Beam.Replace("shotDelay = 2", $"shotDelay = {delay}");
@@ -521,10 +522,10 @@ public class CombatPlanTests
     public void AShotDelayBelowAMillisecondIsRaisedAndReportedNamingTheWeaponAndItsUnit()
     {
         var r = OneShip("weapon1 = \"tiny\"\r\nweaponHardpoints1 = \"a\"\r\n", ("tiny", Tiny("0.0000001")));
-        Assert.AreEqual(0.001f, ProfileOf(r).Weapons.Single().ShotDelay);
+        ProfileOf(r).Weapons.Single().ShotDelay.Should().Be(0.001f);
         var gap = r.Plan.Reports.Single();
-        StringAssert.Contains(gap.Cause, "tiny");
-        CollectionAssert.AreEqual(new[] { "s" }, gap.Names.ToArray());
+        gap.Cause.Should().Contain("tiny");
+        gap.Names.ToArray().Should().Equal(new[] { "s" });
     }
 
     [TestMethod]
@@ -535,9 +536,9 @@ public class CombatPlanTests
             ("tiny1", Tiny("0.0000001")),
             ("tiny2", Tiny("0.0000002"))
         );
-        Assert.AreEqual(2, r.Plan.Reports.Count);
-        Assert.IsTrue(r.Plan.Reports.Any(g => g.Cause.Contains("tiny1")));
-        Assert.IsTrue(r.Plan.Reports.Any(g => g.Cause.Contains("tiny2")));
+        r.Plan.Reports.Count.Should().Be(2);
+        r.Plan.Reports.Any(g => g.Cause.Contains("tiny1")).Should().BeTrue();
+        r.Plan.Reports.Any(g => g.Cause.Contains("tiny2")).Should().BeTrue();
     }
 
     [TestMethod]
@@ -548,8 +549,8 @@ public class CombatPlanTests
             ("zero", Tiny("0")),
             ("ms", Tiny("0.001"))
         );
-        CollectionAssert.AreEqual(new[] { 0f, 0.001f }, ProfileOf(r).Weapons.Select(w => w.ShotDelay).ToArray());
-        Assert.AreEqual(0, r.Plan.Reports.Count);
+        ProfileOf(r).Weapons.Select(w => w.ShotDelay).ToArray().Should().Equal(new[] { 0f, 0.001f });
+        r.Plan.Reports.Count.Should().Be(0);
     }
 
     // A world of the plan's one ship and a hostile unit 50 units away, at red alert.
@@ -592,11 +593,11 @@ public class CombatPlanTests
         foreach (var value in new[] { "1e999", "NaN", "Infinity" })
         {
             var r = OneShip("weapon1 = \"tiny\"\r\nweaponHardpoints1 = \"a\"\r\n", ("tiny", Tiny(value)));
-            Assert.AreEqual(1f, ProfileOf(r).Weapons.Single().ShotDelay, value);
-            StringAssert.Contains(r.Plan.Reports.Single().Cause, "shotDelay", value);
+            ProfileOf(r).Weapons.Single().ShotDelay.Should().Be(1f, value);
+            r.Plan.Reports.Single().Cause.Should().Contain("shotDelay", value);
             var (world, ship, foe) = WithFoe(r);
-            Assert.IsTrue(world.Attack(ship, foe), value);
-            Assert.AreEqual(2, world.Step(1.5).OfType<ShotFired>().Count(), value); // shots at 0 and 1 s
+            world.Attack(ship, foe).Should().BeTrue(value);
+            world.Step(1.5).OfType<ShotFired>().Count().Should().Be(2, value); // shots at 0 and 1 s
         }
     }
 
@@ -604,7 +605,7 @@ public class CombatPlanTests
     public void AUnitWhoseOnlyWeaponHasNoHardpointsRefusesAnAttackOrder()
     {
         var (world, ship, foe) = WithFoe(OneShip("weapon1 = \"beam\"\r\n"));
-        Assert.IsFalse(world.Attack(ship, foe));
+        world.Attack(ship, foe).Should().BeFalse();
     }
 
     [TestMethod]
@@ -612,7 +613,7 @@ public class CombatPlanTests
     {
         var (world, ship, _) = WithFoe(OneShip("weapon1 = \"beam\"\r\n"));
         world.Step(0.1);
-        Assert.IsNull(world.State(ship)!.Target);
+        world.State(ship)!.Target.Should().BeNull();
     }
 
     [TestMethod]
@@ -622,31 +623,31 @@ public class CombatPlanTests
             "weapon1 = \"beam2\"\r\nweaponHardpoints1 = \"a\"\r\n",
             ("beam2", Beam.Replace("1.0\r\n", "lots\r\n"))
         );
-        Assert.AreEqual(0.7f, ProfileOf(r).Weapons.Single().HitChance.For("zmama.odf"));
+        ProfileOf(r).Weapons.Single().HitChance.For("zmama.odf").Should().Be(0.7f);
         var gap = r.Plan.Reports.Single();
-        Assert.IsTrue(gap.Names.Any(n => n.Contains("beam2") && n.Contains("hitChance")));
+        gap.Names.Any(n => n.Contains("beam2") && n.Contains("hitChance")).Should().BeTrue();
     }
 
     [TestMethod]
     public void ProfileReadsIsHeroFromTheDefinition()
     {
-        Assert.IsTrue(ProfileOf(OneShip("isHero = 1\r\n")).IsHero);
-        Assert.IsFalse(ProfileOf(OneShip("")).IsHero);
+        ProfileOf(OneShip("isHero = 1\r\n")).IsHero.Should().BeTrue();
+        ProfileOf(OneShip("")).IsHero.Should().BeFalse();
     }
 
     [TestMethod]
     public void ProfileReadsTheTransportVoiceLineAndHasNoneWithoutTheKey()
     {
-        Assert.AreEqual("picard.wav", ProfileOf(OneShip("eventTransport = \"picard.wav\"\r\n")).TransportVoice);
-        Assert.AreEqual("", ProfileOf(OneShip("")).TransportVoice);
+        ProfileOf(OneShip("eventTransport = \"picard.wav\"\r\n")).TransportVoice.Should().Be("picard.wav");
+        ProfileOf(OneShip("")).TransportVoice.Should().Be("");
     }
 
     [TestMethod]
     public void ProfileReadsTheSpecialEnergyMaximumAndRate()
     {
         var p = ProfileOf(OneShip("maxSpecialEnergy = 1000\r\nspecialEnergyRate = 10\r\n"));
-        Assert.AreEqual(1000f, p.MaxSpecialEnergy);
-        Assert.AreEqual(10f, p.SpecialEnergyRate);
+        p.MaxSpecialEnergy.Should().Be(1000f);
+        p.SpecialEnergyRate.Should().Be(10f);
     }
 
     [TestMethod]
@@ -654,9 +655,9 @@ public class CombatPlanTests
     {
         var r = OneShip("");
         var p = ProfileOf(r);
-        Assert.AreEqual(0f, p.MaxSpecialEnergy);
-        Assert.AreEqual(0f, p.SpecialEnergyRate);
-        Assert.IsFalse(r.Plan.Reports.Any(g => g.Cause.Contains("pecialEnergy")));
+        p.MaxSpecialEnergy.Should().Be(0f);
+        p.SpecialEnergyRate.Should().Be(0f);
+        r.Plan.Reports.Any(g => g.Cause.Contains("pecialEnergy")).Should().BeFalse();
     }
 
     [TestMethod]
@@ -667,24 +668,24 @@ public class CombatPlanTests
                 + "maxSpecialEnergy = 1000\r\nspecialEnergyRate = 10\r\n"
         );
         var p = ProfileOf(r);
-        Assert.AreEqual(1000f, p.MaxSpecialEnergy);
-        Assert.AreEqual(10f, p.SpecialEnergyRate);
-        Assert.AreEqual(900f, p.MaxHealth);
-        Assert.AreEqual(5f, p.ShieldRate);
-        Assert.AreEqual(3f, p.ShieldDelay);
-        Assert.AreEqual(100f, p.CrewCost);
-        Assert.AreEqual(120f, p.MaximumCrew);
-        Assert.IsFalse(p.CanAttack);
-        Assert.IsTrue(p.DefaultGreenAlert);
-        Assert.AreEqual("fb", p.Fireball);
-        Assert.AreEqual(5f, p.LifeSupportLoss);
-        Assert.AreEqual(0.4f, p.Race.CrewYellowStatus);
-        Assert.AreEqual(2.5f, p.Race.WeaponRed);
-        Assert.AreEqual(1.5f, p.Race.RepairStrength);
-        Assert.AreEqual(0.5f, r.Plan.ShieldDamageProtection);
-        Assert.AreEqual(2f, r.Plan.SystemHitpointsBonus);
-        Assert.AreEqual(100f, r.Plan.FormationSpacing);
-        Assert.AreEqual(0, r.Plan.Reports.Count);
+        p.MaxSpecialEnergy.Should().Be(1000f);
+        p.SpecialEnergyRate.Should().Be(10f);
+        p.MaxHealth.Should().Be(900f);
+        p.ShieldRate.Should().Be(5f);
+        p.ShieldDelay.Should().Be(3f);
+        p.CrewCost.Should().Be(100f);
+        p.MaximumCrew.Should().Be(120f);
+        p.CanAttack.Should().BeFalse();
+        p.DefaultGreenAlert.Should().BeTrue();
+        p.Fireball.Should().Be("fb");
+        p.LifeSupportLoss.Should().Be(5f);
+        p.Race.CrewYellowStatus.Should().Be(0.4f);
+        p.Race.WeaponRed.Should().Be(2.5f);
+        p.Race.RepairStrength.Should().Be(1.5f);
+        r.Plan.ShieldDamageProtection.Should().Be(0.5f);
+        r.Plan.SystemHitpointsBonus.Should().Be(2f);
+        r.Plan.FormationSpacing.Should().Be(100f);
+        r.Plan.Reports.Count.Should().Be(0);
     }
 
     [TestMethod]
@@ -695,9 +696,9 @@ public class CombatPlanTests
                 + "sensorsHitPoints = 0\r\nsensorsHitPercent = 5\r\n"
         );
         var s = ProfileOf(r).Systems.Single();
-        Assert.AreEqual("Engines", s.Name);
-        Assert.AreEqual(20f, s.HitPoints);
-        Assert.AreEqual(10f, s.RepairTime);
+        s.Name.Should().Be("Engines");
+        s.HitPoints.Should().Be(20f);
+        s.RepairTime.Should().Be(10f);
     }
 
     [TestMethod]
@@ -707,16 +708,16 @@ public class CombatPlanTests
             "enginesHitPoints = 20\r\nenginesSparkTime = 0.25\r\nenginesTargetHardpoints = \"hp01\" \"hp02\"\r\n"
         );
         var s = ProfileOf(r).Systems.Single();
-        Assert.AreEqual(0.25f, s.SparkTime);
-        CollectionAssert.AreEqual(new[] { "hp01", "hp02" }, s.TargetHardpoints.ToArray());
+        s.SparkTime.Should().Be(0.25f);
+        s.TargetHardpoints.ToArray().Should().Equal(new[] { "hp01", "hp02" });
     }
 
     [TestMethod]
     public void ASystemWithoutSparkTimeSparksEveryHalfSecondAndWithoutTargetHardpointsAtNone()
     {
         var s = ProfileOf(OneShip("enginesHitPoints = 20\r\n")).Systems.Single();
-        Assert.AreEqual(0.5f, s.SparkTime);
-        Assert.AreEqual(0, s.TargetHardpoints.Count);
+        s.SparkTime.Should().Be(0.5f);
+        s.TargetHardpoints.Count.Should().Be(0);
     }
 
     [TestMethod]
@@ -728,9 +729,9 @@ public class CombatPlanTests
             ("RTS_CFG.h", Constants)
         );
         var race = plan.Profiles[units[0].Object].Race;
-        Assert.AreEqual(1f, race.WeaponRed);
+        race.WeaponRed.Should().Be(1f);
         var gap = plan.Reports.Single(g => g.Cause.Contains("race definition missing"));
-        CollectionAssert.AreEqual(new[] { "federation" }, gap.Names.ToArray());
+        gap.Names.ToArray().Should().Equal(new[] { "federation" });
     }
 
     [TestMethod]
@@ -752,8 +753,8 @@ public class CombatPlanTests
                 )
             )
         );
-        Assert.AreEqual(2.5f, plan.Profiles[units[0].Object].Race.WeaponRed);
-        Assert.AreEqual(0, plan.Reports.Count);
+        plan.Profiles[units[0].Object].Race.WeaponRed.Should().Be(2.5f);
+        plan.Reports.Count.Should().Be(0);
     }
 
     [TestMethod]
@@ -767,9 +768,9 @@ public class CombatPlanTests
             ("RTS_CFG.h", Constants),
             ("addon/x.zfs", archive)
         );
-        Assert.AreEqual(0, plan.Reports.Count(g => g.Cause.Contains("race definition missing")));
+        plan.Reports.Count(g => g.Cause.Contains("race definition missing")).Should().Be(0);
         var gap = plan.Reports.Single(g => g.Cause.Contains("race definition cannot be read"));
-        CollectionAssert.AreEqual(new[] { "federation" }, gap.Names.ToArray());
+        gap.Names.ToArray().Should().Equal(new[] { "federation" });
     }
 
     [TestMethod]
@@ -782,19 +783,19 @@ public class CombatPlanTests
             (NoRaces, "")
         );
         var gap = plan.Reports.Single(g => g.Cause.Contains("races.odf"));
-        Assert.AreEqual(2, gap.Count);
-        Assert.AreEqual(0, plan.Reports.Count(g => g.Cause.Contains("race definition missing")));
+        gap.Count.Should().Be(2);
+        plan.Reports.Count(g => g.Cause.Contains("race definition missing")).Should().Be(0);
     }
 
     [TestMethod]
     public void AMissingGameConstantIsReportedAndTakesAStandIn()
     {
         var r = Plan(new[] { "s" }, new[] { ("s", Ship), ("fed", Race) }, ("RTS_CFG.h", "int OTHER = 1;\r\n"));
-        Assert.AreEqual(1f, r.Plan.ShieldDamageProtection);
-        Assert.AreEqual(0f, r.Plan.SystemHitpointsBonus);
-        Assert.AreEqual(11, r.Plan.Reports.Count(g => g.Cause.Contains("game constant"))); // the four TRANSPORTER_ values included
-        Assert.AreEqual(40f, r.Plan.FormationSpacing);
-        Assert.AreEqual(TransporterValues.Stock, r.Plan.Transporter);
+        r.Plan.ShieldDamageProtection.Should().Be(1f);
+        r.Plan.SystemHitpointsBonus.Should().Be(0f);
+        r.Plan.Reports.Count(g => g.Cause.Contains("game constant")).Should().Be(11); // the four TRANSPORTER_ values included
+        r.Plan.FormationSpacing.Should().Be(40f);
+        r.Plan.Transporter.Should().Be(TransporterValues.Stock);
     }
 
     [TestMethod]
@@ -810,8 +811,8 @@ public class CombatPlanTests
                     $"float SHIELD_DAMAGE_PROTECTION = 0.5;\r\nint SYSTEM_HITPOINTS_BONUS = 2;\r\nfloat FORMATION_SPACING = {value};\r\n"
                 )
             );
-            Assert.AreEqual(40f, r.Plan.FormationSpacing, value);
-            Assert.AreEqual(1, r.Plan.Reports.Count(g => g.Cause.Contains("FORMATION_SPACING")), value);
+            r.Plan.FormationSpacing.Should().Be(40f, value);
+            r.Plan.Reports.Count(g => g.Cause.Contains("FORMATION_SPACING")).Should().Be(1, value);
         }
     }
 
@@ -819,15 +820,15 @@ public class CombatPlanTests
     public void AMissingGameConstantsFileTakesTheGamesFormationSpacing()
     {
         var r = Plan(new[] { "s" }, new[] { ("s", Ship), ("fed", Race) });
-        Assert.AreEqual(40f, r.Plan.FormationSpacing);
+        r.Plan.FormationSpacing.Should().Be(40f);
     }
 
     [TestMethod]
     public void MaxPreventionRotationComesFromTheInstall()
     {
         var r = Plan(new[] { "s" }, new[] { ("s", Ship), ("fed", Race) }, ("RTS_CFG.h", Constants));
-        Assert.AreEqual(0.6f, r.Plan.MaxPreventionRotation);
-        Assert.AreEqual(0, r.Plan.Reports.Count(g => g.Cause.Contains("MAX_PREVENTION_ROTATION")));
+        r.Plan.MaxPreventionRotation.Should().Be(0.6f);
+        r.Plan.Reports.Count(g => g.Cause.Contains("MAX_PREVENTION_ROTATION")).Should().Be(0);
     }
 
     [TestMethod]
@@ -838,8 +839,8 @@ public class CombatPlanTests
             new[] { ("s", Ship), ("fed", Race) },
             ("RTS_CFG.h", ConstantsWithoutPrevention)
         );
-        Assert.AreEqual(0.4f, r.Plan.MaxPreventionRotation);
-        Assert.AreEqual(1, r.Plan.Reports.Count(g => g.Cause.Contains("game constant MAX_PREVENTION_ROTATION")));
+        r.Plan.MaxPreventionRotation.Should().Be(0.4f);
+        r.Plan.Reports.Count(g => g.Cause.Contains("game constant MAX_PREVENTION_ROTATION")).Should().Be(1);
     }
 
     // RTS_CFG.h with one of the three constants set to the given literal.
@@ -863,15 +864,15 @@ public class CombatPlanTests
                     ("RTS_CFG.h", ConstantsWith(name, value))
                 );
                 var label = $"{name} = {value}";
-                Assert.AreEqual(name == "SHIELD_DAMAGE_PROTECTION" ? 1f : 0.5f, r.Plan.ShieldDamageProtection, label);
-                Assert.AreEqual(name == "SYSTEM_HITPOINTS_BONUS" ? 0f : 2f, r.Plan.SystemHitpointsBonus, label);
-                Assert.AreEqual(name == "MAX_PREVENTION_ROTATION" ? 0.4f : 0.6f, r.Plan.MaxPreventionRotation, label);
-                Assert.AreEqual(1, r.Plan.Reports.Count(g => g.Cause.Contains(name)), label);
-                Assert.AreEqual(1, r.Plan.Reports.Count(g => g.Cause.Contains("game constant")), label);
-                Assert.IsTrue(
-                    r.Plan.Reports.Single(g => g.Cause.Contains(name)).Cause.Contains("is no finite number"),
-                    label
-                );
+                r.Plan.ShieldDamageProtection.Should().Be(name == "SHIELD_DAMAGE_PROTECTION" ? 1f : 0.5f, label);
+                r.Plan.SystemHitpointsBonus.Should().Be(name == "SYSTEM_HITPOINTS_BONUS" ? 0f : 2f, label);
+                r.Plan.MaxPreventionRotation.Should().Be(name == "MAX_PREVENTION_ROTATION" ? 0.4f : 0.6f, label);
+                r.Plan.Reports.Count(g => g.Cause.Contains(name)).Should().Be(1, label);
+                r.Plan.Reports.Count(g => g.Cause.Contains("game constant")).Should().Be(1, label);
+                r.Plan.Reports.Single(g => g.Cause.Contains(name))
+                    .Cause.Contains("is no finite number")
+                    .Should()
+                    .BeTrue(label);
             }
         }
     }
@@ -892,15 +893,15 @@ public class CombatPlanTests
             ("RTS_CFG.h", ConstantsWith(name, value))
         );
         var gap = r.Plan.Reports.Single(g => g.Cause.Contains(name));
-        StringAssert.Contains(gap.Cause, $"game constant {name} is no finite number");
+        gap.Cause.Should().Contain($"game constant {name} is no finite number");
     }
 
     [TestMethod]
     public void TheAvoidanceKeysComeFromTheInstall()
     {
         var r = Plan(new[] { "s" }, new[] { ("s", Ship), ("fed", Race) }, ("RTS_CFG.h", Constants));
-        Assert.AreEqual(new AvoidanceKeys(false, 1.4f, 1.2f), r.Plan.Avoidance);
-        Assert.AreEqual(0, r.Plan.Reports.Count(g => g.Cause.Contains("OBSTACLE_AVOIDANCE")));
+        r.Plan.Avoidance.Should().Be(new AvoidanceKeys(false, 1.4f, 1.2f));
+        r.Plan.Reports.Count(g => g.Cause.Contains("OBSTACLE_AVOIDANCE")).Should().Be(0);
     }
 
     [TestMethod]
@@ -912,17 +913,17 @@ public class CombatPlanTests
             ("RTS_CFG.h", "#include \"ART_CFG.h\"\r\nfloat COLLISION_LOOK_AHEAD_TIME = 2.0;\r\n")
         );
         // the game's statics: on, 4.0, 1.5 (0x5fbc30, 0x5fbc34, 0x5fbc38); the key the file sets is the file's
-        Assert.AreEqual(new AvoidanceKeys(true, 2f, 1.5f), r.Plan.Avoidance);
-        Assert.AreEqual(1, r.Plan.Reports.Count(g => g.Cause.Contains("game constant OBSTACLE_AVOIDANCE")));
-        Assert.AreEqual(1, r.Plan.Reports.Count(g => g.Cause.Contains("game constant COLLISION_SAFETY_MARGIN")));
-        Assert.AreEqual(0, r.Plan.Reports.Count(g => g.Cause.Contains("game constant COLLISION_LOOK_AHEAD_TIME")));
+        r.Plan.Avoidance.Should().Be(new AvoidanceKeys(true, 2f, 1.5f));
+        r.Plan.Reports.Count(g => g.Cause.Contains("game constant OBSTACLE_AVOIDANCE")).Should().Be(1);
+        r.Plan.Reports.Count(g => g.Cause.Contains("game constant COLLISION_SAFETY_MARGIN")).Should().Be(1);
+        r.Plan.Reports.Count(g => g.Cause.Contains("game constant COLLISION_LOOK_AHEAD_TIME")).Should().Be(0);
     }
 
     [TestMethod]
     public void AMissingGameConstantsFileIsReportedOnce()
     {
         var r = Plan(new[] { "s" }, new[] { ("s", Ship), ("fed", Race) });
-        Assert.AreEqual(1, r.Plan.Reports.Count(g => g.Cause.Contains("RTS_CFG.h")));
+        r.Plan.Reports.Count(g => g.Cause.Contains("RTS_CFG.h")).Should().Be(1);
     }
 
     [TestMethod]
@@ -932,8 +933,8 @@ public class CombatPlanTests
         var odf = Ship.Replace("maximumCrew = 120\r\n", "");
         var r = Plan(new[] { "s" }, new[] { ("s", odf), ("fed", Race) }, ("RTS_CFG.h", Constants));
         var p = ProfileOf(r);
-        Assert.AreEqual(100f, p.DefinedMaximumCrew);
-        Assert.IsFalse(r.Plan.Reports.Any(g => g.Cause.Contains("maximumCrew")));
+        p.DefinedMaximumCrew.Should().Be(100f);
+        r.Plan.Reports.Any(g => g.Cause.Contains("maximumCrew")).Should().BeFalse();
     }
 
     [TestMethod]
@@ -941,7 +942,7 @@ public class CombatPlanTests
     {
         var odf = Ship.Replace("maximumCrew = 120\r\n", "").Replace("crewCost = 100", "crewCost = 0");
         var p = ProfileOf(Plan(new[] { "s" }, new[] { ("s", odf), ("fed", Race) }, ("RTS_CFG.h", Constants)));
-        Assert.AreEqual(0f, p.DefinedMaximumCrew);
+        p.DefinedMaximumCrew.Should().Be(0f);
     }
 
     [TestMethod]
@@ -950,7 +951,7 @@ public class CombatPlanTests
         var p = ProfileOf(
             Plan(new[] { "s" }, new[] { ("s", Ship + "maximumCrew = -5\r\n"), ("fed", Race) }, ("RTS_CFG.h", Constants))
         );
-        Assert.AreEqual(0f, p.DefinedMaximumCrew);
+        p.DefinedMaximumCrew.Should().Be(0f);
     }
 
     [TestMethod]
@@ -962,9 +963,9 @@ public class CombatPlanTests
             ("RTS_CFG.h", Constants)
         );
         var p = ProfileOf(r);
-        Assert.AreEqual(100f, p.MaximumCrew);
-        Assert.AreEqual(0f, p.DefinedMaximumCrew);
-        Assert.IsTrue(r.Plan.Reports.Any(g => g.Cause.Contains("maximumCrew")));
+        p.MaximumCrew.Should().Be(100f);
+        p.DefinedMaximumCrew.Should().Be(0f);
+        r.Plan.Reports.Any(g => g.Cause.Contains("maximumCrew")).Should().BeTrue();
     }
 
     [TestMethod]
@@ -979,10 +980,10 @@ public class CombatPlanTests
         );
         var r = Plan(new[] { "s" }, new[] { ("s", odf), ("fed", Race) }, ("RTS_CFG.h", Constants));
         var p = ProfileOf(r);
-        Assert.AreEqual(key == "maxHealth" ? 0f : 900f, p.MaxHealth);
-        Assert.AreEqual(key == "shieldRate" ? 0f : 5f, p.ShieldRate);
-        Assert.AreEqual(key == "crewCost" ? 1f : 100f, p.CrewCost);
-        Assert.IsTrue(r.Plan.Reports.Any(g => g.Cause.StartsWith(key + " missing")));
+        p.MaxHealth.Should().Be(key == "maxHealth" ? 0f : 900f);
+        p.ShieldRate.Should().Be(key == "shieldRate" ? 0f : 5f);
+        p.CrewCost.Should().Be(key == "crewCost" ? 1f : 100f);
+        r.Plan.Reports.Any(g => g.Cause.StartsWith(key + " missing")).Should().BeTrue();
     }
 
     [TestMethod]
@@ -990,7 +991,7 @@ public class CombatPlanTests
     {
         var odf = Ship.Replace("crewCost = 100\r\n", "");
         var r = Plan(new[] { "s", "s" }, new[] { ("s", odf), ("fed", Race) }, ("RTS_CFG.h", Constants));
-        Assert.AreEqual(2, r.Plan.Reports.Single(g => g.Cause.StartsWith("crewCost missing")).Count);
+        r.Plan.Reports.Single(g => g.Cause.StartsWith("crewCost missing")).Count.Should().Be(2);
     }
 
     // The map holds two objects of the same class, team, position, and label.
@@ -1002,10 +1003,10 @@ public class CombatPlanTests
             new[] { ("s", Ship), ("fed", Race), ("beam", Beam), ("beamo", BeamOrd) },
             ("RTS_CFG.h", Constants)
         );
-        Assert.AreEqual(2, r.Units.Length);
-        Assert.AreNotSame(r.Units[0].Object, r.Units[1].Object);
-        Assert.AreEqual(2, r.Plan.Profiles.Count);
-        Assert.IsTrue(r.Units.All(u => r.Plan.Profiles.ContainsKey(u.Object)));
+        r.Units.Length.Should().Be(2);
+        r.Units[1].Object.Should().NotBeSameAs(r.Units[0].Object);
+        r.Plan.Profiles.Count.Should().Be(2);
+        r.Units.All(u => r.Plan.Profiles.ContainsKey(u.Object)).Should().BeTrue();
     }
 
     // The debris limits: ART_CFG.h reached through RTS_CFG.h's #include (the game's compiled defaults where it lacks one).
@@ -1016,11 +1017,11 @@ public class CombatPlanTests
     public void TheDebrisLimitsComeFromTheArtConfigurationTheGameConstantsInclude()
     {
         var limits = DebrisOf(("RTS_CFG.h", Constants), ("ART_CFG.h", ArtConstants));
-        Assert.AreEqual(1500, limits.MaxChunks);
-        Assert.AreEqual(0.8f, limits.Density);
-        Assert.AreEqual(2.75f, limits.MaxLifetime);
-        Assert.AreEqual(5f, limits.MaxAngularVelocity);
-        Assert.AreEqual(70f, limits.MaxVelocity);
+        limits.MaxChunks.Should().Be(1500);
+        limits.Density.Should().Be(0.8f);
+        limits.MaxLifetime.Should().Be(2.75f);
+        limits.MaxAngularVelocity.Should().Be(5f);
+        limits.MaxVelocity.Should().Be(70f);
     }
 
     [TestMethod]
@@ -1028,9 +1029,9 @@ public class CombatPlanTests
     {
         using var log = new CapturedLog();
         var r = Plan(new[] { "s", "s" }, new[] { ("s", Ship), ("fed", Race) }, ("RTS_CFG.h", Constants), (NoArt, ""));
-        Assert.AreEqual(DebrisLimits.Default, r.Plan.Debris);
-        Assert.AreEqual(1, r.Plan.Reports.Count(g => g.Cause.StartsWith("ART_CFG.h missing")));
-        Assert.AreEqual(1, log.Lines.Count(l => l.Contains(" WARN combat: ") && l.Contains("ART_CFG.h")), log.Text);
+        r.Plan.Debris.Should().Be(DebrisLimits.Default);
+        r.Plan.Reports.Count(g => g.Cause.StartsWith("ART_CFG.h missing")).Should().Be(1);
+        log.Lines.Count(l => l.Contains(" WARN combat: ") && l.Contains("ART_CFG.h")).Should().Be(1, log.Text);
     }
 
     [TestMethod]
@@ -1041,8 +1042,8 @@ public class CombatPlanTests
             new[] { ("s", Ship), ("fed", Race) },
             ("RTS_CFG.h", "float SHIELD_DAMAGE_PROTECTION = 0.5;\r\n")
         );
-        Assert.AreEqual(DebrisLimits.Default, r.Plan.Debris);
-        Assert.AreEqual(1, r.Plan.Reports.Count(g => g.Cause.StartsWith("ART_CFG.h missing")));
+        r.Plan.Debris.Should().Be(DebrisLimits.Default);
+        r.Plan.Reports.Count(g => g.Cause.StartsWith("ART_CFG.h missing")).Should().Be(1);
     }
 
     [TestMethod]
@@ -1055,9 +1056,9 @@ public class CombatPlanTests
             ("RTS_CFG.h", Constants),
             ("addon/a.zfs", Unreadable("ART_CFG.h", ArtConstants))
         );
-        Assert.AreEqual(DebrisLimits.Default, r.Plan.Debris);
-        Assert.AreEqual(1, log.Lines.Count(l => l.Contains(" ERROR combat: ART_CFG.h: ")), log.Text);
-        Assert.IsTrue(r.Plan.Reports.Any(g => g.Cause.StartsWith("ART_CFG.h cannot be read")));
+        r.Plan.Debris.Should().Be(DebrisLimits.Default);
+        log.Lines.Count(l => l.Contains(" ERROR combat: ART_CFG.h: ")).Should().Be(1, log.Text);
+        r.Plan.Reports.Any(g => g.Cause.StartsWith("ART_CFG.h cannot be read")).Should().BeTrue();
     }
 
     [TestMethod]
@@ -1069,11 +1070,11 @@ public class CombatPlanTests
             ("RTS_CFG.h", Constants),
             ("ART_CFG.h", "float ST3D_CHUNK_DENSITY = 0.5;\r\n")
         );
-        Assert.AreEqual(0.5f, r.Plan.Debris.Density);
-        Assert.AreEqual(3f, r.Plan.Debris.MaxLifetime);
-        Assert.AreEqual(3000, r.Plan.Debris.MaxChunks);
-        Assert.AreEqual(1, r.Plan.Reports.Count(g => g.Cause.Contains("ST3D_CHUNK_MAX_LIFETIME")));
-        Assert.AreEqual(0, r.Plan.Reports.Count(g => g.Cause.Contains("ST3D_CHUNK_DENSITY")));
+        r.Plan.Debris.Density.Should().Be(0.5f);
+        r.Plan.Debris.MaxLifetime.Should().Be(3f);
+        r.Plan.Debris.MaxChunks.Should().Be(3000);
+        r.Plan.Reports.Count(g => g.Cause.Contains("ST3D_CHUNK_MAX_LIFETIME")).Should().Be(1);
+        r.Plan.Reports.Count(g => g.Cause.Contains("ST3D_CHUNK_DENSITY")).Should().Be(0);
     }
 
     // The test's ART_CFG.h with one limit's value replaced.
@@ -1120,11 +1121,10 @@ public class CombatPlanTests
             },
             _ => expected with { MaxVelocity = DebrisLimits.Default.MaxVelocity },
         };
-        Assert.AreEqual(expected, r.Plan.Debris);
-        StringAssert.Contains(
-            r.Plan.Reports.Single(g => g.Cause.Contains(key)).Cause,
-            $"game constant {key} is no finite number"
-        );
+        r.Plan.Debris.Should().Be(expected);
+        r.Plan.Reports.Single(g => g.Cause.Contains(key))
+            .Cause.Should()
+            .Contain($"game constant {key} is no finite number");
     }
 
     // 3000000000 is above int's range, which the cap is held in.
@@ -1139,8 +1139,8 @@ public class CombatPlanTests
             ("RTS_CFG.h", Constants),
             ("ART_CFG.h", ArtWith("ST3D_CHUNK_MANAGER_MAX_CHUNKS", value))
         );
-        Assert.AreEqual(DebrisLimits.MostChunks, r.Plan.Debris.MaxChunks);
-        Assert.AreEqual(1, r.Plan.Reports.Count(g => g.Cause.Contains("ST3D_CHUNK_MANAGER_MAX_CHUNKS")));
+        r.Plan.Debris.MaxChunks.Should().Be(DebrisLimits.MostChunks);
+        r.Plan.Reports.Count(g => g.Cause.Contains("ST3D_CHUNK_MANAGER_MAX_CHUNKS")).Should().Be(1);
     }
 
     [TestMethod]
@@ -1152,8 +1152,8 @@ public class CombatPlanTests
             ("RTS_CFG.h", Constants),
             ("ART_CFG.h", ArtWith("ST3D_CHUNK_DENSITY", "16777216.0"))
         );
-        Assert.AreEqual(DebrisLimits.MostDensity, r.Plan.Debris.Density);
-        Assert.AreEqual(1, r.Plan.Reports.Count(g => g.Cause.Contains("ST3D_CHUNK_DENSITY")));
+        r.Plan.Debris.Density.Should().Be(DebrisLimits.MostDensity);
+        r.Plan.Reports.Count(g => g.Cause.Contains("ST3D_CHUNK_DENSITY")).Should().Be(1);
     }
 
     // RTS_CFG.h with the line declaring `name` replaced by `line` (empty: the constant is missing).
@@ -1172,19 +1172,22 @@ public class CombatPlanTests
             new[] { ("s", ship), ("fed", Race), ("beam", Beam), ("beamo", BeamOrd) },
             ("RTS_CFG.h", Constants)
         );
-        CollectionAssert.AreEqual(
-            new[]
-            {
-                "canAttack is no whole number, stand-in True used",
-                "fireball is no single value, left out",
-                "maxHealth is no number, stand-in 0 used",
-            },
-            r.Plan.Reports.Select(g => g.Cause).Order().ToArray()
-        );
-        Assert.IsTrue(r.Plan.Reports.All(g => g.Count == 1));
+        r.Plan.Reports.Select(g => g.Cause)
+            .Order()
+            .ToArray()
+            .Should()
+            .Equal(
+                new[]
+                {
+                    "canAttack is no whole number, stand-in True used",
+                    "fireball is no single value, left out",
+                    "maxHealth is no number, stand-in 0 used",
+                }
+            );
+        r.Plan.Reports.All(g => g.Count == 1).Should().BeTrue();
         var profile = ProfileOf(r);
-        Assert.AreEqual((0f, 100f, 120f), (profile.MaxHealth, profile.CrewCost, profile.MaximumCrew));
-        Assert.AreEqual(1.5f, profile.Race.BoardingStrength);
+        ((profile.MaxHealth, profile.CrewCost, profile.MaximumCrew)).Should().Be((0f, 100f, 120f));
+        profile.Race.BoardingStrength.Should().Be(1.5f);
     }
 
     static readonly string[] AvoidanceAndTransporterKeys =
@@ -1222,10 +1225,10 @@ public class CombatPlanTests
                 var r = WithConstants(ConstantsLine(name, line));
                 var label = $"{name}: {line}";
                 var gap = r.Plan.Reports.Single(g => g.Cause.Contains("game constant"));
-                StringAssert.Contains(gap.Cause, $"game constant {name} missing or no number", label);
-                Assert.AreEqual(1, gap.Count, label);
+                gap.Cause.Should().Contain($"game constant {name} missing or no number", label);
+                gap.Count.Should().Be(1, label);
                 var (actual, expected) = KeyValueAndDefault(r.Plan, name);
-                Assert.AreEqual(expected, actual, label);
+                actual.Should().Be(expected, label);
             }
         }
 
@@ -1236,8 +1239,8 @@ public class CombatPlanTests
         }
 
         var none = WithConstants(all).Plan;
-        Assert.AreEqual(AvoidanceKeys.Game, none.Avoidance);
-        Assert.AreEqual(TransporterValues.Stock, none.Transporter);
+        none.Avoidance.Should().Be(AvoidanceKeys.Game);
+        none.Transporter.Should().Be(TransporterValues.Stock);
     }
 
     [TestMethod]
@@ -1247,10 +1250,10 @@ public class CombatPlanTests
         {
             var r = WithConstants(ConstantsLine(name, $"float {name} = 1e39;"));
             var gap = r.Plan.Reports.Single(g => g.Cause.Contains("game constant"));
-            StringAssert.Contains(gap.Cause, $"game constant {name} is no finite number", name);
-            Assert.AreEqual(1, gap.Count, name);
+            gap.Cause.Should().Contain($"game constant {name} is no finite number", name);
+            gap.Count.Should().Be(1, name);
             var (actual, expected) = KeyValueAndDefault(r.Plan, name);
-            Assert.AreEqual(expected, actual, name);
+            actual.Should().Be(expected, name);
         }
     }
 
@@ -1261,8 +1264,8 @@ public class CombatPlanTests
     public void ACrewPoolCapThatIsMissingTextOrNotFiniteTakesTheDefaultWithoutAGap(string line)
     {
         var r = WithConstants(ConstantsLine("cfgMaxCrew", line));
-        Assert.AreEqual(CombatWorld.DefaultCrewPoolCap, r.Plan.CrewPoolCap);
-        Assert.AreEqual(0, r.Plan.Reports.Count);
+        r.Plan.CrewPoolCap.Should().Be(CombatWorld.DefaultCrewPoolCap);
+        r.Plan.Reports.Count.Should().Be(0);
     }
 
     [TestMethod]
@@ -1273,19 +1276,19 @@ public class CombatPlanTests
     public void ATransporterMaxOutsideTheWholeNumberRangeTakesTheStockValueAndIsReportedOnce(string line)
     {
         var r = WithConstants(ConstantsLine("TRANSPORTER_MAX", line));
-        Assert.AreEqual(5, r.Plan.Transporter.Max, line);
+        r.Plan.Transporter.Max.Should().Be(5, line);
         var gap = r.Plan.Reports.Single();
-        Assert.AreEqual("game constant TRANSPORTER_MAX is no whole number in range, stand-in 5 used", gap.Cause, line);
-        Assert.AreEqual(1, gap.Count, line);
+        gap.Cause.Should().Be("game constant TRANSPORTER_MAX is no whole number in range, stand-in 5 used", line);
+        gap.Count.Should().Be(1, line);
     }
 
     [TestMethod]
     public void ATransporterMaxThatIsNoFiniteNumberGetsOnlyTheNoFiniteNumberGap()
     {
         var r = WithConstants(ConstantsLine("TRANSPORTER_MAX", "#define TRANSPORTER_MAX 1e400"));
-        Assert.AreEqual(5, r.Plan.Transporter.Max);
+        r.Plan.Transporter.Max.Should().Be(5);
         var gap = r.Plan.Reports.Single();
-        StringAssert.Contains(gap.Cause, "game constant TRANSPORTER_MAX is no finite number");
+        gap.Cause.Should().Contain("game constant TRANSPORTER_MAX is no finite number");
     }
 
     [TestMethod]
@@ -1294,8 +1297,8 @@ public class CombatPlanTests
     public void ATransporterMaxInTheWholeNumberRangeIsReadAndTruncated(string line, int expected)
     {
         var r = WithConstants(ConstantsLine("TRANSPORTER_MAX", line));
-        Assert.AreEqual(expected, r.Plan.Transporter.Max, line);
-        Assert.AreEqual(0, r.Plan.Reports.Count, line);
+        r.Plan.Transporter.Max.Should().Be(expected, line);
+        r.Plan.Reports.Count.Should().Be(0, line);
     }
 
     [TestMethod]
@@ -1314,10 +1317,10 @@ public class CombatPlanTests
                 )
             )
             : OneShip("weapon1 = \"hold\"\r\n", ("hold", weapon), ("holdo", HoldOrd));
-        Assert.AreEqual(0, ProfileOf(r).SpecialWeapons.Single().Slot);
+        ProfileOf(r).SpecialWeapons.Single().Slot.Should().Be(0);
         var gap = r.Plan.Reports.Single();
-        Assert.AreEqual("buttonSlot is no whole number in range, stand-in 0 used", gap.Cause);
-        CollectionAssert.AreEqual(new[] { "hold" }, gap.Names.ToArray());
+        gap.Cause.Should().Be("buttonSlot is no whole number in range, stand-in 0 used");
+        gap.Names.ToArray().Should().Equal(new[] { "hold" });
     }
 
     [TestMethod]
@@ -1336,10 +1339,10 @@ public class CombatPlanTests
                 )
             )
             : OneShip("weapon1 = \"hold\"\r\n", ("hold", weapon), ("holdo", HoldOrd));
-        Assert.AreEqual(0, ProfileOf(r).SpecialWeapons.Single().Slot);
+        ProfileOf(r).SpecialWeapons.Single().Slot.Should().Be(0);
         var gap = r.Plan.Reports.Single();
-        Assert.AreEqual("buttonSlot is no whole number, stand-in 0 used", gap.Cause);
-        CollectionAssert.AreEqual(new[] { "hold" }, gap.Names.ToArray());
+        gap.Cause.Should().Be("buttonSlot is no whole number, stand-in 0 used");
+        gap.Names.ToArray().Should().Equal(new[] { "hold" });
     }
 
     [TestMethod]
@@ -1351,11 +1354,11 @@ public class CombatPlanTests
             ("nolabel", Beam.Replace("classLabel = \"cannon\"\r\n", "")),
             ("noord", Beam.Replace("ordName = \"beamo\"\r\n", ""))
         );
-        Assert.AreEqual(3, ProfileOf(r).Weapons.Single().Slot);
+        ProfileOf(r).Weapons.Single().Slot.Should().Be(3);
         var label = r.Plan.Reports.Single(g => g.Cause == "classLabel missing, weapon left out");
-        CollectionAssert.AreEqual(new[] { "nolabel" }, label.Names.ToArray());
+        label.Names.ToArray().Should().Equal(new[] { "nolabel" });
         var ord = r.Plan.Reports.Single(g => g.Cause == "ordName missing, weapon left out");
-        CollectionAssert.AreEqual(new[] { "noord" }, ord.Names.ToArray());
+        ord.Names.ToArray().Should().Equal(new[] { "noord" });
     }
 
     [TestMethod]
@@ -1367,11 +1370,10 @@ public class CombatPlanTests
             ("RTS_CFG.h", Constants)
         );
         var gap = r.Plan.Reports.Single();
-        Assert.AreEqual("race missing, stand-in race values used", gap.Cause);
-        CollectionAssert.AreEqual(new[] { "s" }, gap.Names.ToArray());
-        Assert.AreEqual(
-            (0.5f, 0.25f, 1f),
-            (ProfileOf(r).Race.CrewYellowStatus, ProfileOf(r).Race.CrewRedStatus, ProfileOf(r).Race.BoardingStrength)
-        );
+        gap.Cause.Should().Be("race missing, stand-in race values used");
+        gap.Names.ToArray().Should().Equal(new[] { "s" });
+        ((ProfileOf(r).Race.CrewYellowStatus, ProfileOf(r).Race.CrewRedStatus, ProfileOf(r).Race.BoardingStrength))
+            .Should()
+            .Be((0.5f, 0.25f, 1f));
     }
 }

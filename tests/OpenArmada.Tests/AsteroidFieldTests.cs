@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
+using AwesomeAssertions;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using OpenArmada.Assets;
 using OpenArmada.Formats;
@@ -49,9 +50,9 @@ public class AsteroidFieldTests
     public void TheRockCountLiesInTheRangeAndReachesBothEnds()
     {
         var counts = Enumerable.Range(0, 300).Select(s => Field((uint)s).Rocks(5).Count).ToList();
-        Assert.IsTrue(counts.All(c => c is >= 2 and <= 9));
-        Assert.AreEqual(2, counts.Min());
-        Assert.AreEqual(9, counts.Max());
+        counts.All(c => c is >= 2 and <= 9).Should().BeTrue();
+        counts.Min().Should().Be(2);
+        counts.Max().Should().Be(9);
     }
 
     [TestMethod]
@@ -66,7 +67,9 @@ public class AsteroidFieldTests
                 foreach (var t in new[] { 0.0, 3.7 })
                 {
                     var d = rock.Pose(t).Position - new Vector3(10, 20, 30);
-                    Assert.IsTrue(d.X * d.X / (r * r) + d.Y * d.Y / (r * r * 0.25f) + d.Z * d.Z / (r * r) <= 1.0001f);
+                    (d.X * d.X / (r * r) + d.Y * d.Y / (r * r * 0.25f) + d.Z * d.Z / (r * r) <= 1.0001f)
+                        .Should()
+                        .BeTrue();
                 }
             }
         }
@@ -77,8 +80,8 @@ public class AsteroidFieldTests
     {
         const float extent = 10;
         var (min, max) = Field(1, 2, 9, 3).DrawBox(extent);
-        Assert.IsTrue(min.X <= 10 - extent && min.Y <= 20 - extent && min.Z <= 30 - extent);
-        Assert.IsTrue(max.X >= 10 + extent && max.Y >= 20 + extent && max.Z >= 30 + extent);
+        (min.X <= 10 - extent && min.Y <= 20 - extent && min.Z <= 30 - extent).Should().BeTrue();
+        (max.X >= 10 + extent && max.Y >= 20 + extent && max.Z >= 30 + extent).Should().BeTrue();
     }
 
     [TestMethod]
@@ -92,9 +95,9 @@ public class AsteroidFieldTests
             foreach (var t in new[] { 0.0, 1.3, 7.9, 25.0 })
             {
                 var p = rock.Pose(t).Position;
-                Assert.IsTrue(
-                    p.X >= min.X && p.Y >= min.Y && p.Z >= min.Z && p.X <= max.X && p.Y <= max.Y && p.Z <= max.Z
-                );
+                (p.X >= min.X && p.Y >= min.Y && p.Z >= min.Z && p.X <= max.X && p.Y <= max.Y && p.Z <= max.Z)
+                    .Should()
+                    .BeTrue();
             }
         }
     }
@@ -108,25 +111,29 @@ public class AsteroidFieldTests
             .Select(r => r.Model)
             .Distinct()
             .ToList();
-        CollectionAssert.AreEquivalent(Eight, models);
+        models.Should().BeEquivalentTo(Eight);
     }
 
     [TestMethod]
     public void TheSameValuesAndSeedGiveTheSameRocks()
     {
-        CollectionAssert.AreEqual(
-            Field(7).Rocks(5).Select(r => r.Pose(1)).ToList(),
-            Field(7).Rocks(5).Select(r => r.Pose(1)).ToList()
-        );
+        Field(7)
+            .Rocks(5)
+            .Select(r => r.Pose(1))
+            .ToList()
+            .Should()
+            .Equal(Field(7).Rocks(5).Select(r => r.Pose(1)).ToList());
     }
 
     [TestMethod]
     public void AnotherSeedGivesOtherRocks()
     {
-        CollectionAssert.AreNotEqual(
-            Field(7, 20, 30).Rocks(5).Select(r => r.Pose(0).Position).ToList(),
-            Field(8, 20, 30).Rocks(5).Select(r => r.Pose(0).Position).ToList()
-        );
+        Field(8, 20, 30)
+            .Rocks(5)
+            .Select(r => r.Pose(0).Position)
+            .ToList()
+            .Should()
+            .NotEqual(Field(7, 20, 30).Rocks(5).Select(r => r.Pose(0).Position).ToList());
     }
 
     [TestMethod]
@@ -146,8 +153,8 @@ public class AsteroidFieldTests
 
         var a = rock.Pose(Advance(0.5));
         var b = rock.Pose(Advance(0.125));
-        Assert.AreEqual(a.Position, b.Position);
-        Assert.AreEqual(a.Orientation, b.Orientation);
+        b.Position.Should().Be(a.Position);
+        b.Orientation.Should().Be(a.Orientation);
     }
 
     [TestMethod]
@@ -158,13 +165,13 @@ public class AsteroidFieldTests
         var (p0, q0) = rock.Pose(0);
         var (p1, q1) = rock.Pose(2);
         var center = new Vector3(10, 20, 30);
-        Assert.AreEqual((p0 - center).Y, (p1 - center).Y, 1e-3f);
+        (p1 - center).Y.Should().BeApproximately((p0 - center).Y, 1e-3f);
         var a0 = MathF.Atan2((p0 - center).Z, (p0 - center).X);
         var a1 = MathF.Atan2((p1 - center).Z, (p1 - center).X);
         var turned = MathF.Abs(MathF.IEEERemainder(a0 - a1, 2 * MathF.PI));
-        Assert.AreEqual(0.5f, turned, 1e-3f); // orbit 0.25 rad/s over 2 s
+        turned.Should().BeApproximately(0.5f, 1e-3f); // orbit 0.25 rad/s over 2 s
         var spun = 2 * MathF.Acos(MathF.Min(1, MathF.Abs(Quaternion.Dot(q0, q1))));
-        Assert.AreEqual(1f, spun, 1e-3f); // spin 0.5 rad/s over 2 s
+        spun.Should().BeApproximately(1f, 1e-3f); // spin 0.5 rad/s over 2 s
     }
 
     static BznBuilder.Obj Obj(string cls, uint handle) =>
@@ -225,9 +232,9 @@ public class AsteroidFieldTests
     {
         var (fields, reports, _) = Collect(MapOf("m", Obj("mafield", 1)), Good);
         var f = fields.Single();
-        Assert.AreEqual((3, 8, 400f, 0.5f, 0.25f), (f.Min, f.Max, f.Radius, f.RotationSpeed, f.OrbitingSpeed));
-        Assert.AreEqual(new Vector3(100, 0, -200), f.Center);
-        Assert.AreEqual(0, reports.Count);
+        ((f.Min, f.Max, f.Radius, f.RotationSpeed, f.OrbitingSpeed)).Should().Be((3, 8, 400f, 0.5f, 0.25f));
+        f.Center.Should().Be(new Vector3(100, 0, -200));
+        reports.Count.Should().Be(0);
     }
 
     [TestMethod]
@@ -235,8 +242,8 @@ public class AsteroidFieldTests
     {
         var a = Collect(MapOf("m", Obj("mafield", 1), Obj("mafield", 2)), Good).Fields;
         var b = Collect(MapOf("m", Obj("mafield", 1), Obj("mafield", 2)), Good).Fields;
-        Assert.AreNotEqual(a[0].Seed, a[1].Seed);
-        CollectionAssert.AreEqual(a.Select(f => f.Seed).ToList(), b.Select(f => f.Seed).ToList());
+        a[1].Seed.Should().NotBe(a[0].Seed);
+        b.Select(f => f.Seed).ToList().Should().Equal(a.Select(f => f.Seed).ToList());
     }
 
     [TestMethod]
@@ -244,11 +251,11 @@ public class AsteroidFieldTests
     {
         var map = MapOf("m", Obj("mafield", 1), Obj("mafield", 2));
         var (fields, reports, _) = Collect(map, Good.Replace("minAsteroids = 3", "minAsteroids = 9"));
-        Assert.AreEqual(0, fields.Count);
-        Assert.AreEqual(2, reports.Single().Count);
+        fields.Count.Should().Be(0);
+        reports.Single().Count.Should().Be(2);
         (fields, reports, _) = Collect(map, Good.Replace("fieldRadius = 400", "fieldRadius = 0"));
-        Assert.AreEqual(0, fields.Count);
-        Assert.AreEqual(2, reports.Single().Count);
+        fields.Count.Should().Be(0);
+        reports.Single().Count.Should().Be(2);
     }
 
     [TestMethod]
@@ -258,9 +265,9 @@ public class AsteroidFieldTests
             MapOf("m", Obj("mafield", 1), Obj("mafield", 2)),
             Good.Replace("orbitingSpeed = 0.25", "")
         );
-        Assert.AreEqual(0, fields.Count);
-        Assert.AreEqual(2, reports.Single().Count);
-        StringAssert.Contains(reports.Single().Text, "orbitingSpeed");
+        fields.Count.Should().Be(0);
+        reports.Single().Count.Should().Be(2);
+        reports.Single().Text.Should().Contain("orbitingSpeed");
     }
 
     [TestMethod]
@@ -271,9 +278,9 @@ public class AsteroidFieldTests
             Good,
             m => Eight.Contains(m) && m != "master3"
         );
-        CollectionAssert.DoesNotContain(fields.Single().Models.ToList(), "master3");
-        Assert.AreEqual(7, fields.Single().Models.Count);
-        CollectionAssert.AreEqual(new[] { "master3" }, reports.Single().Names.ToArray());
+        fields.Single().Models.ToList().Should().NotContain("master3");
+        fields.Single().Models.Count.Should().Be(7);
+        reports.Single().Names.ToArray().Should().Equal(new[] { "master3" });
     }
 
     [TestMethod]
@@ -284,24 +291,24 @@ public class AsteroidFieldTests
             Good,
             m => Eight.Contains(m) && m != "master3" && m != "master4"
         );
-        Assert.AreEqual(3, reports.Single().Count);
-        CollectionAssert.AreEqual(new[] { "master3", "master4" }, reports.Single().Names.ToArray());
+        reports.Single().Count.Should().Be(3);
+        reports.Single().Names.ToArray().Should().Equal(new[] { "master3", "master4" });
     }
 
     [TestMethod]
     public void AFieldWithNoModelLeftIsReportedWithACountAndSkipped()
     {
         var (fields, reports, _) = Collect(MapOf("m", Obj("mafield", 1), Obj("mafield", 2)), Good, _ => false);
-        Assert.AreEqual(0, fields.Count);
+        fields.Count.Should().Be(0);
         var noModel = reports.Single(r => r.Cause.StartsWith("no asteroid model left"));
-        Assert.AreEqual(2, noModel.Count);
+        noModel.Count.Should().Be(2);
     }
 
     [TestMethod]
     public void AFieldPushesByItsRadiusAroundItsMirroredCenter()
     {
         var (_, _, obstacles) = Collect(MapOf("m", Obj("mafield", 1)), Good);
-        Assert.AreEqual(new Obstacle(new Vector3(100, 0, -200), 400, true), obstacles.Single());
+        obstacles.Single().Should().Be(new Obstacle(new Vector3(100, 0, -200), 400, true));
     }
 
     [TestMethod]
@@ -309,10 +316,10 @@ public class AsteroidFieldTests
     {
         float Read(string keys) =>
             Collect(MapOf("m", Obj("mafield", 1)), Good + keys).Obstacles.Single().CollisionRadius;
-        Assert.AreEqual(35f, Read("\ncollisionRadius = 35"));
-        Assert.AreEqual(0f, Read(""));
-        Assert.AreEqual(0f, Read("\ncollisionRadius = -4"));
-        Assert.AreEqual(0f, Read("\ncollisionRadius = wide"));
+        Read("\ncollisionRadius = 35").Should().Be(35f);
+        Read("").Should().Be(0f);
+        Read("\ncollisionRadius = -4").Should().Be(0f);
+        Read("\ncollisionRadius = wide").Should().Be(0f);
     }
 
     [TestMethod]
@@ -323,27 +330,23 @@ public class AsteroidFieldTests
                 .Reports.Where(r => r.Cause.Contains("collisionRadius"))
                 .ToList();
         var bad = Reports("\ncollisionRadius = wide").Single();
-        Assert.AreEqual(2, bad.Count, "both fields of the class");
+        bad.Count.Should().Be(2, "both fields of the class");
         foreach (var value in new[] { "1e40", "NaN", "Infinity" })
         {
-            Assert.AreEqual(
-                2,
-                Reports($"\ncollisionRadius = {value}").Single().Count,
-                $"{value}: reported once per cause"
-            );
+            Reports($"\ncollisionRadius = {value}").Single().Count.Should().Be(2, $"{value}: reported once per cause");
         }
 
-        Assert.AreEqual(0, Reports("").Count, "missing");
-        Assert.AreEqual(0, Reports("\ncollisionRadius = -4").Count, "not above 0");
+        Reports("").Count.Should().Be(0, "missing");
+        Reports("\ncollisionRadius = -4").Count.Should().Be(0, "not above 0");
     }
 
     [TestMethod]
     public void AFieldWhoseRocksCannotBeDrawnStillPushesByItsRadius()
     {
         var (fields, reports, obstacles) = Collect(MapOf("m", Obj("mafield", 1)), Good, _ => false);
-        Assert.AreEqual(0, fields.Count);
-        Assert.AreEqual(1, reports.Count(r => r.Cause.StartsWith("no asteroid model left")));
-        Assert.AreEqual(400f, obstacles.Single().Radius);
+        fields.Count.Should().Be(0);
+        reports.Count(r => r.Cause.StartsWith("no asteroid model left")).Should().Be(1);
+        obstacles.Single().Radius.Should().Be(400f);
     }
 
     [TestMethod]
@@ -359,10 +362,10 @@ public class AsteroidFieldTests
             MapOf("m", Obj("mafield", 1), Obj("mafield", 2)),
             Good.Replace(from, to)
         );
-        Assert.AreEqual(0, fields.Count);
-        Assert.AreEqual(0, obstacles.Count);
-        Assert.AreEqual(1, reports.Count);
-        Assert.AreEqual(2, reports.Single().Count);
+        fields.Count.Should().Be(0);
+        obstacles.Count.Should().Be(0);
+        reports.Count.Should().Be(1);
+        reports.Single().Count.Should().Be(2);
     }
 
     [TestMethod]
@@ -372,9 +375,9 @@ public class AsteroidFieldTests
             MapOf("m", Obj("mafield", 1)),
             Good.Replace("orbitingSpeed = 0.25", "")
         );
-        Assert.AreEqual(0, fields.Count);
-        Assert.AreEqual(1, reports.Count);
-        Assert.AreEqual(400f, obstacles.Single().Radius);
+        fields.Count.Should().Be(0);
+        reports.Count.Should().Be(1);
+        obstacles.Single().Radius.Should().Be(400f);
     }
 
     [TestMethod]
@@ -385,9 +388,9 @@ public class AsteroidFieldTests
     public void AFieldWithANegativeOrHugeCountIsReportedWithACountAndSkipped(string from, string to)
     {
         var (fields, reports, _) = Collect(MapOf("m", Obj("mafield", 1), Obj("mafield", 2)), Good.Replace(from, to));
-        Assert.AreEqual(0, fields.Count);
-        Assert.AreEqual(2, reports.Single().Count);
-        StringAssert.Contains(reports.Single().Cause, "count");
+        fields.Count.Should().Be(0);
+        reports.Single().Count.Should().Be(2);
+        reports.Single().Cause.Should().Contain("count");
     }
 
     static uint SeedUnder(string path, string description)
@@ -420,12 +423,12 @@ public class AsteroidFieldTests
     [TestMethod]
     public void TheSeedDoesNotDependOnTheSpellingOfTheMapPath()
     {
-        Assert.AreEqual(SeedUnder("bzn/4mama.bzn", "m"), SeedUnder("BZN/4MAMA.BZN", "m"));
+        SeedUnder("BZN/4MAMA.BZN", "m").Should().Be(SeedUnder("bzn/4mama.bzn", "m"));
     }
 
     [TestMethod]
     public void TheSeedFollowsTheMapContent()
     {
-        Assert.AreNotEqual(SeedUnder("bzn/t.bzn", "one"), SeedUnder("bzn/t.bzn", "two"));
+        SeedUnder("bzn/t.bzn", "two").Should().NotBe(SeedUnder("bzn/t.bzn", "one"));
     }
 }

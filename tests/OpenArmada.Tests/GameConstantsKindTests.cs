@@ -1,4 +1,5 @@
 using System.Linq;
+using AwesomeAssertions;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using OpenArmada.Assets;
 using OpenArmada.Formats;
@@ -24,16 +25,16 @@ public class GameConstantsKindTests
             ("ART_CFG.h", "float B = 2.0;\n"),
             ("misc/aipdef.h", "x")
         );
-        CollectionAssert.Contains(AssetKind.Discover().Select(k => k.Name).ToArray(), GameConstantsKind.KindName);
-        CollectionAssert.AreEqual(new[] { "RTS_CFG.h" }, new GameConstantsKind().Enumerate(files).ToArray());
+        AssetKind.Discover().Select(k => k.Name).ToArray().Should().Contain(GameConstantsKind.KindName);
+        new GameConstantsKind().Enumerate(files).ToArray().Should().Equal(new[] { "RTS_CFG.h" });
     }
 
     [TestMethod]
     public void LoadReadsTheOverrideCopyWhenOneWins()
     {
         var files = Install(("RTS_CFG.h", "float A = 1.0;\n"), ("addon/RTS_CFG.h", "float A = 5.0;\n"));
-        Assert.IsTrue(GameConstantsKind.Of(files).TryNumber("A", out var a, out _));
-        Assert.AreEqual(5.0, a);
+        GameConstantsKind.Of(files).TryNumber("A", out var a, out _).Should().BeTrue();
+        a.Should().Be(5.0);
     }
 
     [TestMethod]
@@ -41,32 +42,34 @@ public class GameConstantsKindTests
     {
         var zix = "000001\n0 d:\\x x 'Disc\n----\nDIR: misc\n----\n1 RTS_CFG.h\n";
         var files = Install(("startrek.zix", zix), ("misc/RTS_CFG.h", "float A = 7.0;\n"));
-        CollectionAssert.AreEqual(new[] { "RTS_CFG.h" }, new GameConstantsKind().Enumerate(files).ToArray());
-        Assert.IsTrue(GameConstantsKind.Of(files).TryNumber("A", out var a, out _));
-        Assert.AreEqual(7.0, a);
+        new GameConstantsKind().Enumerate(files).ToArray().Should().Equal(new[] { "RTS_CFG.h" });
+        GameConstantsKind.Of(files).TryNumber("A", out var a, out _).Should().BeTrue();
+        a.Should().Be(7.0);
     }
 
     [TestMethod]
     public void AnOverrideCopyAloneIsListed()
     {
         var files = Install(("addon/RTS_CFG.h", "float A = 5.0;\n"));
-        CollectionAssert.AreEqual(new[] { "RTS_CFG.h" }, new GameConstantsKind().Enumerate(files).ToArray());
+        new GameConstantsKind().Enumerate(files).ToArray().Should().Equal(new[] { "RTS_CFG.h" });
     }
 
     [TestMethod]
     public void CheckReturnsTheNotes()
     {
         var files = Install(("RTS_CFG.h", "junk\n"));
-        StringAssert.StartsWith(new GameConstantsKind().Check(files, "RTS_CFG.h").Single(), "RTS_CFG.h:1:");
+        new GameConstantsKind().Check(files, "RTS_CFG.h").Single().Should().StartWith("RTS_CFG.h:1:");
     }
 
     [TestMethod]
     public void AnEmptyFileFailsTheCheckWithTheFileName()
     {
         var files = Install(("RTS_CFG.h", ""));
-        var e = Assert.ThrowsExactly<System.IO.InvalidDataException>(() =>
-            new GameConstantsKind().Check(files, "RTS_CFG.h")
-        );
-        StringAssert.Contains(e.Message, "RTS_CFG.h");
+        var e = FluentActions
+            .Invoking(() => new GameConstantsKind().Check(files, "RTS_CFG.h"))
+            .Should()
+            .ThrowExactly<System.IO.InvalidDataException>()
+            .Which;
+        e.Message.Should().Contain("RTS_CFG.h");
     }
 }

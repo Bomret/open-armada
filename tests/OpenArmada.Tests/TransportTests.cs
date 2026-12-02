@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
+using AwesomeAssertions;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using OpenArmada.Sandbox;
 using static OpenArmada.Tests.CombatFixtures;
@@ -92,8 +93,8 @@ public class TransportTests
             new Spec("ten", 1, 0, Crew: 10),
             new Spec("t", 2, 100)
         );
-        Assert.IsFalse(world.Transport(u["nine"], u["t"]));
-        Assert.IsTrue(world.Transport(u["ten"], u["t"]));
+        world.Transport(u["nine"], u["t"]).Should().BeFalse();
+        world.Transport(u["ten"], u["t"]).Should().BeTrue();
     }
 
     [TestMethod]
@@ -104,11 +105,11 @@ public class TransportTests
             new Spec("s", 1, 0, Crew: 10),
             new Spec("t", 2, 100)
         );
-        Assert.IsTrue(world.Transport(u["s"], u["t"]));
+        world.Transport(u["s"], u["t"]).Should().BeTrue();
         var events = Run(world, 2);
-        Assert.AreEqual(0, events.OfType<PartySent>().Count());
-        Assert.AreEqual(0, events.OfType<TransportStarted>().Count());
-        Assert.AreEqual(1, events.OfType<TransportOrdered>().Count(), "the order's voice line plays");
+        events.OfType<PartySent>().Count().Should().Be(0);
+        events.OfType<TransportStarted>().Count().Should().Be(0);
+        events.OfType<TransportOrdered>().Count().Should().Be(1, "the order's voice line plays");
     }
 
     [TestMethod]
@@ -126,7 +127,7 @@ public class TransportTests
         );
         foreach (var t in new[] { "hostile", "derelictOther", "derelictOwn", "derelictNeutral", "own", "neutral" })
         {
-            Assert.IsTrue(world.Transport(u["s"], u[t]), t);
+            world.Transport(u["s"], u[t]).Should().BeTrue(t);
         }
     }
 
@@ -139,9 +140,9 @@ public class TransportTests
             new Spec("full", 1, 100, Crew: 100, Max: 100),
             new Spec("noCrew", 2, 100, Crew: 0, Max: 0)
         );
-        Assert.IsFalse(world.Transport(u["s"], u["full"]));
-        Assert.IsFalse(world.Transport(u["s"], u["noCrew"]));
-        Assert.IsFalse(world.Transport(u["s"], u["s"]));
+        world.Transport(u["s"], u["full"]).Should().BeFalse();
+        world.Transport(u["s"], u["noCrew"]).Should().BeFalse();
+        world.Transport(u["s"], u["s"]).Should().BeFalse();
     }
 
     [TestMethod]
@@ -149,7 +150,7 @@ public class TransportTests
     {
         var (world, u) = Build(null, new Spec("s", 1, 0), new Spec("t", 2, 100));
         world.State(u["t"])!.Dying = true;
-        Assert.IsFalse(world.Transport(u["s"], u["t"]));
+        world.Transport(u["s"], u["t"]).Should().BeFalse();
     }
 
     [TestMethod]
@@ -157,30 +158,30 @@ public class TransportTests
     {
         var (world, u) = Build(null, new Spec("s", 1, 0), new Spec("t", 2, 100, Shields: 100));
         var (s, t) = (world.State(u["s"])!, world.State(u["t"])!);
-        Assert.IsFalse(CombatRules.TransportOrderOk(s, t));
+        CombatRules.TransportOrderOk(s, t).Should().BeFalse();
         t.Shields = 0.01;
-        Assert.IsTrue(CombatRules.TransportOrderOk(s, t));
+        CombatRules.TransportOrderOk(s, t).Should().BeTrue();
         t.Shields = 0.011;
-        Assert.IsFalse(CombatRules.TransportOrderOk(s, t));
+        CombatRules.TransportOrderOk(s, t).Should().BeFalse();
     }
 
     [TestMethod]
     public void AClickOnAShieldedHostileGivesNoOrderAndChangesNoUnit()
     {
         var (world, u) = Build(null, new Spec("s", 1, 0), new Spec("t", 2, 100, Shields: 100));
-        Assert.IsFalse(world.Transport(u["s"], u["t"]));
+        world.Transport(u["s"], u["t"]).Should().BeFalse();
         var events = world.Step(Tick);
-        Assert.AreEqual(0, events.OfType<TransportStarted>().Count());
-        Assert.AreEqual(0, events.OfType<TransportOrdered>().Count());
-        Assert.IsFalse(world.State(u["s"])!.Transporting);
-        Assert.AreEqual(0, world.State(u["t"])!.BoardedBy.Count);
+        events.OfType<TransportStarted>().Count().Should().Be(0);
+        events.OfType<TransportOrdered>().Count().Should().Be(0);
+        world.State(u["s"])!.Transporting.Should().BeFalse();
+        world.State(u["t"])!.BoardedBy.Count.Should().Be(0);
     }
 
     [TestMethod]
     public void TheOrderAcceptsAShieldedDerelict()
     {
         var (world, u) = Build(null, new Spec("s", 1, 0), new Spec("t", 2, 100, Crew: 0, Shields: 100));
-        Assert.IsTrue(world.Transport(u["s"], u["t"]));
+        world.Transport(u["s"], u["t"]).Should().BeTrue();
     }
 
     // --- the cycle ---
@@ -208,8 +209,8 @@ public class TransportTests
     {
         var (world, u) = Build(null, new Spec("s", 1, 0), new Spec("t", 1, 100, Crew: 10));
         world.Transport(u["s"], u["t"]);
-        CollectionAssert.AreEqual(new[] { 1, 51, 101 }, SendTicks(world, 120));
-        Assert.AreEqual(85, CrewOf(world, u["s"]));
+        SendTicks(world, 120).Should().Equal(new[] { 1, 51, 101 });
+        CrewOf(world, u["s"]).Should().Be(85);
     }
 
     [TestMethod]
@@ -218,9 +219,9 @@ public class TransportTests
         var (world, u) = Build(null, new Spec("s", 1, 0), new Spec("t", 1, 100, Crew: 10));
         world.Transport(u["s"], u["t"]);
         world.Step(Tick);
-        Assert.AreEqual(10, CrewOf(world, u["t"]));
+        CrewOf(world, u["t"]).Should().Be(10);
         world.Step(Tick);
-        Assert.AreEqual(15, CrewOf(world, u["t"]));
+        CrewOf(world, u["t"]).Should().Be(15);
     }
 
     [TestMethod]
@@ -233,10 +234,10 @@ public class TransportTests
         );
         world.Transport(u["s"], u["t"]);
         Run(world, 1.0 - Tick); // 49 ticks: the party sent in tick 1 is still in flight
-        Assert.AreEqual(10, CrewOf(world, u["t"]));
+        CrewOf(world, u["t"]).Should().Be(10);
         var events = Run(world, 2 * Tick); // ticks 50 and 51: it lands in tick 51
-        Assert.AreEqual(1, events.OfType<BoardingFight>().Count());
-        Assert.AreEqual(5, CrewOf(world, u["t"]));
+        events.OfType<BoardingFight>().Count().Should().Be(1);
+        CrewOf(world, u["t"]).Should().Be(5);
     }
 
     [TestMethod]
@@ -254,8 +255,8 @@ public class TransportTests
             return [CrewOf(world, u["s"]), CrewOf(world, u["t"])];
         }
 
-        CollectionAssert.AreEqual(Crews(60), Crews(30));
-        Assert.AreEqual(85, Crews(60)[0]); // parties in ticks 1, 51, and 101 of 125
+        Crews(30).Should().Equal(Crews(60));
+        Crews(60)[0].Should().Be(85); // parties in ticks 1, 51, and 101 of 125
     }
 
     [TestMethod]
@@ -271,11 +272,11 @@ public class TransportTests
         );
         foreach (var source in new[] { "armed", "ship", "station" })
         {
-            Assert.IsTrue(world.Transport(u[source], u["t"]), source);
+            world.Transport(u[source], u["t"]).Should().BeTrue(source);
         }
 
-        Assert.IsTrue(world.Transport(u["station"], u["shipTarget"]));
-        Assert.AreEqual(3, Run(world, Tick).OfType<PartySent>().Count());
+        world.Transport(u["station"], u["shipTarget"]).Should().BeTrue();
+        Run(world, Tick).OfType<PartySent>().Count().Should().Be(3);
     }
 
     // --- the fight ---
@@ -286,8 +287,8 @@ public class TransportTests
         var (world, u) = Build(null, new Spec("s", 1, 0), new Spec("t", 2, 100, Crew: 10));
         world.Transport(u["s"], u["t"]);
         Run(world, 1.02);
-        Assert.AreEqual(5, CrewOf(world, u["t"]));
-        Assert.AreEqual(2, world.State(u["t"])!.Team);
+        CrewOf(world, u["t"]).Should().Be(5);
+        world.State(u["t"])!.Team.Should().Be(2);
     }
 
     [TestMethod]
@@ -298,10 +299,10 @@ public class TransportTests
         world.Transport(u["s"], u["t"]);
         var events = Run(world, 1.02);
         var target = world.State(u["t"])!;
-        Assert.AreEqual(0, events.OfType<UnitCaptured>().Count());
-        Assert.AreEqual(2, target.Team);
-        Assert.IsTrue(target.Derelict);
-        Assert.AreEqual(0, target.Crew);
+        events.OfType<UnitCaptured>().Count().Should().Be(0);
+        target.Team.Should().Be(2);
+        target.Derelict.Should().BeTrue();
+        target.Crew.Should().Be(0);
     }
 
     [TestMethod]
@@ -312,11 +313,11 @@ public class TransportTests
         world.Transport(u["s"], u["t"]);
         var events = Run(world, 1.02);
         var target = world.State(u["t"])!;
-        Assert.AreEqual(1, events.OfType<UnitCaptured>().Count(e => e.Unit == u["t"] && e.Team == 1));
-        Assert.AreEqual(1, target.Team);
-        Assert.AreSame(Strong, target.Race);
-        Assert.AreEqual(3, target.Crew);
-        Assert.IsFalse(target.Derelict);
+        events.OfType<UnitCaptured>().Count(e => e.Unit == u["t"] && e.Team == 1).Should().Be(1);
+        target.Team.Should().Be(1);
+        target.Race.Should().BeSameAs(Strong);
+        target.Crew.Should().Be(3);
+        target.Derelict.Should().BeFalse();
     }
 
     [TestMethod]
@@ -327,8 +328,8 @@ public class TransportTests
         world.Transport(u["s"], u["t"]);
         Run(world, 1.02);
         var target = world.State(u["t"])!;
-        Assert.AreEqual(1, target.Team);
-        Assert.AreEqual(1, target.Crew);
+        target.Team.Should().Be(1);
+        target.Crew.Should().Be(1);
     }
 
     [TestMethod]
@@ -337,7 +338,7 @@ public class TransportTests
         var (world, u) = Build(null, new Spec("s", 1, 0, Race: Strong), new Spec("t", 2, 100, Crew: 1, Max: 2));
         world.Transport(u["s"], u["t"]);
         Run(world, 1.02);
-        Assert.AreEqual(2, world.State(u["t"])!.Crew);
+        world.State(u["t"])!.Crew.Should().Be(2);
     }
 
     [TestMethod]
@@ -348,9 +349,9 @@ public class TransportTests
         world.Transport(u["s"], u["t"]);
         Run(world, 1.02);
         var target = world.State(u["t"])!;
-        Assert.AreEqual(1, target.Team);
-        Assert.IsTrue(target.Derelict);
-        Assert.AreEqual(0, target.Crew);
+        target.Team.Should().Be(1);
+        target.Derelict.Should().BeTrue();
+        target.Crew.Should().Be(0);
     }
 
     [TestMethod]
@@ -369,9 +370,9 @@ public class TransportTests
         world.Step(Tick);
         world.Transport(u["t"], u["v"]); // sends in tick 2, not in tick 51
         Run(world, 50 * Tick);
-        Assert.AreEqual(1, target.Team);
-        Assert.AreEqual(AlertStance.Yellow, target.Alert);
-        Assert.IsTrue(target.Transporting);
+        target.Team.Should().Be(1);
+        target.Alert.Should().Be(AlertStance.Yellow);
+        target.Transporting.Should().BeTrue();
     }
 
     [TestMethod]
@@ -386,11 +387,13 @@ public class TransportTests
         world.State(u["t"])!.Shields = 0; // the shields are down, so the transport may start
         world.Transport(u["s"], u["t"]);
         var before = Run(world, 1.0);
-        Assert.AreEqual(0, before.OfType<ShotFired>().Count(e => e.Shot.Target.Unit == u["t"]));
+        before.OfType<ShotFired>().Count(e => e.Shot.Target.Unit == u["t"]).Should().Be(0);
         var after = Run(world, 0.5);
-        Assert.IsTrue(
-            after.OfType<ShotFired>().Any(e => e.Shot.Shooter.Unit == u["mate"] && e.Shot.Target.Unit == u["t"])
-        );
+        after
+            .OfType<ShotFired>()
+            .Any(e => e.Shot.Shooter.Unit == u["mate"] && e.Shot.Target.Unit == u["t"])
+            .Should()
+            .BeTrue();
     }
 
     // --- derelicts and friendly targets ---
@@ -402,12 +405,12 @@ public class TransportTests
         world.Transport(u["s"], u["t"]);
         var events = Run(world, 1.02);
         var target = world.State(u["t"])!;
-        Assert.AreEqual(1, events.OfType<UnitCaptured>().Count());
-        Assert.AreEqual(0, events.OfType<BoardingFight>().Count());
-        Assert.AreEqual(1, target.Team);
-        Assert.AreSame(Strong, target.Race);
-        Assert.AreEqual(5, target.Crew);
-        Assert.IsFalse(target.Derelict);
+        events.OfType<UnitCaptured>().Count().Should().Be(1);
+        events.OfType<BoardingFight>().Count().Should().Be(0);
+        target.Team.Should().Be(1);
+        target.Race.Should().BeSameAs(Strong);
+        target.Crew.Should().Be(5);
+        target.Derelict.Should().BeFalse();
     }
 
     [TestMethod]
@@ -421,9 +424,9 @@ public class TransportTests
         world.Transport(u["s"], u["t"]);
         Run(world, 1.02);
         var target = world.State(u["t"])!;
-        Assert.AreEqual("fed", target.RaceName);
-        Assert.AreEqual(80, target.Profile.MaximumCrew);
-        Assert.AreEqual("klingon", target.Profile.RaceName);
+        target.RaceName.Should().Be("fed");
+        target.Profile.MaximumCrew.Should().Be(80);
+        target.Profile.RaceName.Should().Be("klingon");
     }
 
     [TestMethod]
@@ -437,10 +440,10 @@ public class TransportTests
         );
         world.Transport(u["b"], u["t"]);
         Run(world, 1.02);
-        Assert.AreEqual("borg", world.State(u["t"])!.RaceName);
+        world.State(u["t"])!.RaceName.Should().Be("borg");
         world.Transport(u["f"], u["t"]);
         Run(world, 1.02);
-        Assert.AreEqual("fed", world.State(u["t"])!.RaceName);
+        world.State(u["t"])!.RaceName.Should().Be("fed");
     }
 
     [TestMethod]
@@ -453,7 +456,7 @@ public class TransportTests
         );
         world.Transport(u["s"], u["t"]);
         Run(world, 2 * Tick);
-        Assert.AreEqual("fed", world.State(u["t"])!.RaceName);
+        world.State(u["t"])!.RaceName.Should().Be("fed");
     }
 
     [TestMethod]
@@ -463,10 +466,10 @@ public class TransportTests
         world.Transport(u["s"], u["t"]);
         Run(world, 2 * Tick);
         var target = world.State(u["t"])!;
-        Assert.AreEqual(1, target.Team);
-        Assert.AreSame(Strong, target.Race);
-        Assert.AreEqual(5, target.Crew);
-        Assert.IsFalse(target.Derelict);
+        target.Team.Should().Be(1);
+        target.Race.Should().BeSameAs(Strong);
+        target.Crew.Should().Be(5);
+        target.Derelict.Should().BeFalse();
     }
 
     [TestMethod]
@@ -480,16 +483,16 @@ public class TransportTests
         );
         world.Transport(u["s"], u["live"]);
         Run(world, 2 * Tick);
-        Assert.AreEqual(0, world.State(u["live"])!.Team);
-        Assert.AreEqual(15, CrewOf(world, u["live"]));
+        world.State(u["live"])!.Team.Should().Be(0);
+        CrewOf(world, u["live"]).Should().Be(15);
         world.CancelTransport(u["s"]);
         world.Transport(u["s"], u["derelict"]);
         Run(world, 1.1); // the cycle timer of the first party runs out, and the next party lands a tick later
         var derelict = world.State(u["derelict"])!;
-        Assert.AreEqual(0, derelict.Team);
-        Assert.AreNotSame(Strong, derelict.Race);
-        Assert.AreEqual(5, derelict.Crew);
-        Assert.IsFalse(derelict.Derelict);
+        derelict.Team.Should().Be(0);
+        derelict.Race.Should().NotBeSameAs(Strong);
+        derelict.Crew.Should().Be(5);
+        derelict.Derelict.Should().BeFalse();
     }
 
     [TestMethod]
@@ -498,11 +501,11 @@ public class TransportTests
         var (world, u) = Build(null, new Spec("s", 1, 0), new Spec("t", 1, 100, Crew: 98));
         world.Transport(u["s"], u["t"]);
         var events = Run(world, 1.2);
-        Assert.AreEqual(100, CrewOf(world, u["t"]));
-        Assert.AreEqual(1, events.OfType<PartySent>().Count());
-        Assert.AreEqual(1, events.OfType<TransportStopped>().Count());
-        Assert.IsFalse(world.State(u["s"])!.Transporting);
-        Assert.AreEqual(95, CrewOf(world, u["s"]));
+        CrewOf(world, u["t"]).Should().Be(100);
+        events.OfType<PartySent>().Count().Should().Be(1);
+        events.OfType<TransportStopped>().Count().Should().Be(1);
+        world.State(u["s"])!.Transporting.Should().BeFalse();
+        CrewOf(world, u["s"]).Should().Be(95);
     }
 
     [TestMethod]
@@ -516,7 +519,7 @@ public class TransportTests
         world.State(u["t"])!.Shields = 0;
         world.Transport(u["s"], u["t"]);
         world.Step(Tick);
-        Assert.AreEqual(4, world.State(u["t"])!.ShieldDown);
+        world.State(u["t"])!.ShieldDown.Should().Be(4);
     }
 
     [TestMethod]
@@ -532,8 +535,8 @@ public class TransportTests
         }
 
         var first = Run1();
-        Assert.AreEqual(first, Run1());
-        StringAssert.Contains(first, "t team=1", "the script ends in a capture, so the dump is not a trivial one");
+        Run1().Should().Be(first);
+        first.Should().Contain("t team=1", "the script ends in a capture, so the dump is not a trivial one");
     }
 
     // --- the stop conditions ---
@@ -546,10 +549,10 @@ public class TransportTests
     {
         // the surfaces (radius 400 each) are within range; the centers, 600 apart, are not
         var (world, u) = Build(null, new Spec("s", 1, 0, Radius: 400), new Spec("t", 1, 600, Crew: 10, Radius: 400));
-        Assert.IsTrue(world.Transport(u["s"], u["t"]));
+        world.Transport(u["s"], u["t"]).Should().BeTrue();
         var events = Run(world, Tick);
-        Assert.AreEqual(0, events.OfType<PartySent>().Count());
-        Assert.IsTrue(Stopped(events, u["s"]));
+        events.OfType<PartySent>().Count().Should().Be(0);
+        Stopped(events, u["s"]).Should().BeTrue();
     }
 
     [TestMethod]
@@ -557,7 +560,7 @@ public class TransportTests
     {
         var (world, u) = Build(null, new Spec("s", 1, 0), new Spec("t", 1, 500, Crew: 10));
         world.Transport(u["s"], u["t"]);
-        Assert.AreEqual(1, Run(world, Tick).OfType<PartySent>().Count());
+        Run(world, Tick).OfType<PartySent>().Count().Should().Be(1);
     }
 
     [TestMethod]
@@ -573,9 +576,9 @@ public class TransportTests
             return Run(world, Tick).OfType<PartySent>().Count();
         }
 
-        Assert.AreEqual(1, Parties(0.5f));
-        Assert.AreEqual(1, Parties(1f));
-        Assert.AreEqual(0, Parties(2f));
+        Parties(0.5f).Should().Be(1);
+        Parties(1f).Should().Be(1);
+        Parties(2f).Should().Be(0);
     }
 
     [TestMethod]
@@ -583,7 +586,7 @@ public class TransportTests
     {
         var (world, u) = Build(null, new Spec("s", 1, 0), new Spec("t", 2, 100, Shields: 0));
         world.Transport(u["s"], u["t"]);
-        Assert.AreEqual(1, Run(world, Tick).OfType<PartySent>().Count());
+        Run(world, Tick).OfType<PartySent>().Count().Should().Be(1);
     }
 
     [TestMethod]
@@ -594,8 +597,8 @@ public class TransportTests
         Run(world, Tick);
         world.State(u["t"])!.Destroyed = true;
         var events = Run(world, 1.0);
-        Assert.IsTrue(Stopped(events, u["s"]));
-        Assert.AreEqual(0, events.OfType<PartySent>().Count());
+        Stopped(events, u["s"]).Should().BeTrue();
+        events.OfType<PartySent>().Count().Should().Be(0);
     }
 
     [TestMethod]
@@ -605,9 +608,9 @@ public class TransportTests
         var (world, u) = Build(null, new Spec("s", 1, 0, Crew: 40), new Spec("t", 1, 100, Crew: 10));
         world.Transport(u["s"], u["t"]);
         var events = Run(world, 5);
-        Assert.AreEqual(2, events.OfType<PartySent>().Count());
-        Assert.IsTrue(Stopped(events, u["s"]));
-        Assert.AreEqual(30, CrewOf(world, u["s"]));
+        events.OfType<PartySent>().Count().Should().Be(2);
+        Stopped(events, u["s"]).Should().BeTrue();
+        CrewOf(world, u["s"]).Should().Be(30);
     }
 
     [TestMethod]
@@ -617,9 +620,9 @@ public class TransportTests
         var (world, u) = Build(null, new Spec("s", 1, 0, Crew: 30), new Spec("t", 1, 100, Crew: 10));
         world.Transport(u["s"], u["t"]);
         var events = Run(world, 5);
-        Assert.AreEqual(1, events.OfType<PartySent>().Count());
-        Assert.IsTrue(Stopped(events, u["s"]));
-        Assert.AreEqual(25, CrewOf(world, u["s"]));
+        events.OfType<PartySent>().Count().Should().Be(1);
+        Stopped(events, u["s"]).Should().BeTrue();
+        CrewOf(world, u["s"]).Should().Be(25);
     }
 
     [TestMethod]
@@ -637,9 +640,9 @@ public class TransportTests
         );
         world.Transport(u["s"], u["t"]);
         var events = Run(world, 5);
-        Assert.AreEqual(1, events.OfType<PartySent>().Count());
-        Assert.IsTrue(Stopped(events, u["s"]));
-        Assert.AreEqual(5, CrewOf(world, u["s"]));
+        events.OfType<PartySent>().Count().Should().Be(1);
+        Stopped(events, u["s"]).Should().BeTrue();
+        CrewOf(world, u["s"]).Should().Be(5);
     }
 
     [TestMethod]
@@ -652,8 +655,8 @@ public class TransportTests
             Run(world, Tick);
             make(world.State(u["s"])!);
             var events = Run(world, 2);
-            Assert.IsTrue(Stopped(events, u["s"]));
-            Assert.AreEqual(0, events.OfType<PartySent>().Count());
+            Stopped(events, u["s"]).Should().BeTrue();
+            events.OfType<PartySent>().Count().Should().Be(0);
         }
     }
 
@@ -665,7 +668,7 @@ public class TransportTests
         var s = world.State(u["s"])!;
         s.Dying = true; // the dying time is 0: the unit leaves in the next tick
         s.DyingRemaining = 0;
-        Assert.IsTrue(Stopped(Run(world, Tick), u["s"]));
+        Stopped(Run(world, Tick), u["s"]).Should().BeTrue();
     }
 
     [TestMethod]
@@ -674,12 +677,12 @@ public class TransportTests
         var (world, u) = Build(null, new Spec("s", 1, 0), new Spec("t", 1, 100, Crew: 10));
         world.Transport(u["s"], u["t"]);
         var started = world.Step(Tick).OfType<TransportStarted>().Single();
-        Assert.AreEqual((u["s"], u["t"]), (started.Source, started.Target));
+        ((started.Source, started.Target)).Should().Be((u["s"], u["t"]));
         world.CancelTransport(u["s"]);
         var events = Run(world, 2);
-        Assert.IsTrue(Stopped(events, u["s"]));
-        Assert.AreEqual(0, events.OfType<PartySent>().Count());
-        Assert.IsFalse(world.State(u["s"])!.Transporting);
+        Stopped(events, u["s"]).Should().BeTrue();
+        events.OfType<PartySent>().Count().Should().Be(0);
+        world.State(u["s"])!.Transporting.Should().BeFalse();
     }
 
     [TestMethod]
@@ -688,11 +691,11 @@ public class TransportTests
         var (world, u) = Build(null, new Spec("s", 1, 0), new Spec("t", 1, 100, Crew: 10));
         world.Transport(u["s"], u["t"]);
         world.Step(Tick);
-        Assert.IsTrue(world.Transport(u["s"], u["t"]));
+        world.Transport(u["s"], u["t"]).Should().BeTrue();
         var events = world.Step(Tick);
-        Assert.AreEqual(0, events.OfType<TransportStopped>().Count());
-        Assert.AreEqual(0, events.OfType<TransportStarted>().Count());
-        Assert.IsTrue(world.State(u["s"])!.Transporting);
+        events.OfType<TransportStopped>().Count().Should().Be(0);
+        events.OfType<TransportStarted>().Count().Should().Be(0);
+        world.State(u["s"])!.Transporting.Should().BeTrue();
     }
 
     [TestMethod]
@@ -706,9 +709,9 @@ public class TransportTests
         );
         world.Transport(u["s"], u["t1"]);
         world.State(u["s"])!.Crew = 10;
-        Assert.IsTrue(world.Transport(u["s"], u["t2"]));
-        Assert.IsFalse(world.State(u["s"])!.Transporting);
-        Assert.IsTrue(Stopped(world.Step(Tick), u["s"]));
+        world.Transport(u["s"], u["t2"]).Should().BeTrue();
+        world.State(u["s"])!.Transporting.Should().BeFalse();
+        Stopped(world.Step(Tick), u["s"]).Should().BeTrue();
     }
 
     // --- orders ---
@@ -720,11 +723,11 @@ public class TransportTests
         var s = world.State(u["s"])!;
         world.Transport(u["s"], u["t"]);
         world.Move(u["s"], 5, 5);
-        Assert.IsTrue(s.Transporting);
-        Assert.IsTrue(world.Attack(u["s"], u["t"]));
-        Assert.IsTrue(s.Transporting);
+        s.Transporting.Should().BeTrue();
+        world.Attack(u["s"], u["t"]).Should().BeTrue();
+        s.Transporting.Should().BeTrue();
         world.ClearOrder(u["s"]);
-        Assert.IsTrue(s.Transporting);
+        s.Transporting.Should().BeTrue();
     }
 
     [TestMethod]
@@ -734,10 +737,10 @@ public class TransportTests
         var s = world.State(u["s"])!;
         world.Attack(u["s"], u["t"]);
         world.Transport(u["s"], u["t"]);
-        Assert.AreSame(world.State(u["t"]), s.Order);
+        s.Order.Should().BeSameAs(world.State(u["t"]));
         world.Move(u["s"], 5, 5);
         world.Transport(u["s"], u["t"]);
-        Assert.IsNotNull(s.PlayerMove);
+        s.PlayerMove.Should().NotBeNull();
     }
 
     // --- parties in flight ---
@@ -753,8 +756,8 @@ public class TransportTests
         s.DyingRemaining = 0; // the source is gone before the party lands
         Run(world, 1.0);
         var target = world.State(u["t"])!;
-        Assert.AreEqual(1, target.Team);
-        Assert.AreSame(Strong, target.Race);
+        target.Team.Should().Be(1);
+        target.Race.Should().BeSameAs(Strong);
     }
 
     [TestMethod]
@@ -766,8 +769,8 @@ public class TransportTests
         world.ChangeTeam(u["s"], 3, "", Weak);
         Run(world, 1.0);
         var target = world.State(u["t"])!;
-        Assert.AreEqual(1, target.Team);
-        Assert.AreSame(Strong, target.Race);
+        target.Team.Should().Be(1);
+        target.Race.Should().BeSameAs(Strong);
     }
 
     [TestMethod]
@@ -785,8 +788,8 @@ public class TransportTests
         world.ChangeTeam(u["t"], 3, "", Weak); // t changes team before its party is sent
         Run(world, 1.1);
         var v = world.State(u["v"])!;
-        Assert.AreEqual(3, v.Team);
-        Assert.AreSame(Weak, v.Race);
+        v.Team.Should().Be(3);
+        v.Race.Should().BeSameAs(Weak);
     }
 
     // --- the boarding block ---
@@ -808,12 +811,12 @@ public class TransportTests
     public void TheBoardingTeamNeitherAutoTargetsTheBoardedUnitNorKeepsAnOlderAttackOrderOnIt()
     {
         var (world, u) = Boarding();
-        Assert.IsTrue(world.Attack(u["mate"], u["t"]));
+        world.Attack(u["mate"], u["t"]).Should().BeTrue();
         world.Transport(u["s"], u["t"]);
         var events = Run(world, 3);
-        Assert.AreEqual(0, ShotsAt(events, u["mate"], u["t"]));
-        Assert.IsNull(world.State(u["mate"])!.Order);
-        Assert.IsTrue(ShotsAt(events, u["other"], u["t"]) > 0, "a team that is not boarding still shoots it");
+        ShotsAt(events, u["mate"], u["t"]).Should().Be(0);
+        world.State(u["mate"])!.Order.Should().BeNull();
+        (ShotsAt(events, u["other"], u["t"]) > 0).Should().BeTrue("a team that is not boarding still shoots it");
     }
 
     [TestMethod]
@@ -823,7 +826,7 @@ public class TransportTests
         world.Transport(u["s"], u["t"]);
         world.Step(Tick);
         world.CancelTransport(u["s"]);
-        Assert.AreEqual(0, ShotsAt(Run(world, 3), u["mate"], u["t"]));
+        ShotsAt(Run(world, 3), u["mate"], u["t"]).Should().Be(0);
     }
 
     [TestMethod]
@@ -832,8 +835,8 @@ public class TransportTests
         var (world, u) = Boarding();
         world.Transport(u["s"], u["t"]);
         world.Step(Tick);
-        Assert.IsTrue(world.Attack(u["mate"], u["t"]));
-        Assert.IsTrue(ShotsAt(Run(world, 3), u["mate"], u["t"]) > 0);
+        world.Attack(u["mate"], u["t"]).Should().BeTrue();
+        (ShotsAt(Run(world, 3), u["mate"], u["t"]) > 0).Should().BeTrue();
     }
 
     [TestMethod]
@@ -844,7 +847,7 @@ public class TransportTests
         world.Transport(u["s"], u["t"]);
         world.Step(Tick);
         world.ChangeTeam(u["t"], 4, "", CombatFixtures.Race);
-        Assert.IsTrue(ShotsAt(Run(world, 3), u["mate"], u["t"]) > 0);
+        (ShotsAt(Run(world, 3), u["mate"], u["t"]) > 0).Should().BeTrue();
     }
 
     [TestMethod]
@@ -857,7 +860,7 @@ public class TransportTests
             new Spec("foe", 2, 110, Weapon: Weapon(range: 100))
         );
         world.Transport(u["s"], u["t"]);
-        Assert.IsTrue(ShotsAt(Run(world, 3), u["foe"], u["t"]) > 0);
-        Assert.AreEqual(0, world.State(u["t"])!.BoardedBy.Count);
+        (ShotsAt(Run(world, 3), u["foe"], u["t"]) > 0).Should().BeTrue();
+        world.State(u["t"])!.BoardedBy.Count.Should().Be(0);
     }
 }

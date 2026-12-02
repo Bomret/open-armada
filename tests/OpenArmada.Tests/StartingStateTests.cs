@@ -1,4 +1,5 @@
 using System.Linq;
+using AwesomeAssertions;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using OpenArmada.Assets;
 using OpenArmada.Sandbox;
@@ -72,7 +73,7 @@ public class StartingStateTests
                 + string.Join(", ", objects)
                 + " ] }"
         );
-        Assert.IsNull(read.Problem);
+        read.Problem.Should().BeNull();
         var plan = SandboxPlan.Build(read.Asset!, SandboxPlan.Definitions(install, read.Asset!), _ => true);
         var units = UnitPlan.Build(install, plan, _ => true);
         var combat = CombatPlan.Build(install, plan, units.Units, MovePlan.Build(plan, units.Units, install));
@@ -108,20 +109,20 @@ public class StartingStateTests
         );
         var s = world.State(objects[0])!;
 
-        Assert.AreEqual(50, s.Crew);
-        Assert.AreEqual(225, s.Shields);
-        Assert.AreEqual(0, s.ShieldDown);
-        Assert.AreEqual(0, s.Systems["Engines"].HitPoints);
-        Assert.IsTrue(s.Systems["Engines"].Destroyed);
-        Assert.AreEqual(0, s.Systems["Engines"].HitPercent);
+        s.Crew.Should().Be(50);
+        s.Shields.Should().Be(225);
+        s.ShieldDown.Should().Be(0);
+        s.Systems["Engines"].HitPoints.Should().Be(0);
+        s.Systems["Engines"].Destroyed.Should().BeTrue();
+        s.Systems["Engines"].HitPercent.Should().Be(0);
         // the engines' 10 percent went evenly to the four working systems
-        Assert.AreEqual(12.5, s.Systems["Sensors"].HitPercent, 1e-9);
-        Assert.IsTrue(s.Immobile);
-        Assert.IsFalse(s.Derelict);
+        s.Systems["Sensors"].HitPercent.Should().BeApproximately(12.5, 1e-9);
+        s.Immobile.Should().BeTrue();
+        s.Derelict.Should().BeFalse();
 
         var dump = new PlayState(new UnitNames(objects), u => new UnitPoses(objects).Pose(u), world.Units).Dump();
-        StringAssert.Contains(dump, "shields=225.00 crew=50.00 special=0.00/0.00 Engines=0.00/12.00/destroyed");
-        StringAssert.Contains(dump, "immobile=true");
+        dump.Should().Contain("shields=225.00 crew=50.00 special=0.00/0.00 Engines=0.00/12.00/destroyed");
+        dump.Should().Contain("immobile=true");
     }
 
     [TestMethod]
@@ -129,13 +130,13 @@ public class StartingStateTests
     {
         var (world, objects, _) = World(Obj("s", "\"destroyedSystems\": [\"Sensors\"]"));
 
-        Assert.IsTrue(world.State(objects[0])!.Systems["Sensors"].Destroyed);
+        world.State(objects[0])!.Systems["Sensors"].Destroyed.Should().BeTrue();
 
         world.Step(30);
 
         var sensors = world.State(objects[0])!.Systems["Sensors"];
-        Assert.IsFalse(sensors.Destroyed);
-        Assert.AreEqual(sensors.Max, sensors.HitPoints);
+        sensors.Destroyed.Should().BeFalse();
+        sensors.HitPoints.Should().Be(sensors.Max);
     }
 
     [TestMethod]
@@ -145,7 +146,7 @@ public class StartingStateTests
     {
         var (world, objects, _) = World(Obj("s", keys));
 
-        Assert.AreEqual(0.37 * 100, world.State(objects[0])!.Crew);
+        world.State(objects[0])!.Crew.Should().Be(0.37 * 100);
     }
 
     [TestMethod]
@@ -156,10 +157,10 @@ public class StartingStateTests
         var (world, objects, reports) = World(Obj("s", keys));
         var s = world.State(objects[0])!;
 
-        Assert.IsTrue(s.Derelict);
-        Assert.AreEqual(0, s.Shields);
-        Assert.AreEqual(0, s.Crew);
-        Assert.AreEqual(0, reports.Length, string.Join("\n", reports));
+        s.Derelict.Should().BeTrue();
+        s.Shields.Should().Be(0);
+        s.Crew.Should().Be(0);
+        reports.Length.Should().Be(0, string.Join("\n", reports));
     }
 
     [TestMethod]
@@ -167,8 +168,8 @@ public class StartingStateTests
     {
         var (world, objects, _) = World(Obj("s", "\"crew\": 0.01"));
 
-        Assert.IsFalse(world.State(objects[0])!.Derelict);
-        Assert.AreEqual(900, world.State(objects[0])!.Shields);
+        world.State(objects[0])!.Derelict.Should().BeFalse();
+        world.State(objects[0])!.Shields.Should().Be(900);
     }
 
     [TestMethod]
@@ -178,9 +179,9 @@ public class StartingStateTests
     {
         var (world, objects, reports) = World(Obj(cls, keys));
 
-        Assert.AreEqual(0, world.State(objects[0])!.Shields);
-        Assert.AreEqual(1, reports.Length, string.Join("\n", reports));
-        StringAssert.Contains(reports[0], $"{cls} ({cls})");
+        world.State(objects[0])!.Shields.Should().Be(0);
+        reports.Length.Should().Be(1, string.Join("\n", reports));
+        reports[0].Should().Contain($"{cls} ({cls})");
     }
 
     [TestMethod]
@@ -190,7 +191,7 @@ public class StartingStateTests
 
         world.Step(1);
 
-        Assert.AreEqual(5, world.State(objects[0])!.Shields, 1e-6);
+        world.State(objects[0])!.Shields.Should().BeApproximately(5, 1e-6);
     }
 
     [TestMethod]
@@ -200,7 +201,7 @@ public class StartingStateTests
 
         world.Step(1);
 
-        Assert.AreEqual(450, world.State(objects[0])!.Shields);
+        world.State(objects[0])!.Shields.Should().Be(450);
     }
 
     [TestMethod]
@@ -211,11 +212,11 @@ public class StartingStateTests
         var (world, objects, reports) = World(Obj("s", keys));
         var s = world.State(objects[0])!;
 
-        Assert.AreEqual(100, s.Crew);
-        Assert.AreEqual(900, s.Shields);
-        Assert.IsFalse(s.Derelict);
-        Assert.IsTrue(s.Systems.Values.All(x => !x.Destroyed && x.HitPoints == x.Max && x.HitPercent == 10));
-        Assert.AreEqual(0, reports.Length, string.Join("\n", reports));
+        s.Crew.Should().Be(100);
+        s.Shields.Should().Be(900);
+        s.Derelict.Should().BeFalse();
+        s.Systems.Values.All(x => !x.Destroyed && x.HitPoints == x.Max && x.HitPercent == 10).Should().BeTrue();
+        reports.Length.Should().Be(0, string.Join("\n", reports));
     }
 
     [TestMethod]
@@ -226,10 +227,10 @@ public class StartingStateTests
             Obj("s", x: 1100)
         );
 
-        Assert.AreEqual(1, reports.Length, string.Join("\n", reports));
-        StringAssert.Contains(reports[0], "nosensors (nosensors)");
-        Assert.IsTrue(world.State(objects[0])!.Systems["Engines"].Destroyed);
-        Assert.IsNotNull(world.State(objects[1]));
+        reports.Length.Should().Be(1, string.Join("\n", reports));
+        reports[0].Should().Contain("nosensors (nosensors)");
+        world.State(objects[0])!.Systems["Engines"].Destroyed.Should().BeTrue();
+        world.State(objects[1]).Should().NotBeNull();
     }
 
     [TestMethod]
@@ -238,15 +239,15 @@ public class StartingStateTests
     public void AUnitWithoutThrustCoastsFromTheFirstTickAlongItsStartingVelocityInTheFrameOfItsPosition(string keys)
     {
         var (world, objects, reports) = World(Obj("s", keys + ", \"velocity\": [3, 0, 4]"));
-        Assert.AreEqual(0, reports.Length, string.Join("\n", reports));
+        reports.Length.Should().Be(0, string.Join("\n", reports));
 
         world.Step(CombatWorld.Tick);
 
         // the layout's Z is mirrored into Godot's frame, as the position's is
         var v = world.State(objects[0])!.Velocity;
-        Assert.AreEqual(3 * 0.992f, v.X, 1e-3); // 5 units/s braked by 2.0 per second per second for one tick
-        Assert.AreEqual(-4 * 0.992f, v.Z, 1e-3);
-        Assert.IsTrue(poses.Pose(objects[0]).Position.Z < objects[0].Position.Z);
+        v.X.Should().BeApproximately(3 * 0.992f, 1e-3f); // 5 units/s braked by 2.0 per second per second for one tick
+        v.Z.Should().BeApproximately(-4 * 0.992f, 1e-3f);
+        (poses.Pose(objects[0]).Position.Z < objects[0].Position.Z).Should().BeTrue();
     }
 
     [TestMethod]
@@ -254,7 +255,7 @@ public class StartingStateTests
     {
         var (_, objects, _) = World(Obj("s", "\"velocity\": [1, 2, 3]"));
 
-        Assert.AreEqual(new System.Numerics.Vector3(1, 2, -3), objects[0].Start!.Velocity);
+        objects[0].Start!.Velocity.Should().Be(new System.Numerics.Vector3(1, 2, -3));
     }
 
     [TestMethod]
@@ -268,14 +269,14 @@ public class StartingStateTests
     {
         var (world, objects, reports) = World(Obj(cls, keys), Obj("s", x: 1100));
 
-        Assert.AreEqual(1, reports.Length, string.Join("\n", reports));
-        StringAssert.Contains(reports[0], $"{cls} ({cls})");
-        StringAssert.Contains(reports[0], cause);
-        Assert.IsNotNull(world.State(objects[1]));
+        reports.Length.Should().Be(1, string.Join("\n", reports));
+        reports[0].Should().Contain($"{cls} ({cls})");
+        reports[0].Should().Contain(cause);
+        world.State(objects[1]).Should().NotBeNull();
         world.Step(1);
-        Assert.AreEqual(0, world.State(objects[1])!.Speed);
+        world.State(objects[1])!.Speed.Should().Be(0);
         if (cls == "s")
-            Assert.AreEqual(0, world.State(objects[0])!.Speed); // a ship with thrust stays at rest
+            world.State(objects[0])!.Speed.Should().Be(0); // a ship with thrust stays at rest
     }
 
     [TestMethod]
@@ -283,9 +284,9 @@ public class StartingStateTests
     {
         var (world, objects, reports) = World(Obj("rock", "\"crew\": 0.5"), Obj("s", x: 1100));
 
-        Assert.AreEqual(1, reports.Length, string.Join("\n", reports));
-        StringAssert.Contains(reports[0], "rock (rock)");
-        Assert.IsNull(world.State(objects[0]));
-        Assert.IsNotNull(world.State(objects[1]));
+        reports.Length.Should().Be(1, string.Join("\n", reports));
+        reports[0].Should().Contain("rock (rock)");
+        world.State(objects[0]).Should().BeNull();
+        world.State(objects[1]).Should().NotBeNull();
     }
 }

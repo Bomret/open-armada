@@ -2,6 +2,7 @@ using System;
 using System.Linq;
 using System.Numerics;
 using System.Text;
+using AwesomeAssertions;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using OpenArmada.Formats;
 using OpenArmada.Sandbox;
@@ -60,7 +61,7 @@ public class CameraRigTests
 
     static CameraRig Rig(params (string Name, string? Value)[] edits) => new CameraRig(Constants(edits), Bounds);
 
-    static void Near(float expected, float actual) => Assert.AreEqual(expected, actual, 0.01f);
+    static void Near(float expected, float actual) => actual.Should().BeApproximately(expected, 0.01f);
 
     [TestMethod]
     public void TheStartPoseLooksAtTheMapCenterAtTheMiddleOfTheCombatPlane()
@@ -87,18 +88,18 @@ public class CameraRigTests
     public void TheCombatBandIsTheFloorAndCeilingTheCameraAndTheOrderPlaneRead()
     {
         var rig = Rig(("SHIP_COMBAT_FLOOR", "20.0"), ("SHIP_COMBAT_CEILING", "100.0"));
-        Assert.AreEqual(new CombatBand(20, 100), rig.CombatBand);
+        rig.CombatBand.Should().Be(new CombatBand(20, 100));
         Near(60, (float)rig.CombatPlaneHeight);
         Near(60, rig.CombatBand.Middle);
         Near(60, rig.Pose.Target.Y);
-        Assert.AreEqual(CombatBand.Stock, Rig().CombatBand);
+        Rig().CombatBand.Should().Be(CombatBand.Stock);
     }
 
     [TestMethod]
     public void WithoutConstantsTheCombatBandIsTheStockOne()
     {
         var rig = new CameraRig(null, Bounds);
-        Assert.AreEqual(CombatBand.Stock, rig.CombatBand);
+        rig.CombatBand.Should().Be(CombatBand.Stock);
         Near(38.5f, (float)rig.CombatPlaneHeight);
     }
 
@@ -158,9 +159,9 @@ public class CameraRigTests
     {
         var rig = Rig();
         rig.Rotate(-0.5);
-        Assert.AreEqual(2 * Math.PI - 0.5, rig.Rotation, 1e-9);
+        rig.Rotation.Should().BeApproximately(2 * Math.PI - 0.5, 1e-9);
         rig.Rotate(0.5 + 2 * Math.PI * 3);
-        Assert.IsTrue(rig.Rotation is >= 0 and < 2 * Math.PI);
+        (rig.Rotation is >= 0 and < 2 * Math.PI).Should().BeTrue();
     }
 
     [TestMethod]
@@ -178,7 +179,7 @@ public class CameraRigTests
     {
         var rig = Rig();
         rig.TrackpadPan(new Vector2(-0.03f, 0)); // fingers one point to the right (natural scrolling)
-        Assert.AreEqual(rig.RotationPerPixel, rig.Rotation, 1e-6);
+        rig.Rotation.Should().BeApproximately(rig.RotationPerPixel, 1e-6);
     }
 
     [TestMethod]
@@ -232,7 +233,7 @@ public class CameraRigTests
             }
 
             var t = rig.Pose.Target;
-            Assert.IsTrue(t.X >= 0 && t.X <= 1000 && t.Z >= 0 && t.Z <= 600, $"{t}");
+            (t.X >= 0 && t.X <= 1000 && t.Z >= 0 && t.Z <= 600).Should().BeTrue($"{t}");
         }
     }
 
@@ -244,15 +245,15 @@ public class CameraRigTests
         var cursor = new Vector2(799, 300); // the last pixel column: strength 1, to the right
         rig.Scroll(cursor, size, true, Vector2.Zero, 0.1);
         Near(500 + 2 * 0.5f * 0.1f * 200, rig.Pose.Target.X); // acceleration 2 * speed 0.5 * dt * 200
-        Assert.AreEqual(0.6, rig.ScrollSpeed, 1e-9); // grows by the time scale times dt
+        rig.ScrollSpeed.Should().BeApproximately(0.6, 1e-9); // grows by the time scale times dt
         for (var i = 0; i < 200; i++)
         {
             rig.Scroll(cursor, size, true, Vector2.Zero, 0.1);
         }
 
-        Assert.AreEqual(10, rig.ScrollSpeed, 1e-9);
+        rig.ScrollSpeed.Should().BeApproximately(10, 1e-9);
         rig.Scroll(new Vector2(400, 300), size, true, Vector2.Zero, 0.1);
-        Assert.AreEqual(0.5, rig.ScrollSpeed, 1e-9);
+        rig.ScrollSpeed.Should().BeApproximately(0.5, 1e-9);
     }
 
     [TestMethod]
@@ -273,10 +274,9 @@ public class CameraRigTests
         right.Scroll(new Vector2(800, 300), size, true, Vector2.Zero, 1.0);
         var bottom = Rig();
         bottom.Scroll(new Vector2(400, 600), size, true, Vector2.Zero, 1.0);
-        Assert.IsTrue(
-            right.Pose.Target.X > 500 && bottom.Pose.Target.Z < 300,
-            $"{right.Pose.Target} {bottom.Pose.Target}"
-        );
+        (right.Pose.Target.X > 500 && bottom.Pose.Target.Z < 300)
+            .Should()
+            .BeTrue($"{right.Pose.Target} {bottom.Pose.Target}");
     }
 
     [TestMethod]
@@ -316,10 +316,9 @@ public class CameraRigTests
         foreach (var value in new[] { null, "0", "-2.0" })
         {
             var rig = Rig(("KEYBOARD_SCROLL_RATE", value));
-            Assert.IsTrue(
-                rig.Problems.Any(p => p.Contains("KEYBOARD_SCROLL_RATE") && p.Contains("stand-in 6")),
-                $"{value}"
-            );
+            rig.Problems.Any(p => p.Contains("KEYBOARD_SCROLL_RATE") && p.Contains("stand-in 6"))
+                .Should()
+                .BeTrue($"{value}");
             rig.Scroll(new Vector2(400, 300), new Vector2(800, 600), true, new Vector2(0, 1), 0.1);
             Near(300 + 2 * 0.5f * 0.1f * 6 * 200, rig.Pose.Target.Z);
         }
@@ -338,7 +337,7 @@ public class CameraRigTests
             Vector2.Zero,
             1.0
         );
-        Assert.IsTrue(rig.Pose.Target.X > 500, $"{rig.Pose.Target}");
+        (rig.Pose.Target.X > 500).Should().BeTrue($"{rig.Pose.Target}");
     }
 
     [TestMethod]
@@ -367,7 +366,7 @@ public class CameraRigTests
         rig.Scroll(new Vector2(-1, 300), size, true, Vector2.Zero, 1.0);
         Near(500, rig.Pose.Target.X);
         rig.Scroll(new Vector2(805, 300), size, true, new Vector2(1, 0), 1.0); // keys still act with the cursor outside
-        Assert.IsTrue(rig.Pose.Target.X > 500);
+        (rig.Pose.Target.X > 500).Should().BeTrue();
     }
 
     [TestMethod]
@@ -381,19 +380,19 @@ public class CameraRigTests
             ("ZOOM_SCROLL_COEFFICIENT", "0")
         );
         Near(450, rig.Pose.Eye.Y);
-        Assert.IsTrue(rig.Problems.Any(p => p.Contains("OVERVIEW_INIT_HEIGHT") && p.Contains("missing")));
-        Assert.IsTrue(rig.Problems.Any(p => p.Contains("OVERVIEW_MAX_HEIGHT")));
-        Assert.IsTrue(rig.Problems.Any(p => p.Contains("SCROLL_COEFFICIENT") && p.Contains("stand-in")));
-        Assert.IsTrue(rig.Problems.Any(p => p.Contains("ZOOM_SCROLL_COEFFICIENT")));
-        Assert.AreEqual(0.1, rig.ZoomStep, 1e-9);
-        Assert.AreEqual(700, rig.MaxHeight, 1e-9);
+        rig.Problems.Any(p => p.Contains("OVERVIEW_INIT_HEIGHT") && p.Contains("missing")).Should().BeTrue();
+        rig.Problems.Any(p => p.Contains("OVERVIEW_MAX_HEIGHT")).Should().BeTrue();
+        rig.Problems.Any(p => p.Contains("SCROLL_COEFFICIENT") && p.Contains("stand-in")).Should().BeTrue();
+        rig.Problems.Any(p => p.Contains("ZOOM_SCROLL_COEFFICIENT")).Should().BeTrue();
+        rig.ZoomStep.Should().BeApproximately(0.1, 1e-9);
+        rig.MaxHeight.Should().BeApproximately(700, 1e-9);
     }
 
     [TestMethod]
     public void AnIntConstantWithAFloatValueIsReportedAndUsesItsStandIn()
     {
         var rig = Rig(("SCROLL_BORDER_WIDTH", "2.5"));
-        Assert.IsTrue(rig.Problems.Any(p => p.Contains("SCROLL_BORDER_WIDTH") && p.Contains("stand-in 2")));
+        rig.Problems.Any(p => p.Contains("SCROLL_BORDER_WIDTH") && p.Contains("stand-in 2")).Should().BeTrue();
         rig.Scroll(new Vector2(798, 300), new Vector2(800, 600), true, Vector2.Zero, 1.0); // 1 pixel in of a border of 2: 0.5
         Near(500 + 100, rig.Pose.Target.X);
     }
@@ -403,10 +402,10 @@ public class CameraRigTests
     {
         var high = Rig(("OVERVIEW_INIT_HEIGHT", "900.0"));
         Near(700, high.Pose.Eye.Y);
-        Assert.IsTrue(high.Problems.Any(p => p.Contains("OVERVIEW_INIT_HEIGHT")));
+        high.Problems.Any(p => p.Contains("OVERVIEW_INIT_HEIGHT")).Should().BeTrue();
         var low = Rig(("OVERVIEW_INIT_HEIGHT", "5.0"));
         Near(10, low.Pose.Eye.Y);
-        Assert.IsTrue(low.Problems.Any(p => p.Contains("OVERVIEW_INIT_HEIGHT")));
+        low.Problems.Any(p => p.Contains("OVERVIEW_INIT_HEIGHT")).Should().BeTrue();
     }
 
     [TestMethod]
@@ -428,10 +427,10 @@ public class CameraRigTests
         var (eye, target) = rig.Pose;
         foreach (var v in new[] { eye.X, eye.Y, eye.Z, target.X, target.Y, target.Z })
         {
-            Assert.IsTrue(float.IsFinite(v));
+            float.IsFinite(v).Should().BeTrue();
         }
 
-        Assert.IsTrue(rig.Problems.Any(p => p.Contains("bounds")));
+        rig.Problems.Any(p => p.Contains("bounds")).Should().BeTrue();
     }
 
     [TestMethod]
@@ -448,7 +447,7 @@ public class CameraRigTests
         var text = GameConstants.Read("RTS_CFG.h", Encoding.ASCII.GetBytes("#define OVERVIEW_INIT_HEIGHT \"tall\"\n"));
         var rig = new CameraRig(text, Bounds);
         Near(450, rig.Pose.Eye.Y);
-        Assert.IsTrue(rig.Problems.Any(p => p.Contains("OVERVIEW_INIT_HEIGHT") && p.Contains("text")));
+        rig.Problems.Any(p => p.Contains("OVERVIEW_INIT_HEIGHT") && p.Contains("text")).Should().BeTrue();
     }
 
     [TestMethod]
@@ -458,11 +457,11 @@ public class CameraRigTests
         var (eye, target) = rig.Pose;
         foreach (var v in new[] { eye.X, eye.Y, eye.Z, target.X, target.Y, target.Z })
         {
-            Assert.IsTrue(float.IsFinite(v));
+            float.IsFinite(v).Should().BeTrue();
         }
 
-        Assert.IsTrue(rig.Problems.Any(p => p.Contains("OVERVIEW_PARABOLA_FOCUS")));
-        Assert.IsTrue(rig.Problems.Any(p => p.Contains("OVERVIEW_MIN_HEIGHT")));
+        rig.Problems.Any(p => p.Contains("OVERVIEW_PARABOLA_FOCUS")).Should().BeTrue();
+        rig.Problems.Any(p => p.Contains("OVERVIEW_MIN_HEIGHT")).Should().BeTrue();
         Near(300, MathF.Sqrt((eye.X - target.X) * (eye.X - target.X) + (eye.Z - target.Z) * (eye.Z - target.Z)));
     }
 
@@ -471,6 +470,6 @@ public class CameraRigTests
     {
         var rig = new CameraRig(null, Bounds);
         Near(450, rig.Pose.Eye.Y);
-        Assert.AreEqual(1, rig.Problems.Count);
+        rig.Problems.Count.Should().Be(1);
     }
 }

@@ -1,4 +1,5 @@
 using System.Linq;
+using AwesomeAssertions;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using OpenArmada.Formats;
 using OpenArmada.Sandbox;
@@ -28,10 +29,10 @@ public class SodParentChainTests
     {
         var sod = Chain(loop: false);
 
-        Assert.AreEqual(0, sod.Problems.Count);
-        Assert.IsFalse(sod.InParentCycle(sod.Nodes[Count - 1]));
-        Assert.AreEqual("n1", sod.ChildrenOf(sod.Nodes[0]).Single().Name);
-        Assert.AreEqual(Count, HardpointGeometry.Offsets(sod).Count);
+        sod.Problems.Count.Should().Be(0);
+        sod.InParentCycle(sod.Nodes[Count - 1]).Should().BeFalse();
+        sod.ChildrenOf(sod.Nodes[0]).Single().Name.Should().Be("n1");
+        HardpointGeometry.Offsets(sod).Count.Should().Be(Count);
     }
 
     [TestMethod]
@@ -40,9 +41,9 @@ public class SodParentChainTests
     {
         var sod = Chain(loop: true);
 
-        Assert.AreEqual(Count, sod.Problems.Count);
-        Assert.IsTrue(sod.Nodes.All(sod.InParentCycle));
-        Assert.AreEqual(0, sod.ChildrenOf(sod.Nodes[0]).Count());
-        Assert.AreEqual(Count, HardpointGeometry.Offsets(sod).Count);
+        sod.Problems.Count.Should().Be(Count);
+        sod.Nodes.All(sod.InParentCycle).Should().BeTrue();
+        sod.ChildrenOf(sod.Nodes[0]).Count().Should().Be(0);
+        HardpointGeometry.Offsets(sod).Count.Should().Be(Count);
     }
 }

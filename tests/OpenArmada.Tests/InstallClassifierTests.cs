@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using AwesomeAssertions;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using OpenArmada.Assets;
 
@@ -46,7 +47,7 @@ public class InstallClassifierTests
     [DataRow("assets.zfs::a.odf")]
     [DataRow("assets.zfs::a.tt")]
     [DataRow("objtxt.zfs::anything.txt")]
-    public void FilesSomeKindLoadsAreLoaded(string entry) => Assert.AreEqual(FileClass.Loaded, ClassOf(entry));
+    public void FilesSomeKindLoadsAreLoaded(string entry) => ClassOf(entry).Should().Be(FileClass.Loaded);
 
     [TestMethod]
     [DataRow("animations/a.bik")]
@@ -63,7 +64,7 @@ public class InstallClassifierTests
     [DataRow("misc/usrmsn01.aip")]
     [DataRow("Logs/logfile.txt")]
     public void VideoHelpAiCodeInstallNetworkAndCopyProtectionAreOutOfScope(string entry) =>
-        Assert.AreEqual(FileClass.OutOfScope, ClassOf(entry));
+        ClassOf(entry).Should().Be(FileClass.OutOfScope);
 
     // The files a GOG install or its unpacked installer adds beside the game.
     [TestMethod]
@@ -79,7 +80,7 @@ public class InstallClassifierTests
     [DataRow("dxcfg.ini")]
     [DataRow("Manual.pdf")]
     public void GogInstallerAndWrapperFilesAreOutOfScope(string entry) =>
-        Assert.AreEqual(FileClass.OutOfScope, ClassOf(entry));
+        ClassOf(entry).Should().Be(FileClass.OutOfScope);
 
     // The installer, uninstaller and launcher files a GOG install leaves at its root.
     [TestMethod]
@@ -95,7 +96,7 @@ public class InstallClassifierTests
     public void GogRootInstallAndLauncherFilesAreOutOfScopeInTheirGroup(string entry, string group)
     {
         var c = InstallClassifier.Classify([entry]).Single();
-        Assert.AreEqual((FileClass.OutOfScope, group), (c.Class, c.Group));
+        ((c.Class, c.Group)).Should().Be((FileClass.OutOfScope, group));
     }
 
     [TestMethod]
@@ -120,14 +121,14 @@ public class InstallClassifierTests
     [DataRow("Textures/RGB/pspbrwse.jbf")]
     [DataRow("Textures/Index8/Xspark01")]
     public void UnknownFileGroupsAreKnownButNotLoaded(string entry) =>
-        Assert.AreEqual(FileClass.KnownNotLoaded, ClassOf(entry));
+        ClassOf(entry).Should().Be(FileClass.KnownNotLoaded);
 
     [TestMethod]
     public void MipLevelsOfAnUnbrokenChainAreLoadedAndLevelsPastAGapAreNot()
     {
         string[] chain = { "Textures/RGB/a.tga", "Textures/RGB/a.1", "Textures/RGB/a.2", "Textures/RGB/a.4" };
-        Assert.AreEqual(FileClass.Loaded, ClassOf("Textures/RGB/a.2", chain));
-        Assert.AreEqual(FileClass.KnownNotLoaded, ClassOf("Textures/RGB/a.4", chain));
+        ClassOf("Textures/RGB/a.2", chain).Should().Be(FileClass.Loaded);
+        ClassOf("Textures/RGB/a.4", chain).Should().Be(FileClass.KnownNotLoaded);
     }
 
     // A numbered suffix no mip level has (0, past 9, past the range of an int) is a texture extra, not a crash.
@@ -136,7 +137,7 @@ public class InstallClassifierTests
     [DataRow("Textures/RGB/a.10")]
     [DataRow("Textures/RGB/a.99999999999")]
     public void NumberedSuffixNoMipLevelHasIsATextureExtra(string entry) =>
-        Assert.AreEqual(FileClass.KnownNotLoaded, ClassOf(entry, "Textures/RGB/a.tga"));
+        ClassOf(entry, "Textures/RGB/a.tga").Should().Be(FileClass.KnownNotLoaded);
 
     // An install holding files in and beside every kind's scope, override copies, and copies an override
     // or a loose file shadows, classified with the install opened.
@@ -268,7 +269,7 @@ public class InstallClassifierTests
             .Where(c => c.Class == FileClass.Loaded && !c.Entry.EndsWith(".zfs") && !c.Entry.EndsWith(".zix"))
             .Select(c => c.Entry.ToLowerInvariant())
             .ToHashSet();
-        Assert.AreEqual(string.Join(" ", expected.Order()), string.Join(" ", loaded.Order()));
+        string.Join(" ", loaded.Order()).Should().Be(string.Join(" ", expected.Order()));
     }
 
     // An interface configuration loads by its bare name, so an override copy wins over misc/.
@@ -277,10 +278,9 @@ public class InstallClassifierTests
     {
         var classified = ClassifyFixture();
         Classified Of(string entry) => classified.Single(c => c.Entry == entry);
-        Assert.AreEqual(
-            (FileClass.Loaded, FileClass.KnownNotLoaded, "shadowed copies"),
-            (Of("addon/gui_a.cfg").Class, Of("misc/gui_a.cfg").Class, Of("misc/gui_a.cfg").Group)
-        );
+        ((Of("addon/gui_a.cfg").Class, Of("misc/gui_a.cfg").Class, Of("misc/gui_a.cfg").Group))
+            .Should()
+            .Be((FileClass.Loaded, FileClass.KnownNotLoaded, "shadowed copies"));
     }
 
     // A stock mip level the stock texture does not read, while the override texture reads a level of its
@@ -300,7 +300,7 @@ public class InstallClassifierTests
             );
             var fs = new GameFileSystem(root);
             var stock = InstallClassifier.Classify(fs.Inventory(), fs).Single(c => c.Entry == "Textures/RGB/q.1");
-            Assert.AreEqual((FileClass.KnownNotLoaded, "shadowed copies"), (stock.Class, stock.Group));
+            ((stock.Class, stock.Group)).Should().Be((FileClass.KnownNotLoaded, "shadowed copies"));
         }
         finally
         {
@@ -311,7 +311,7 @@ public class InstallClassifierTests
     [TestMethod]
     public void FileNoRuleClassifiesIsUnclassified()
     {
-        Assert.AreEqual(FileClass.Unclassified, ClassOf("mystery/new.thing"));
-        Assert.AreEqual(FileClass.Unclassified, ClassOf("other.zfs::a.dat"));
+        ClassOf("mystery/new.thing").Should().Be(FileClass.Unclassified);
+        ClassOf("other.zfs::a.dat").Should().Be(FileClass.Unclassified);
     }
 }

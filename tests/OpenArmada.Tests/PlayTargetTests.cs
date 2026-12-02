@@ -1,4 +1,5 @@
 using System.Numerics;
+using AwesomeAssertions;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using OpenArmada.Sandbox;
 
@@ -14,8 +15,8 @@ public class PlayTargetTests
     {
         var (point, problem) = PlayTarget.Of("a", new Vector2(640, 360), false, Screen);
 
-        Assert.AreEqual(new Vector2(640, 360), point);
-        Assert.IsNull(problem);
+        point.Should().Be(new Vector2(640, 360));
+        problem.Should().BeNull();
     }
 
     [TestMethod]
@@ -27,8 +28,8 @@ public class PlayTargetTests
     {
         var (point, problem) = PlayTarget.Of("a", new Vector2(x, y), false, Screen);
 
-        Assert.IsNull(point);
-        Assert.AreEqual("'a' is off screen", problem);
+        point.Should().BeNull();
+        problem.Should().Be("'a' is off screen");
     }
 
     [TestMethod]
@@ -36,8 +37,8 @@ public class PlayTargetTests
     {
         var (point, problem) = PlayTarget.Of("a", new Vector2(640, 360), true, Screen);
 
-        Assert.IsNull(point);
-        Assert.AreEqual("'a' is behind the camera", problem);
+        point.Should().BeNull();
+        problem.Should().Be("'a' is behind the camera");
     }
 
     [TestMethod]
@@ -48,54 +49,54 @@ public class PlayTargetTests
     [DataRow(100f, 719f)]
     public void AHoverOnAViewportEdgePixelIsAProblemNamingTheUnit(float x, float y)
     {
-        Assert.AreEqual("'a' lies on the viewport edge", PlayTarget.HoverProblem("a", new Vector2(x, y), Screen));
+        PlayTarget.HoverProblem("a", new Vector2(x, y), Screen).Should().Be("'a' lies on the viewport edge");
     }
 
     [TestMethod]
     public void AHoverOffTheViewportEdgesIsNoProblem()
     {
-        Assert.IsNull(PlayTarget.HoverProblem("a", new Vector2(1, 718), Screen));
+        PlayTarget.HoverProblem("a", new Vector2(1, 718), Screen).Should().BeNull();
     }
 
     [TestMethod]
     public void APickOfAnotherObjectIsAProblemNamingBoth()
     {
-        Assert.IsNull(PlayTarget.PickProblem("a", "a"));
-        Assert.AreEqual("the click on 'a' would pick 'b'", PlayTarget.PickProblem("a", "b"));
-        Assert.AreEqual("the click on 'a' would pick no unit", PlayTarget.PickProblem("a", null));
+        PlayTarget.PickProblem("a", "a").Should().BeNull();
+        PlayTarget.PickProblem("a", "b").Should().Be("the click on 'a' would pick 'b'");
+        PlayTarget.PickProblem("a", null).Should().Be("the click on 'a' would pick no unit");
     }
 
     [TestMethod]
     public void AnAttackNeedsASelectionAndAUnitHostileToEveryUnitOfIt()
     {
-        Assert.IsNull(PlayTarget.AttackProblem("a", [true, true]));
-        Assert.AreEqual("no unit is selected to attack 'a'", PlayTarget.AttackProblem("a", []));
-        Assert.AreEqual("'a' is not hostile to every selected unit", PlayTarget.AttackProblem("a", [true, false]));
+        PlayTarget.AttackProblem("a", [true, true]).Should().BeNull();
+        PlayTarget.AttackProblem("a", []).Should().Be("no unit is selected to attack 'a'");
+        PlayTarget.AttackProblem("a", [true, false]).Should().Be("'a' is not hostile to every selected unit");
     }
 
     [TestMethod]
     public void ATransportNeedsASelectionWithAUnitThatTakesTheOrder()
     {
-        Assert.IsNull(PlayTarget.TransportProblem("a", [true, false]));
-        Assert.AreEqual("no unit is selected to transport to 'a'", PlayTarget.TransportProblem("a", []));
-        Assert.AreEqual(
-            "no selected unit can take a transport order on 'a'",
-            PlayTarget.TransportProblem("a", [false, false])
-        );
+        PlayTarget.TransportProblem("a", [true, false]).Should().BeNull();
+        PlayTarget.TransportProblem("a", []).Should().Be("no unit is selected to transport to 'a'");
+        PlayTarget
+            .TransportProblem("a", [false, false])
+            .Should()
+            .Be("no selected unit can take a transport order on 'a'");
     }
 
     [TestMethod]
     public void ATransportStepFailsOnAnUnboundChordAndOnASelectionOfOnlyTransportingUnits()
     {
-        Assert.IsNull(PlayTarget.TransportChordProblem(true));
-        StringAssert.Contains(PlayTarget.TransportChordProblem(false)!, "the transport chord is unbound");
-        Assert.IsNull(PlayTarget.TransportProblem("a", [true, true], [false, false]));
-        Assert.IsNull(PlayTarget.TransportProblem("a", [false, true], [true, false]));
-        Assert.AreEqual(
-            "every selected unit is transporting: the transport chord would cancel them, not wait for 'a'",
-            PlayTarget.TransportProblem("a", [false, false], [true, true])
-        );
-        Assert.AreEqual("no unit is selected to transport to 'a'", PlayTarget.TransportProblem("a", [], []));
+        PlayTarget.TransportChordProblem(true).Should().BeNull();
+        PlayTarget.TransportChordProblem(false)!.Should().Contain("the transport chord is unbound");
+        PlayTarget.TransportProblem("a", [true, true], [false, false]).Should().BeNull();
+        PlayTarget.TransportProblem("a", [false, true], [true, false]).Should().BeNull();
+        PlayTarget
+            .TransportProblem("a", [false, false], [true, true])
+            .Should()
+            .Be("every selected unit is transporting: the transport chord would cancel them, not wait for 'a'");
+        PlayTarget.TransportProblem("a", [], []).Should().Be("no unit is selected to transport to 'a'");
     }
 
     [TestMethod]
@@ -108,12 +109,12 @@ public class PlayTargetTests
 
         var (takes, flags) = PlayTarget.TransportSelection([idleTooSmall, transporting], target);
 
-        CollectionAssert.AreEqual(new[] { false, false }, takes);
-        CollectionAssert.AreEqual(new[] { false, true }, flags);
-        Assert.AreEqual(
-            "no selected unit can take a transport order on 'a'",
-            PlayTarget.TransportProblem("a", takes, flags)
-        );
+        takes.Should().Equal(new[] { false, false });
+        flags.Should().Equal(new[] { false, true });
+        PlayTarget
+            .TransportProblem("a", takes, flags)
+            .Should()
+            .Be("no selected unit can take a transport order on 'a'");
     }
 
     [TestMethod]
@@ -125,9 +126,9 @@ public class PlayTargetTests
 
         var (takes, flags) = PlayTarget.TransportSelection([idle, null], target);
 
-        CollectionAssert.AreEqual(new[] { true, false }, takes);
-        CollectionAssert.AreEqual(new[] { false, false }, flags);
-        CollectionAssert.AreEqual(new[] { false }, PlayTarget.TransportSelection([idle], null).Takes);
+        takes.Should().Equal(new[] { true, false });
+        flags.Should().Equal(new[] { false, false });
+        PlayTarget.TransportSelection([idle], null).Takes.Should().Equal(new[] { false });
     }
 
     [TestMethod]
@@ -136,7 +137,7 @@ public class PlayTargetTests
         // a box 40 wide and 20 high pads by 20 on each side
         var crop = PlayTarget.CropOf(new ScreenBox(100.5f, 200.5f, 140.5f, 220.5f), Screen);
 
-        Assert.AreEqual(new CropRect(80, 180, 81, 61), crop);
+        crop.Should().Be(new CropRect(80, 180, 81, 61));
     }
 
     [TestMethod]
@@ -144,35 +145,35 @@ public class PlayTargetTests
     {
         var crop = PlayTarget.CropOf(new ScreenBox(-30, 700, 10, 740), Screen);
 
-        Assert.AreEqual(new CropRect(0, 680, 31, 40), crop);
+        crop.Should().Be(new CropRect(0, 680, 31, 40));
     }
 
     [TestMethod]
     public void ACropOfAOnePixelBoxIsOnePixel() =>
-        Assert.AreEqual(new CropRect(5, 6, 1, 1), PlayTarget.CropOf(new ScreenBox(5, 6, 5, 6), Screen));
+        PlayTarget.CropOf(new ScreenBox(5, 6, 5, 6), Screen).Should().Be(new CropRect(5, 6, 1, 1));
 
     [TestMethod]
     public void ACropOfABoxFarPastTheViewportIsTheWholeViewport() =>
         // a corner just in front of the camera projects to a coordinate no int holds
-        Assert.AreEqual(new CropRect(0, 0, 1280, 720), PlayTarget.CropOf(new ScreenBox(0, 0, 1e12f, 10), Screen));
+        PlayTarget.CropOf(new ScreenBox(0, 0, 1e12f, 10), Screen).Should().Be(new CropRect(0, 0, 1280, 720));
 
     [TestMethod]
     public void AScaledCropUpToTheImageLimitOnASideIsNoProblem()
     {
-        Assert.IsNull(PlayTarget.ScaleProblem(new CropRect(0, 0, 500, 500), 32));
-        Assert.IsNull(PlayTarget.ScaleProblem(new CropRect(0, 0, 1, 16384), 1));
+        PlayTarget.ScaleProblem(new CropRect(0, 0, 500, 500), 32).Should().BeNull();
+        PlayTarget.ScaleProblem(new CropRect(0, 0, 1, 16384), 1).Should().BeNull();
     }
 
     [TestMethod]
     public void AScaledCropPastTheImageLimitOnASideIsAProblem()
     {
-        Assert.AreEqual(
-            "the crop of 500x400 pixels at scale 33 is 16500x13200, more than 16384 on a side",
-            PlayTarget.ScaleProblem(new CropRect(0, 0, 500, 400), 33)
-        );
-        Assert.AreEqual(
-            "the crop of 2x2 pixels at scale 2147483647 is 4294967294x4294967294, more than 16384 on a side",
-            PlayTarget.ScaleProblem(new CropRect(0, 0, 2, 2), int.MaxValue)
-        );
+        PlayTarget
+            .ScaleProblem(new CropRect(0, 0, 500, 400), 33)
+            .Should()
+            .Be("the crop of 500x400 pixels at scale 33 is 16500x13200, more than 16384 on a side");
+        PlayTarget
+            .ScaleProblem(new CropRect(0, 0, 2, 2), int.MaxValue)
+            .Should()
+            .Be("the crop of 2x2 pixels at scale 2147483647 is 4294967294x4294967294, more than 16384 on a side");
     }
 }

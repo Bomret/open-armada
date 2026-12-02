@@ -5,6 +5,7 @@ using System.IO;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using AwesomeAssertions;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
 namespace OpenArmada.Tests;
@@ -185,22 +186,22 @@ public class PlayRunTests
     public void SecondCallOnUnchangedInputsReusesTheStoredResult(int status)
     {
         var env = new Dictionary<string, string?> { ["FAKE_STATUS"] = status.ToString() };
-        Assert.AreEqual(status, Run(Layout, env).Status);
+        Run(Layout, env).Status.Should().Be(status);
         File.WriteAllText(Out("demo/stray.txt"), "stray");
         File.Delete(Out("demo/end.txt"));
 
         var (second, stdout, _) = Run(Layout, env);
 
-        Assert.AreEqual(1, Calls);
-        Assert.AreEqual(status, second);
-        StringAssert.Contains(stdout, "reused");
-        StringAssert.Contains(stdout, "WARN: a warning");
-        StringAssert.Contains(stdout, "ERROR: an error");
-        Assert.IsFalse(stdout.Contains("plain output"));
-        Assert.AreEqual("state 1\n", File.ReadAllText(Out("demo/end.txt")));
-        Assert.IsTrue(File.Exists(Out("demo/hull.png")));
-        Assert.IsTrue(File.Exists(Out("demo/frame.wav")));
-        Assert.IsFalse(File.Exists(Out("demo/stray.txt")));
+        Calls.Should().Be(1);
+        second.Should().Be(status);
+        stdout.Should().Contain("reused");
+        stdout.Should().Contain("WARN: a warning");
+        stdout.Should().Contain("ERROR: an error");
+        stdout.Contains("plain output").Should().BeFalse();
+        File.ReadAllText(Out("demo/end.txt")).Should().Be("state 1\n");
+        File.Exists(Out("demo/hull.png")).Should().BeTrue();
+        File.Exists(Out("demo/frame.wav")).Should().BeTrue();
+        File.Exists(Out("demo/stray.txt")).Should().BeFalse();
     }
 
     [TestMethod]
@@ -264,7 +265,7 @@ public class PlayRunTests
 
         Run(second, env);
 
-        Assert.AreEqual(2, Calls);
+        Calls.Should().Be(2);
     }
 
     [TestMethod]
@@ -278,7 +279,7 @@ public class PlayRunTests
 
         Run(Layout);
 
-        Assert.AreEqual(1, Calls);
+        Calls.Should().Be(1);
     }
 
     [TestMethod]
@@ -289,7 +290,7 @@ public class PlayRunTests
         Run(["demo", "--layout", "./layouts/demo.jsonc", "--fps", "10"]);
         Run(["demo", "--layout", Path.Combine(repo, "layouts/demo.jsonc"), "--fps", "10"]);
 
-        Assert.AreEqual(1, Calls);
+        Calls.Should().Be(1);
     }
 
     [TestMethod]
@@ -301,8 +302,8 @@ public class PlayRunTests
         File.Delete(Out("demo/end.txt"));
         Run(Layout);
 
-        Assert.AreEqual(2, Calls);
-        Assert.AreEqual("state 2\n", File.ReadAllText(Out("demo/end.txt")));
+        Calls.Should().Be(2);
+        File.ReadAllText(Out("demo/end.txt")).Should().Be("state 2\n");
     }
 
     [TestMethod]
@@ -310,11 +311,13 @@ public class PlayRunTests
     {
         var env = new Dictionary<string, string?> { ["FAKE_STATUS"] = "3" };
 
-        Assert.AreEqual(3, Run(Layout, env).Status);
-        Assert.IsFalse(Directory.Exists(Out(".cache")) && Directory.EnumerateFileSystemEntries(Out(".cache")).Any());
+        Run(Layout, env).Status.Should().Be(3);
+        (Directory.Exists(Out(".cache")) && Directory.EnumerateFileSystemEntries(Out(".cache")).Any())
+            .Should()
+            .BeFalse();
         Run(Layout, env);
 
-        Assert.AreEqual(2, Calls);
+        Calls.Should().Be(2);
     }
 
     [TestMethod]
@@ -323,7 +326,7 @@ public class PlayRunTests
         Run(Layout);
         Run(Layout);
 
-        CollectionAssert.AreEqual(new[] { "dotnet build OpenArmada.csproj", "godot" }, Order);
+        Order.Should().Equal(new[] { "dotnet build OpenArmada.csproj", "godot" });
     }
 
     [TestMethod]
@@ -333,11 +336,13 @@ public class PlayRunTests
 
         var (status, stdout, _) = Run(Layout, env);
 
-        Assert.AreEqual(3, status);
-        StringAssert.Contains(stdout, "build output");
-        Assert.AreEqual(0, Calls);
-        Assert.IsFalse(Directory.Exists(Out(".cache")) && Directory.EnumerateFileSystemEntries(Out(".cache")).Any());
-        CollectionAssert.AreEqual(new[] { "exit=3", "build" }, LogLines.Single().Split('\t')[7..]);
+        status.Should().Be(3);
+        stdout.Should().Contain("build output");
+        Calls.Should().Be(0);
+        (Directory.Exists(Out(".cache")) && Directory.EnumerateFileSystemEntries(Out(".cache")).Any())
+            .Should()
+            .BeFalse();
+        LogLines.Single().Split('\t')[7..].Should().Equal(new[] { "exit=3", "build" });
     }
 
     [TestMethod]
@@ -347,9 +352,9 @@ public class PlayRunTests
         var entry = Directory.GetDirectories(Out(".cache")).Single();
         var stored = Directory.GetFiles(entry, "*", SearchOption.AllDirectories).Select(Path.GetFileName).ToList();
 
-        CollectionAssert.Contains(stored, "42.png");
-        CollectionAssert.DoesNotContain(stored, "frame00000000.png");
-        CollectionAssert.DoesNotContain(stored, "frame00000001.png");
+        stored.Should().Contain("42.png");
+        stored.Should().NotContain("frame00000000.png");
+        stored.Should().NotContain("frame00000001.png");
     }
 
     [TestMethod]
@@ -362,7 +367,7 @@ public class PlayRunTests
 
         var lines = LogLines;
         var head = "";
-        Assert.AreEqual(3, lines.Length);
+        lines.Length.Should().Be(3);
         using (
             var git = Process.Start(
                 new ProcessStartInfo("git", "rev-parse HEAD") { WorkingDirectory = repo, RedirectStandardOutput = true }
@@ -374,17 +379,16 @@ public class PlayRunTests
         }
 
         var first = lines[0].Split('\t');
-        Assert.AreEqual(9, first.Length, lines[0]);
-        StringAssert.Matches(first[0], new System.Text.RegularExpressions.Regex(@"^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$"));
-        StringAssert.Matches(first[1], new System.Text.RegularExpressions.Regex("^[0-9a-f]{40}$"));
-        CollectionAssert.AreEqual(
-            new[] { head, "clean", "demo", "layout=layouts/demo.jsonc", "fps=10", "exit=0", "run" },
-            first[2..]
-        );
+        first.Length.Should().Be(9, lines[0]);
+        first[0].Should().MatchRegex(new System.Text.RegularExpressions.Regex(@"^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$"));
+        first[1].Should().MatchRegex(new System.Text.RegularExpressions.Regex("^[0-9a-f]{40}$"));
+        first[2..]
+            .Should()
+            .Equal(new[] { head, "clean", "demo", "layout=layouts/demo.jsonc", "fps=10", "exit=0", "run" });
         var second = lines[1].Split('\t');
-        Assert.AreEqual(first[1], second[1]);
-        CollectionAssert.AreEqual(new[] { "dirty", "reused" }, new[] { second[3], second[8] });
-        Assert.AreEqual("map=kling1", lines[2].Split('\t')[5]);
+        second[1].Should().Be(first[1]);
+        new[] { second[3], second[8] }.Should().Equal(new[] { "dirty", "reused" });
+        lines[2].Split('\t')[5].Should().Be("map=kling1");
     }
 
     [TestMethod]
@@ -423,11 +427,11 @@ public class PlayRunTests
 
     void AssertUsageError((int Status, string Stdout, string Stderr) result, string reason)
     {
-        Assert.AreEqual(2, result.Status, reason);
-        Assert.AreNotEqual("", result.Stderr.Trim(), reason);
-        Assert.AreEqual(0, Calls, reason);
-        Assert.IsFalse(Directory.Exists(Out(".cache")), reason);
-        Assert.AreEqual(0, LogLines.Length, reason);
+        result.Status.Should().Be(2, reason);
+        result.Stderr.Trim().Should().NotBe("", reason);
+        Calls.Should().Be(0, reason);
+        Directory.Exists(Out(".cache")).Should().BeFalse(reason);
+        LogLines.Length.Should().Be(0, reason);
     }
 
     [TestMethod]
@@ -435,7 +439,7 @@ public class PlayRunTests
     {
         Run(Layout);
 
-        CollectionAssert.Contains(File.ReadAllLines(Path.Combine(fake, "args")), Armada);
+        File.ReadAllLines(Path.Combine(fake, "args")).Should().Contain(Armada);
     }
 
     [TestMethod]
@@ -452,11 +456,11 @@ public class PlayRunTests
                 .Append(string.Join("\n", LogLines))
                 .Prepend("stderr of each call, runs.log:")
         );
-        CollectionAssert.AreEqual(new[] { 0, 0 }, calls.Select(c => c.Result.Status).ToArray(), report);
-        Assert.AreEqual(1, Calls, report);
+        calls.Select(c => c.Result.Status).ToArray().Should().Equal(new[] { 0, 0 }, report);
+        Calls.Should().Be(1, report);
         var entry = Directory.GetDirectories(Out(".cache")).Single();
-        CollectionAssert.AreEqual(new[] { "out" }, Directory.GetDirectories(entry).Select(Path.GetFileName).ToArray());
-        Assert.AreEqual("state 1\n", File.ReadAllText(Out("demo/end.txt")));
+        Directory.GetDirectories(entry).Select(Path.GetFileName).ToArray().Should().Equal(new[] { "out" });
+        File.ReadAllText(Out("demo/end.txt")).Should().Be("state 1\n");
     }
 
     // A mkdir shim first on PATH that exits 0 for an existing directory stands in for uutils mkdir, which does so for
@@ -496,9 +500,9 @@ public class PlayRunTests
         Directory.Delete(Out(".lock-demo"), true);
         call.Wait();
 
-        Assert.AreEqual(0, call.Result.Status);
-        StringAssert.Contains(call.Result.Stderr, "waiting on play-out/.lock-demo");
-        Assert.AreEqual(1, Calls);
+        call.Result.Status.Should().Be(0);
+        call.Result.Stderr.Should().Contain("waiting on play-out/.lock-demo");
+        Calls.Should().Be(1);
     }
 
     [TestMethod]
@@ -535,9 +539,9 @@ public class PlayRunTests
         File.Delete(Out(".lock-demo.takeover"));
         call.Wait();
 
-        Assert.AreEqual(0, call.Result.Status);
-        StringAssert.Contains(call.Result.Stderr, "waiting on play-out/.lock-demo");
-        Assert.AreEqual(1, Calls);
+        call.Result.Status.Should().Be(0);
+        call.Result.Stderr.Should().Contain("waiting on play-out/.lock-demo");
+        Calls.Should().Be(1);
     }
 
     void HoldLock(int pid)
@@ -553,8 +557,8 @@ public class PlayRunTests
         gone.WaitForExit();
         HoldLock(gone.Id);
 
-        Assert.AreEqual(0, Run(Layout).Status);
-        Assert.AreEqual(1, Calls);
+        Run(Layout).Status.Should().Be(0);
+        Calls.Should().Be(1);
     }
 
     [TestMethod]
@@ -565,10 +569,12 @@ public class PlayRunTests
 
         var call = Run(Layout, new Dictionary<string, string?> { ["FAKE_STATUS"] = "1", ["PLAY_RUN_POLL"] = "0.02" });
 
-        Assert.AreEqual(1, call.Status);
-        Assert.AreEqual(1, Calls);
+        call.Status.Should().Be(1);
+        Calls.Should().Be(1);
         // 5 checks of 0.02 s: the grace follows the check interval.
-        Assert.IsTrue(clock.Elapsed < TimeSpan.FromSeconds(3), $"the takeover took {clock.Elapsed}");
+        (clock.Elapsed < TimeSpan.FromSeconds(3))
+            .Should()
+            .BeTrue($"the takeover took {clock.Elapsed}");
     }
 
     [TestMethod]
@@ -585,9 +591,9 @@ public class PlayRunTests
         var kept = File.ReadAllText(Out(".lock-demo/pid")).Trim() == Environment.ProcessId.ToString();
         Directory.Delete(Out(".lock-demo"), true);
 
-        Assert.AreEqual(0, call.Result.Status);
-        Assert.IsTrue(kept, "the live owner's lock was taken over");
-        Assert.AreEqual(1, Calls);
+        call.Result.Status.Should().Be(0);
+        kept.Should().BeTrue("the live owner's lock was taken over");
+        Calls.Should().Be(1);
     }
 
     // A cat shim first on PATH stands in for a rival call: when the wrapper, holding the takeover mutex, reads the
@@ -641,8 +647,8 @@ public class PlayRunTests
         Directory.Delete(Out(".lock-demo"), true);
         call.Wait();
 
-        Assert.IsTrue(survived, "the live lock was removed");
-        StringAssert.Contains(call.Result.Stderr, "waiting on play-out/.lock-demo");
+        survived.Should().BeTrue("the live lock was removed");
+        call.Result.Stderr.Should().Contain("waiting on play-out/.lock-demo");
     }
 
     // As LiveOnTakeoverShim, but the rival that held the dead lock removes it, and a waiter makes a fresh lock there,
@@ -699,7 +705,7 @@ public class PlayRunTests
         }
         call.Wait();
 
-        Assert.IsTrue(survived, "the fresh lock was removed");
+        survived.Should().BeTrue("the fresh lock was removed");
     }
 
     // As LiveOnTakeoverShim, but the rival replaces the pid-less lock with a fresh pid-less one marked `replacement`
@@ -755,7 +761,7 @@ public class PlayRunTests
         Directory.Delete(Out(".lock-demo"), true);
         call.Wait();
 
-        Assert.IsTrue(survived, "the replacement lock was removed");
+        survived.Should().BeTrue("the replacement lock was removed");
     }
 
     // An rm shim that removes a lock as `rm -rf` does, contents first and the directory last, and in between stands
@@ -788,7 +794,7 @@ public class PlayRunTests
 
         Run(Layout, new Dictionary<string, string?> { ["PATH"] = path });
 
-        Assert.IsFalse(Directory.Exists(Out(".lock-demo")), "the owner left its lock behind");
+        Directory.Exists(Out(".lock-demo")).Should().BeFalse("the owner left its lock behind");
     }
 
     // A cat shim that, on the waiter's first read of the lock's pid, removes the lock as an owner finishing in that
@@ -826,9 +832,9 @@ public class PlayRunTests
 
         var (status, _, stderr) = Run(Layout, env);
 
-        Assert.IsTrue(File.Exists(Path.Combine(fake, "shimmed")), "the shim did not remove the lock");
-        Assert.AreEqual(0, status, stderr);
-        Assert.AreEqual(1, Calls);
+        File.Exists(Path.Combine(fake, "shimmed")).Should().BeTrue("the shim did not remove the lock");
+        status.Should().Be(0, stderr);
+        Calls.Should().Be(1);
     }
 
     // The takeover race is timing-dependent, so this can pass without the atomic rename on a quiet machine.
@@ -842,8 +848,8 @@ public class PlayRunTests
         var calls = Enumerable.Range(0, 6).Select(_ => Task.Run(() => Run(Layout, env))).ToArray();
         Task.WaitAll(calls);
 
-        Assert.AreEqual(1, Calls);
-        Assert.IsFalse(Directory.EnumerateDirectories(Out("")).Any(d => d.Contains(".dead.")));
+        Calls.Should().Be(1);
+        Directory.EnumerateDirectories(Out("")).Any(d => d.Contains(".dead.")).Should().BeFalse();
     }
 
     [TestMethod]
@@ -854,11 +860,9 @@ public class PlayRunTests
         Thread.Sleep(1500);
         Directory.Delete(Out(".lock-demo"), true);
 
-        Assert.AreEqual(0, call.Result.Status);
-        StringAssert.Contains(
-            call.Result.Stderr,
-            "play-run.sh: waiting on play-out/.lock-demo (remove it if no run is live)"
-        );
+        call.Result.Status.Should().Be(0);
+        call.Result.Stderr.Should()
+            .Contain("play-run.sh: waiting on play-out/.lock-demo (remove it if no run is live)");
     }
 
     [TestMethod]
@@ -872,7 +876,7 @@ public class PlayRunTests
         Directory.Delete(Out(".lock-demo"), true);
         call.Wait();
 
-        Assert.AreEqual(2, Calls);
+        Calls.Should().Be(2);
     }
 
     [TestMethod]
@@ -893,10 +897,10 @@ public class PlayRunTests
             var call = Task.Run(() => Run(Layout));
             var finished = call.Wait(10000);
 
-            Assert.IsTrue(finished, "the call waits forever");
-            Assert.AreNotEqual(0, call.Result.Status);
-            StringAssert.Contains(call.Result.Stderr, "play-out");
-            Assert.AreEqual(0, Calls);
+            finished.Should().BeTrue("the call waits forever");
+            call.Result.Status.Should().NotBe(0);
+            call.Result.Stderr.Should().Contain("play-out");
+            Calls.Should().Be(0);
         }
         finally
         {

@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
+using AwesomeAssertions;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using OpenArmada.Formats;
 using OpenArmada.Sandbox;
@@ -100,7 +101,7 @@ public class FrameRateTests
             }
         }
 
-        Assert.AreEqual(0, differ.Count, string.Join("\n", differ.Take(2)));
+        differ.Count.Should().Be(0, string.Join("\n", differ.Take(2)));
     }
 
     [TestMethod]
@@ -115,15 +116,17 @@ public class FrameRateTests
             debris = Math.Max(debris, world.Debris.Count);
         }
 
-        Assert.IsNull(world.State(units[0]), "Drifter is swallowed");
-        Assert.IsTrue(debris > 0, "Drifter left debris");
+        world.State(units[0]).Should().BeNull("Drifter is swallowed");
+        (debris > 0).Should().BeTrue("Drifter left debris");
         // the ring is 1.5 x 5, plus Driver's radius of 10; Driver slides round it and is not swallowed
         var driver = poses.Pose(units[1]).Position;
-        Assert.IsTrue(new Vector2(driver.X, driver.Z).Length() >= 17.5f - 1e-3, $"Driver is inside the ring: {driver}");
-        Assert.IsFalse(world.State(units[1])!.Dying);
+        (new Vector2(driver.X, driver.Z).Length() >= 17.5f - 1e-3)
+            .Should()
+            .BeTrue($"Driver is inside the ring: {driver}");
+        world.State(units[1])!.Dying.Should().BeFalse();
         // Mover would coast through Holder; the separation keeps it short of Holder, which takes no share while still
         var (mover, holder) = (poses.Pose(units[2]).Position, poses.Pose(units[3]).Position);
-        Assert.AreEqual(holderStart, holder);
-        Assert.IsTrue(mover.Z < holder.Z && Vector3.Distance(mover, holder) >= 20 - 1e-3, $"Mover is at {mover}");
+        holder.Should().Be(holderStart);
+        (mover.Z < holder.Z && Vector3.Distance(mover, holder) >= 20 - 1e-3).Should().BeTrue($"Mover is at {mover}");
     }
 }

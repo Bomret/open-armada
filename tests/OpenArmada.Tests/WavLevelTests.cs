@@ -1,6 +1,7 @@
 using System;
 using System.IO;
 using System.Threading.Tasks;
+using AwesomeAssertions;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using WavLevel;
 
@@ -42,9 +43,9 @@ public class WavLevelTests
     {
         var (level, problem) = WavLevelMeter.Measure(Wav(i => Sine(i), 1000));
 
-        Assert.IsNull(problem);
-        Assert.AreEqual(0, level!.PeakDb, 0.1);
-        Assert.AreEqual(-3.01, level.RmsDb, 0.1);
+        problem.Should().BeNull();
+        level!.PeakDb.Should().BeApproximately(0, 0.1);
+        level.RmsDb.Should().BeApproximately(-3.01, 0.1);
     }
 
     [TestMethod]
@@ -52,8 +53,8 @@ public class WavLevelTests
     {
         var (level, _) = WavLevelMeter.Measure(Wav(i => Sine(i, 0.5), 1000));
 
-        Assert.AreEqual(-6.02, level!.PeakDb, 0.1);
-        Assert.AreEqual(-9.03, level.RmsDb, 0.1);
+        level!.PeakDb.Should().BeApproximately(-6.02, 0.1);
+        level.RmsDb.Should().BeApproximately(-9.03, 0.1);
     }
 
     [TestMethod]
@@ -61,8 +62,8 @@ public class WavLevelTests
     {
         var (level, _) = WavLevelMeter.Measure(Wav(_ => 0, 1000));
 
-        Assert.IsTrue(double.IsNegativeInfinity(level!.PeakDb));
-        Assert.IsTrue(double.IsNegativeInfinity(level.RmsDb));
+        double.IsNegativeInfinity(level!.PeakDb).Should().BeTrue();
+        double.IsNegativeInfinity(level.RmsDb).Should().BeTrue();
     }
 
     [TestMethod]
@@ -74,9 +75,9 @@ public class WavLevelTests
         var (loud, _) = WavLevelMeter.Measure(wav, from: 0, to: 1);
         var (quiet, _) = WavLevelMeter.Measure(wav, from: 1, to: 2);
 
-        Assert.AreEqual(0, loud!.PeakDb, 0.1);
-        Assert.AreEqual(-3.01, loud.RmsDb, 0.1);
-        Assert.IsTrue(double.IsNegativeInfinity(quiet!.PeakDb));
+        loud!.PeakDb.Should().BeApproximately(0, 0.1);
+        loud.RmsDb.Should().BeApproximately(-3.01, 0.1);
+        double.IsNegativeInfinity(quiet!.PeakDb).Should().BeTrue();
     }
 
     [TestMethod]
@@ -89,7 +90,7 @@ public class WavLevelTests
         BitConverter.GetBytes(0x7FFFFFF0).CopyTo(junk, 40);
         wav.AsSpan(36).CopyTo(junk.AsSpan(44));
 
-        StringAssert.Contains(Problem(junk), "no data chunk");
+        Problem(junk).Should().Contain("no data chunk");
     }
 
     [TestMethod]
@@ -108,8 +109,8 @@ public class WavLevelTests
         // A looping Measure is abandoned on a pool thread so the suite fails instead of hanging.
         var measure = Task.Run(() => Problem(junk));
 
-        Assert.IsTrue(measure.Wait(TimeSpan.FromSeconds(5)), "Measure did not return");
-        StringAssert.Contains(measure.Result, "no data chunk");
+        measure.Wait(TimeSpan.FromSeconds(5)).Should().BeTrue("Measure did not return");
+        measure.Result.Should().Contain("no data chunk");
     }
 
     [TestMethod]
@@ -117,20 +118,20 @@ public class WavLevelTests
     {
         var wav = Wav(i => Sine(i), Rate);
 
-        StringAssert.Contains(Problem(wav, from: double.NaN), "finite");
-        StringAssert.Contains(Problem(wav, to: double.NaN), "finite");
-        StringAssert.Contains(Problem(wav, to: double.PositiveInfinity), "finite");
+        Problem(wav, from: double.NaN).Should().Contain("finite");
+        Problem(wav, to: double.NaN).Should().Contain("finite");
+        Problem(wav, to: double.PositiveInfinity).Should().Contain("finite");
     }
 
     static string Problem(byte[] wav, double? from = null, double? to = null)
     {
         var (level, problem) = WavLevelMeter.Measure(wav, from, to);
-        Assert.IsNull(level);
+        level.Should().BeNull();
         return problem!;
     }
 
     [TestMethod]
-    public void BytesThatAreNoWavAreUnreadable() => StringAssert.Contains(Problem([1, 2, 3]), "not a WAV");
+    public void BytesThatAreNoWavAreUnreadable() => Problem([1, 2, 3]).Should().Contain("not a WAV");
 
     [TestMethod]
     public void DataSizeThatDoesNotMatchTheBytesIsUnfinished()
@@ -139,30 +140,30 @@ public class WavLevelTests
         // Movie Maker writes the sizes on close; a file cut short keeps the size 0 or too big.
         BitConverter.GetBytes(0).CopyTo(wav, 40);
 
-        StringAssert.Contains(Problem(wav), "unfinished");
+        Problem(wav).Should().Contain("unfinished");
     }
 
     [TestMethod]
     public void AnythingButPlainPcmIsRejected()
     {
-        StringAssert.Contains(Problem(Wav(i => Sine(i), 100, format: 3)), "not PCM");
-        StringAssert.Contains(Problem(Wav(i => Sine(i), 100, format: unchecked((short)0xFFFE))), "not PCM");
+        Problem(Wav(i => Sine(i), 100, format: 3)).Should().Contain("not PCM");
+        Problem(Wav(i => Sine(i), 100, format: unchecked((short)0xFFFE))).Should().Contain("not PCM");
     }
 
     [TestMethod]
-    public void Non32BitPcmIsRejected() => StringAssert.Contains(Problem(Wav(i => Sine(i), 100, bits: 16)), "32-bit");
+    public void Non32BitPcmIsRejected() => Problem(Wav(i => Sine(i), 100, bits: 16)).Should().Contain("32-bit");
 
     [TestMethod]
     public void WindowOutsideTheAudioIsRejected()
     {
         var wav = Wav(i => Sine(i), Rate);
 
-        StringAssert.Contains(Problem(wav, from: 2), "outside");
-        StringAssert.Contains(Problem(wav, to: 2), "outside");
-        StringAssert.Contains(Problem(wav, from: -1), "outside");
+        Problem(wav, from: 2).Should().Contain("outside");
+        Problem(wav, to: 2).Should().Contain("outside");
+        Problem(wav, from: -1).Should().Contain("outside");
     }
 
     [TestMethod]
     public void FromAfterToIsRejected() =>
-        StringAssert.Contains(Problem(Wav(i => Sine(i), Rate), from: 0.8, to: 0.2), "after");
+        Problem(Wav(i => Sine(i), Rate), from: 0.8, to: 0.2).Should().Contain("after");
 }

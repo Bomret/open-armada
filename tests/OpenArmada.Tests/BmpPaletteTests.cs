@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using AwesomeAssertions;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using OpenArmada.Formats;
 
@@ -32,31 +33,37 @@ public class BmpPaletteTests
     public void ReadsBmpHeader()
     {
         var info = Bmp.Read(MakeBmp(5, 3, 24));
-        Assert.AreEqual((5, 3, 24), (info.Width, info.Height, info.BitsPerPixel));
+        ((info.Width, info.Height, info.BitsPerPixel)).Should().Be((5, 3, 24));
     }
 
     [TestMethod]
     public void BottomUpAndTopDownHaveSameSize()
     {
-        Assert.AreEqual(3, Bmp.Read(MakeBmp(5, -3, 24)).Height);
+        Bmp.Read(MakeBmp(5, -3, 24)).Height.Should().Be(3);
     }
 
     [TestMethod]
     public void TruncatedPixelsAreCorrupt()
     {
-        Assert.ThrowsExactly<InvalidDataException>(() => Bmp.Read(MakeBmp(5, 3, 24, pixelBytes: 10)));
+        FluentActions
+            .Invoking(() => Bmp.Read(MakeBmp(5, 3, 24, pixelBytes: 10)))
+            .Should()
+            .ThrowExactly<InvalidDataException>();
     }
 
     [TestMethod]
     public void NotBmpIsCorrupt()
     {
-        Assert.ThrowsExactly<InvalidDataException>(() => Bmp.Read(new byte[60]));
+        FluentActions.Invoking(() => Bmp.Read(new byte[60])).Should().ThrowExactly<InvalidDataException>();
     }
 
     [TestMethod]
     public void CompressedBmpIsUnsupported()
     {
-        Assert.ThrowsExactly<UnsupportedFormatException>(() => Bmp.Read(MakeBmp(5, 3, 8, compression: 1)));
+        FluentActions
+            .Invoking(() => Bmp.Read(MakeBmp(5, 3, 8, compression: 1)))
+            .Should()
+            .ThrowExactly<UnsupportedFormatException>();
     }
 
     [TestMethod]
@@ -66,13 +73,13 @@ public class BmpPaletteTests
     {
         var bytes = MakeBmp(5, 3, 24);
         BitConverter.GetBytes(headerSize).CopyTo(bytes, 14);
-        Assert.ThrowsExactly<UnsupportedFormatException>(() => Bmp.Read(bytes));
+        FluentActions.Invoking(() => Bmp.Read(bytes)).Should().ThrowExactly<UnsupportedFormatException>();
     }
 
     [TestMethod]
     public void UnknownPixelDepthIsUnsupported()
     {
-        Assert.ThrowsExactly<UnsupportedFormatException>(() => Bmp.Read(MakeBmp(5, 3, 12)));
+        FluentActions.Invoking(() => Bmp.Read(MakeBmp(5, 3, 12))).Should().ThrowExactly<UnsupportedFormatException>();
     }
 
     [TestMethod]
@@ -81,8 +88,12 @@ public class BmpPaletteTests
     [DataRow(5, 0)]
     public void NonPositiveWidthOrZeroHeightIsCorrupt(int width, int height)
     {
-        var e = Assert.ThrowsExactly<InvalidDataException>(() => Bmp.Read(MakeBmp(width, height, 24)));
-        StringAssert.Contains(e.Message, $"{width}x{height}");
+        var e = FluentActions
+            .Invoking(() => Bmp.Read(MakeBmp(width, height, 24)))
+            .Should()
+            .ThrowExactly<InvalidDataException>()
+            .Which;
+        e.Message.Should().Contain($"{width}x{height}");
     }
 
     [TestMethod]
@@ -91,8 +102,12 @@ public class BmpPaletteTests
     [DataRow(33)]
     public void HeaderShorterThanInfoBlockIsCorrupt(int length)
     {
-        var e = Assert.ThrowsExactly<InvalidDataException>(() => Bmp.Read(MakeBmp(5, 3, 24)[..length]));
-        StringAssert.Contains(e.Message, "cut off");
+        var e = FluentActions
+            .Invoking(() => Bmp.Read(MakeBmp(5, 3, 24)[..length]))
+            .Should()
+            .ThrowExactly<InvalidDataException>()
+            .Which;
+        e.Message.Should().Contain("cut off");
     }
 
     [TestMethod]
@@ -103,7 +118,7 @@ public class BmpPaletteTests
     public void ReadsSizeAndDepthAtEachUncompressedDepth(int bpp)
     {
         var info = Bmp.Read(MakeBmp(5, 3, bpp));
-        Assert.AreEqual((5, 3, bpp), (info.Width, info.Height, info.BitsPerPixel));
+        ((info.Width, info.Height, info.BitsPerPixel)).Should().Be((5, 3, bpp));
     }
 
     [TestMethod]
@@ -114,13 +129,17 @@ public class BmpPaletteTests
         bytes[4] = 20;
         bytes[5] = 30;
         var colors = Palette.Read(bytes);
-        Assert.AreEqual((256, (byte)10, (byte)20, (byte)30), (colors.Count, colors[1].R, colors[1].G, colors[1].B));
+        ((colors.Count, colors[1].R, colors[1].G, colors[1].B)).Should().Be((256, (byte)10, (byte)20, (byte)30));
     }
 
     [TestMethod]
     public void PaletteOfOtherSizeIsCorrupt()
     {
-        var e = Assert.ThrowsExactly<InvalidDataException>(() => Palette.Read(new byte[100]));
-        StringAssert.Contains(e.Message, "100");
+        var e = FluentActions
+            .Invoking(() => Palette.Read(new byte[100]))
+            .Should()
+            .ThrowExactly<InvalidDataException>()
+            .Which;
+        e.Message.Should().Contain("100");
     }
 }

@@ -1,6 +1,7 @@
 using System;
 using System.IO;
 using System.Linq;
+using AwesomeAssertions;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using OpenArmada.Sandbox;
 
@@ -15,7 +16,7 @@ public class PlayRunLaunchTests
 
     [TestMethod]
     public void AMissingMovieMakerIsTheProblem() =>
-        Assert.AreEqual(NoMovieMaker, PlayRun.LaunchProblem(false, true, false, false));
+        PlayRun.LaunchProblem(false, true, false, false).Should().Be(NoMovieMaker);
 
     [TestMethod]
     [DataRow(false, false)]
@@ -25,48 +26,50 @@ public class PlayRunLaunchTests
     {
         var problem = PlayRun.LaunchProblem(true, hasMap, hasLayout, false);
 
-        Assert.AreEqual(hasMap || hasLayout ? null : NoMapOrLayout, problem);
+        problem.Should().Be(hasMap || hasLayout ? null : NoMapOrLayout);
     }
 
     [TestMethod]
-    public void AScreenshotIsTheProblem() =>
-        Assert.AreEqual(WithScreenshot, PlayRun.LaunchProblem(true, true, false, true));
+    public void AScreenshotIsTheProblem() => PlayRun.LaunchProblem(true, true, false, true).Should().Be(WithScreenshot);
 
     [TestMethod]
     public void WithoutMovieMakerTheMovieMakerCauseWinsOverTheOtherTwo() =>
-        Assert.AreEqual(NoMovieMaker, PlayRun.LaunchProblem(false, false, false, true));
+        PlayRun.LaunchProblem(false, false, false, true).Should().Be(NoMovieMaker);
 
     [TestMethod]
     public void WithoutAMapOrLayoutThatCauseWinsOverTheScreenshot() =>
-        Assert.AreEqual(NoMapOrLayout, PlayRun.LaunchProblem(true, false, false, true));
+        PlayRun.LaunchProblem(true, false, false, true).Should().Be(NoMapOrLayout);
 
     [TestMethod]
     public void ArgumentProblemsReplaceTheLaunchProblemAndEachCarriesThePrefix()
     {
         var errors = PlayRun.LaunchErrors(NoMovieMaker, ["--game needs a value", "--map and --layout together"]);
 
-        CollectionAssert.AreEqual(
-            new[]
-            {
-                "play run cannot start: --game needs a value",
-                "play run cannot start: --map and --layout together",
-            },
-            errors.ToArray()
-        );
+        errors
+            .ToArray()
+            .Should()
+            .Equal(
+                new[]
+                {
+                    "play run cannot start: --game needs a value",
+                    "play run cannot start: --map and --layout together",
+                }
+            );
     }
 
     [TestMethod]
     public void TheLaunchProblemAloneCarriesThePrefix() =>
-        CollectionAssert.AreEqual(
-            new[] { $"play run cannot start: {NoMapOrLayout}" },
-            PlayRun.LaunchErrors(NoMapOrLayout, []).ToArray()
-        );
+        PlayRun
+            .LaunchErrors(NoMapOrLayout, [])
+            .ToArray()
+            .Should()
+            .Equal(new[] { $"play run cannot start: {NoMapOrLayout}" });
 
     [TestMethod]
-    public void NoProblemGivesAnEmptyList() => Assert.AreEqual(0, PlayRun.LaunchErrors(null, []).Count);
+    public void NoProblemGivesAnEmptyList() => PlayRun.LaunchErrors(null, []).Count.Should().Be(0);
 
     [TestMethod]
-    public void ABareFileNameIsNoMovieProblem() => Assert.IsNull(PlayRun.MovieProblem("out.avi"));
+    public void ABareFileNameIsNoMovieProblem() => PlayRun.MovieProblem("out.avi").Should().BeNull();
 
     [TestMethod]
     public void AFileInAnExistingFolderIsNoMovieProblem()
@@ -74,7 +77,7 @@ public class PlayRunLaunchTests
         var folder = Directory.CreateTempSubdirectory();
         try
         {
-            Assert.IsNull(PlayRun.MovieProblem(Path.Combine(folder.FullName, "out.avi")));
+            PlayRun.MovieProblem(Path.Combine(folder.FullName, "out.avi")).Should().BeNull();
         }
         finally
         {
@@ -89,7 +92,7 @@ public class PlayRunLaunchTests
 
         var problem = PlayRun.MovieProblem(Path.Combine(folder, "out.avi"));
 
-        StringAssert.Contains(problem, $"movie output folder '{folder}' does not exist");
+        problem.Should().Contain($"movie output folder '{folder}' does not exist");
     }
 
     [TestMethod]
@@ -97,6 +100,6 @@ public class PlayRunLaunchTests
     {
         var code = PlayRun.ClosedExitCode;
 
-        CollectionAssert.DoesNotContain(new[] { 0, 1 }, code);
+        new[] { 0, 1 }.Should().NotContain(code);
     }
 }

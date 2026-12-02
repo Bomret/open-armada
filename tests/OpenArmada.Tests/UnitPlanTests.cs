@@ -1,6 +1,7 @@
 using System;
 using System.Linq;
 using System.Numerics;
+using AwesomeAssertions;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using OpenArmada.Assets;
 using OpenArmada.Formats;
@@ -76,35 +77,37 @@ public class UnitPlanTests
             },
             ("addon/p.odf", "maxRoll = 1")
         );
-        CollectionAssert.AreEqual(
-            new Unit[]
-            {
-                new Ship { Name = "Ship" },
-                new Station { Name = "Base" },
-            },
-            plan.Units.Select(u => u.Unit).ToArray()
-        );
-        Assert.AreEqual("base", plan.Units[1].Object.Class);
+        plan.Units.Select(u => u.Unit)
+            .ToArray()
+            .Should()
+            .Equal(
+                new Unit[]
+                {
+                    new Ship { Name = "Ship" },
+                    new Station { Name = "Base" },
+                }
+            );
+        plan.Units[1].Object.Class.Should().Be("base");
     }
 
     [TestMethod]
     public void AUnitWithAPhysicsDefinitionIsMovable()
     {
         var plan = Plan(new[] { "ship" }, new[] { ("ship", Physics) }, ("addon/p.odf", "maxRoll = 1"));
-        Assert.IsTrue(plan.Units.Single().Movable);
-        Assert.AreEqual(0, plan.Reports.Count);
+        plan.Units.Single().Movable.Should().BeTrue();
+        plan.Reports.Count.Should().Be(0);
     }
 
     [TestMethod]
     public void AMissingPhysicsDefinitionIsReportedOncePerCauseWithACountAndTheUnitStaysSelectable()
     {
         var plan = Plan(new[] { "a", "b", "a" }, new[] { ("a", Physics), ("b", Physics) });
-        Assert.AreEqual(3, plan.Units.Count);
-        Assert.IsFalse(plan.Units.Any(u => u.Movable));
+        plan.Units.Count.Should().Be(3);
+        plan.Units.Any(u => u.Movable).Should().BeFalse();
         var report = plan.Reports.Single();
-        CollectionAssert.AreEqual(new[] { "a", "b" }, report.Names.ToArray());
-        Assert.AreEqual(3, report.Count);
-        StringAssert.Contains(report.Text, "physics definition missing");
+        report.Names.ToArray().Should().Equal(new[] { "a", "b" });
+        report.Count.Should().Be(3);
+        report.Text.Should().Contain("physics definition missing");
     }
 
     [TestMethod]
@@ -112,8 +115,8 @@ public class UnitPlanTests
     {
         using var log = new CapturedLog();
         var plan = Plan(new[] { "a", "b", "a" }, new[] { ("a", Physics), ("b", Physics) });
-        var line = Assert.ContainsSingle(log.Lines);
-        StringAssert.EndsWith(line, " WARN sandbox: " + plan.Reports.Single().Text);
+        var line = log.Lines.Should().ContainSingle().Which;
+        line.Should().EndWith(" WARN sandbox: " + plan.Reports.Single().Text);
     }
 
     [TestMethod]
@@ -124,18 +127,18 @@ public class UnitPlanTests
             new[] { ("x", Physics + "unitName = \"X\"\r\nis_starbase = yes") },
             ("addon/p.odf", "")
         );
-        Assert.AreEqual(new Ship { Name = "X" }, plan.Units.Single().Unit);
-        StringAssert.Contains(plan.Reports.Single().Cause, "is_starbase");
+        plan.Units.Single().Unit.Should().Be(new Ship { Name = "X" });
+        plan.Reports.Single().Cause.Should().Contain("is_starbase");
     }
 
     [TestMethod]
     public void AUnitNameThatIsNoSingleValueIsReportedByItsOwnCauseAndTheClassNameStandsIn()
     {
         var plan = Plan(new[] { "x", "x" }, new[] { ("x", Physics + "unitName = Borg Cube") }, ("addon/p.odf", ""));
-        Assert.AreEqual(new Ship { Name = "x" }, plan.Units[0].Unit);
+        plan.Units[0].Unit.Should().Be(new Ship { Name = "x" });
         var report = plan.Reports.Single();
-        StringAssert.Contains(report.Cause, "unitName");
-        Assert.AreEqual(2, report.Count);
+        report.Cause.Should().Contain("unitName");
+        report.Count.Should().Be(2);
     }
 
     [TestMethod]
@@ -146,33 +149,33 @@ public class UnitPlanTests
             new[] { ("x", Physics + "unitName = Borg Cube\r\nis_starbase = yes") },
             ("addon/p.odf", "")
         );
-        Assert.AreEqual(new Ship { Name = "x" }, plan.Units.Single().Unit);
-        Assert.AreEqual(2, plan.Reports.Count);
-        Assert.AreEqual(1, plan.Reports.Count(r => r.Cause.Contains("unitName")));
-        Assert.AreEqual(1, plan.Reports.Count(r => r.Cause.Contains("is_starbase")));
+        plan.Units.Single().Unit.Should().Be(new Ship { Name = "x" });
+        plan.Reports.Count.Should().Be(2);
+        plan.Reports.Count(r => r.Cause.Contains("unitName")).Should().Be(1);
+        plan.Reports.Count(r => r.Cause.Contains("is_starbase")).Should().Be(1);
     }
 
     [TestMethod]
     public void APhysicsFileThatIsNoSingleValueIsReportedAndTheUnitStaysSelectableButNotMovable()
     {
         var plan = Plan(new[] { "x" }, new[] { ("x", "physicsFile = a b") });
-        Assert.IsFalse(plan.Units.Single().Movable);
-        StringAssert.Contains(plan.Reports.Single().Cause, "physicsFile");
+        plan.Units.Single().Movable.Should().BeFalse();
+        plan.Reports.Single().Cause.Should().Contain("physicsFile");
     }
 
     [TestMethod]
     public void AnObjectThatCannotBeSelectedIsNoUnitAndNoGap()
     {
         var plan = Plan(o => o.Class != "b", new[] { "a", "b" }, new[] { ("a", Physics), ("b", Physics) });
-        Assert.AreEqual("a", plan.Units.Single().Object.Class);
-        CollectionAssert.AreEqual(new[] { "a" }, plan.Reports.Single().Names.ToArray());
+        plan.Units.Single().Object.Class.Should().Be("a");
+        plan.Reports.Single().Names.ToArray().Should().Equal(new[] { "a" });
     }
 
     [TestMethod]
     public void ADefinitionWithPhysicsButNoUnitNameTakesTheClassName()
     {
         var plan = Plan(new[] { "x" }, new[] { ("x", Physics) }, ("addon/p.odf", ""));
-        Assert.AreEqual(new Ship { Name = "x" }, plan.Units.Single().Unit);
+        plan.Units.Single().Unit.Should().Be(new Ship { Name = "x" });
     }
 
     // The map holds two objects of the same class, team, position, and label.
@@ -180,8 +183,8 @@ public class UnitPlanTests
     public void TwoIdenticalObjectsAreTwoUnits()
     {
         var plan = Plan(new[] { "ship", "ship" }, new[] { ("ship", Physics) }, ("addon/p.odf", "maxRoll = 1"));
-        Assert.AreEqual(2, plan.Units.Count);
-        Assert.AreNotEqual(plan.Units[0], plan.Units[1]);
-        Assert.AreNotSame(plan.Units[0].Object, plan.Units[1].Object);
+        plan.Units.Count.Should().Be(2);
+        plan.Units[1].Should().NotBe(plan.Units[0]);
+        plan.Units[1].Object.Should().NotBeSameAs(plan.Units[0].Object);
     }
 }

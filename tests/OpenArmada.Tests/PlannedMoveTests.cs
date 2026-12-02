@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
+using AwesomeAssertions;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using OpenArmada.Formats;
 using OpenArmada.Sandbox;
@@ -41,14 +42,14 @@ public class PlannedMoveTests
         var ship = FlightFixtures.Cruiser(At(500, 1000));
         var move = new PlannedMove([At(500, 1000), At(1500, 1000)]);
 
-        Assert.IsTrue(move.Update(ship, Planner(), 0, CombatBand.Stock));
-        Assert.AreEqual(0, move.Index);
-        Assert.AreEqual(At(500, 1000), ship.Order!.Goal, "the first point is where the ship stood");
+        move.Update(ship, Planner(), 0, CombatBand.Stock).Should().BeTrue();
+        move.Index.Should().Be(0);
+        ship.Order!.Goal.Should().Be(At(500, 1000), "the first point is where the ship stood");
 
-        Assert.IsTrue(move.Update(ship, Planner(), 0.02, CombatBand.Stock));
+        move.Update(ship, Planner(), 0.02, CombatBand.Stock).Should().BeTrue();
 
-        Assert.AreEqual(1, move.Index, "the first point is passed once the ship is within the lead distance of it");
-        Assert.AreEqual(At(1500, 1000), ship.Order.Goal);
+        move.Index.Should().Be(1, "the first point is passed once the ship is within the lead distance of it");
+        ship.Order.Goal.Should().Be(At(1500, 1000));
     }
 
     [TestMethod]
@@ -59,9 +60,9 @@ public class PlannedMoveTests
         var planner = Planner();
         move.Update(ship, planner, 0, CombatBand.Stock);
 
-        Assert.IsFalse(move.Update(ship, planner, 0.02, CombatBand.Stock));
+        move.Update(ship, planner, 0.02, CombatBand.Stock).Should().BeFalse();
 
-        Assert.AreEqual(At(500, 1000), ship.Order!.Goal, "the earlier path to the ship's own point stays");
+        ship.Order!.Goal.Should().Be(At(500, 1000), "the earlier path to the ship's own point stays");
     }
 
     [TestMethod]
@@ -71,8 +72,8 @@ public class PlannedMoveTests
         var ship = FlightFixtures.Cruiser(At(1000, 800));
         var move = new PlannedMove([At(1000, 800), At(1500, 1000)]);
 
-        Assert.IsFalse(move.Update(ship, Planner(), 0, CombatBand.Stock));
-        Assert.IsNull(ship.Order);
+        move.Update(ship, Planner(), 0, CombatBand.Stock).Should().BeFalse();
+        ship.Order.Should().BeNull();
     }
 
     [TestMethod]
@@ -82,9 +83,9 @@ public class PlannedMoveTests
         var move = new PlannedMove([At(500, 1000), At(1500, 1000)]);
         move.Update(ship, null, 0, CombatBand.Stock);
 
-        Assert.IsTrue(move.Update(ship, null, 0.02, CombatBand.Stock));
+        move.Update(ship, null, 0.02, CombatBand.Stock).Should().BeTrue();
 
-        Assert.AreEqual(At(1500, 1000), ship.Order!.Goal);
+        ship.Order!.Goal.Should().Be(At(1500, 1000));
     }
 
     // ---- the stuck test ----
@@ -109,15 +110,15 @@ public class PlannedMoveTests
         var first = ship.Order;
 
         move.Update(ship, planner, 12.99, CombatBand.Stock);
-        Assert.AreSame(first, ship.Order, "12 whole seconds is not more than 12");
+        ship.Order.Should().BeSameAs(first, "12 whole seconds is not more than 12");
 
         move.Update(ship, planner, 13.0, CombatBand.Stock);
 
-        Assert.AreNotSame(first, ship.Order);
-        Assert.AreEqual(0, move.Index, "the game drops the path and its order index to 0 (0x42ded0)");
+        ship.Order.Should().NotBeSameAs(first);
+        move.Index.Should().Be(0, "the game drops the path and its order index to 0 (0x42ded0)");
         // the path leads to the order's first point, where the ship stood at the order; the order's end stays the goal
-        Assert.AreEqual(At(500, 1000), ship.Order!.Goal);
-        Assert.AreEqual(FlightModel.Game(At(1500, 1000)), ship.Order.FinalGame);
+        ship.Order!.Goal.Should().Be(At(500, 1000));
+        ship.Order.FinalGame.Should().Be(FlightModel.Game(At(1500, 1000)));
     }
 
     [TestMethod]
@@ -129,11 +130,11 @@ public class PlannedMoveTests
         ship.Push(new Vector3(0, 0, -2)); // 2 units: a squared distance of 4, over 1
         move.Update(ship, planner, 10, CombatBand.Stock);
         move.Update(ship, planner, 22.9, CombatBand.Stock);
-        Assert.AreSame(first, ship.Order, "12 whole seconds after second 10");
+        ship.Order.Should().BeSameAs(first, "12 whole seconds after second 10");
 
         move.Update(ship, planner, 23, CombatBand.Stock);
 
-        Assert.AreNotSame(first, ship.Order);
+        ship.Order.Should().NotBeSameAs(first);
     }
 
     [TestMethod]
@@ -146,7 +147,7 @@ public class PlannedMoveTests
         move.Update(ship, planner, 10, CombatBand.Stock);
         move.Update(ship, planner, 13, CombatBand.Stock);
 
-        Assert.AreNotSame(first, ship.Order);
+        ship.Order.Should().NotBeSameAs(first);
     }
 
     [TestMethod]
@@ -163,7 +164,7 @@ public class PlannedMoveTests
 
         move.Update(ship, planner, 60, CombatBand.Stock);
 
-        Assert.AreSame(order, ship.Order);
+        ship.Order.Should().BeSameAs(order);
     }
 
     [TestMethod]
@@ -175,8 +176,8 @@ public class PlannedMoveTests
         // the ship stands at the first point: the next update passes it and plans to the goal again
         move.Update(ship, planner, 13.02, CombatBand.Stock);
 
-        Assert.AreEqual(1, move.Index);
-        Assert.AreEqual(At(1500, 1000), ship.Order!.Goal);
+        move.Index.Should().Be(1);
+        ship.Order!.Goal.Should().Be(At(1500, 1000));
     }
 
     // ---- the combat world ----
@@ -230,7 +231,7 @@ public class PlannedMoveTests
     {
         var (world, poses, ship, motion) = Flying(Planner());
         world.Move(ship, 1500, -1000);
-        Assert.IsNotNull(motion.Order);
+        motion.Order.Should().NotBeNull();
 
         var arrived = false;
         for (var tick = 0; tick < 20000 && !arrived; tick++)
@@ -238,15 +239,14 @@ public class PlannedMoveTests
             world.Step(CombatWorld.Tick);
             var p = poses.Pose(ship).Position;
             // the wall as written is x 950 to 1050 and z up to 1600; the carrot's lead cuts the planned corners a little
-            Assert.IsFalse(
-                p.X > 951 && p.X < 1049 && -p.Z > 1 && -p.Z < 1599,
-                $"the ship flew into the wall at {p} (tick {tick})"
-            );
+            (p.X > 951 && p.X < 1049 && -p.Z > 1 && -p.Z < 1599)
+                .Should()
+                .BeFalse($"the ship flew into the wall at {p} (tick {tick})");
             arrived = world.State(ship)!.PlayerMove == null;
         }
 
-        Assert.IsTrue(arrived, "the order ends at the goal");
-        Assert.IsTrue(Vector3.Distance(poses.Pose(ship).Position, At(1500, 1000)) < 45);
+        arrived.Should().BeTrue("the order ends at the goal");
+        (Vector3.Distance(poses.Pose(ship).Position, At(1500, 1000)) < 45).Should().BeTrue();
     }
 
     [TestMethod]
@@ -258,10 +258,10 @@ public class PlannedMoveTests
         for (var tick = 0; tick < 25 * 60; tick++)
         {
             world.Step(CombatWorld.Tick);
-            Assert.IsTrue(Math.Abs(poses.Pose(ship).Position.Z + 1000) < 25, "it never leaves the line to the goal");
+            (Math.Abs(poses.Pose(ship).Position.Z + 1000) < 25).Should().BeTrue("it never leaves the line to the goal");
         }
 
-        Assert.IsTrue(poses.Pose(ship).Position.X > 600);
+        (poses.Pose(ship).Position.X > 600).Should().BeTrue();
     }
 
     [TestMethod]
@@ -270,11 +270,11 @@ public class PlannedMoveTests
         var (world, poses, ship, motion) = Flying(Planner());
         world.Move(ship, 1000, -800);
 
-        Assert.IsNull(motion.Order);
-        Assert.IsNull(world.State(ship)!.PlayerMove);
+        motion.Order.Should().BeNull();
+        world.State(ship)!.PlayerMove.Should().BeNull();
         world.Step(5);
-        Assert.AreEqual(At(500, 1000, 0).X, poses.Pose(ship).Position.X, 1e-3);
-        Assert.AreEqual(0, world.State(ship)!.Speed, 1e-3);
+        poses.Pose(ship).Position.X.Should().BeApproximately(At(500, 1000, 0).X, 1e-3f);
+        world.State(ship)!.Speed.Should().BeApproximately(0, 1e-3);
     }
 
     [TestMethod]
@@ -284,10 +284,10 @@ public class PlannedMoveTests
         var (world, poses, ship, motion) = Flying(Planner(), 1000, 800);
         world.Move(ship, 1500, -1000);
 
-        Assert.IsNull(motion.Order);
-        Assert.IsNull(world.State(ship)!.PlayerMove);
+        motion.Order.Should().BeNull();
+        world.State(ship)!.PlayerMove.Should().BeNull();
         world.Step(50);
-        Assert.AreEqual(1000, poses.Pose(ship).Position.X, 1e-3);
+        poses.Pose(ship).Position.X.Should().BeApproximately(1000f, 1e-3f);
     }
 
     [TestMethod]
@@ -296,8 +296,8 @@ public class PlannedMoveTests
         var (world, _, ship, motion) = Flying(Planner());
         world.Move(ship, float.NaN, float.NaN);
 
-        Assert.IsNull(motion.Order);
-        Assert.IsNull(world.State(ship)!.PlayerMove);
+        motion.Order.Should().BeNull();
+        world.State(ship)!.PlayerMove.Should().BeNull();
     }
 
     [TestMethod]
@@ -314,7 +314,7 @@ public class PlannedMoveTests
             motion.Push(held - motion.Pose.Position);
         }
 
-        Assert.AreNotSame(first, motion.Order, "the order's path was planned again");
+        motion.Order.Should().NotBeSameAs(first, "the order's path was planned again");
     }
 
     [TestMethod]
@@ -323,7 +323,7 @@ public class PlannedMoveTests
         var (world, _, ship, motion) = Flying(null);
         world.Move(ship, 1500, -1000);
 
-        Assert.AreEqual(new Vector3(1500, world.Band.Middle, -1000), motion.Order!.Goal);
+        motion.Order!.Goal.Should().Be(new Vector3(1500, world.Band.Middle, -1000));
     }
 
     [TestMethod]
@@ -392,8 +392,8 @@ public class PlannedMoveTests
             }
         }
 
-        Assert.IsTrue(ships.All(s => world.State(s)!.PlayerMove == null), "every ship arrives, none is stuck");
-        CollectionAssert.AreEqual(new[] { 1, 1, 1, 1 }, flown.Select(f => f.Count).ToArray(), "one plan per ship");
+        ships.All(s => world.State(s)!.PlayerMove == null).Should().BeTrue("every ship arrives, none is stuck");
+        flown.Select(f => f.Count).ToArray().Should().Equal(new[] { 1, 1, 1, 1 }, "one plan per ship");
     }
 
     // ---- the attack's path move ----
@@ -441,7 +441,7 @@ public class PlannedMoveTests
         {
             Planner = planner,
         };
-        Assert.IsTrue(world.Attack(attacker, target));
+        world.Attack(attacker, target).Should().BeTrue();
 
         return (world, poses, attacker, motion);
     }
@@ -455,18 +455,16 @@ public class PlannedMoveTests
         {
             world.Step(CombatWorld.Tick);
             var p = poses.Pose(attacker).Position;
-            Assert.IsFalse(
-                p.X > 951 && p.X < 1049 && -p.Z > 1 && -p.Z < 1599,
-                $"the attacker flew into the wall at {p}"
-            );
+            (p.X > 951 && p.X < 1049 && -p.Z > 1 && -p.Z < 1599)
+                .Should()
+                .BeFalse($"the attacker flew into the wall at {p}");
         }
 
-        Assert.AreEqual(MoveKind.Path, world.State(attacker)!.Intent.Kind);
-        Assert.AreEqual(At(1500, 1000, 0), motion.Order!.Goal, "the path leads to the target's position");
-        Assert.IsTrue(
-            -poses.Pose(attacker).Position.Z > 1000,
-            "the ship has turned up the wall's side, not straight at the target"
-        );
+        world.State(attacker)!.Intent.Kind.Should().Be(MoveKind.Path);
+        motion.Order!.Goal.Should().Be(At(1500, 1000, 0), "the path leads to the target's position");
+        (-poses.Pose(attacker).Position.Z > 1000)
+            .Should()
+            .BeTrue("the ship has turned up the wall's side, not straight at the target");
     }
 
     [TestMethod]
@@ -484,8 +482,8 @@ public class PlannedMoveTests
             motion.Push(held - motion.Pose.Position);
         }
 
-        Assert.IsNotNull(first);
-        Assert.AreNotSame(first, motion.Order);
+        first.Should().NotBeNull();
+        motion.Order.Should().NotBeSameAs(first);
     }
 
     [TestMethod]
@@ -530,8 +528,8 @@ public class PlannedMoveTests
 
         world.Step(10);
 
-        Assert.IsNull(motion.Order);
-        Assert.AreEqual(500, poses.Pose(attacker).Position.X, 1e-3);
+        motion.Order.Should().BeNull();
+        poses.Pose(attacker).Position.X.Should().BeApproximately(500f, 1e-3f);
     }
 
     [TestMethod]
@@ -542,12 +540,11 @@ public class PlannedMoveTests
         var (world, poses, attacker, motion) = Attacking(Planner(), 700, 800, 1000, 800);
         world.Step(3);
 
-        Assert.IsNotNull(world.State(attacker)!.Order, "the attack stays");
-        Assert.IsNull(motion.Order, "no path was planned");
-        Assert.IsTrue(
-            poses.Pose(attacker).Position.X > 701,
-            $"it flies at the wall, at {poses.Pose(attacker).Position}"
-        );
+        world.State(attacker)!.Order.Should().NotBeNull("the attack stays");
+        motion.Order.Should().BeNull("no path was planned");
+        (poses.Pose(attacker).Position.X > 701)
+            .Should()
+            .BeTrue($"it flies at the wall, at {poses.Pose(attacker).Position}");
     }
 
     [TestMethod]
@@ -564,15 +561,15 @@ public class PlannedMoveTests
         world.Step(CombatWorld.Tick);
         world.Step(CombatWorld.Tick);
 
-        Assert.IsNull(state.Order, "the attack is gone");
-        Assert.IsNull(motion.Order, "the ship holds with no order");
-        Assert.AreEqual(500, poses.Pose(attacker).Position.X, 1e-3);
+        state.Order.Should().BeNull("the attack is gone");
+        motion.Order.Should().BeNull("the ship holds with no order");
+        poses.Pose(attacker).Position.X.Should().BeApproximately(500f, 1e-3f);
 
         poses.Record(target, FlightFixtures.Cruiser(At(1500, 1000)));
         world.Step(10);
 
-        Assert.IsNull(state.Order, "nothing gives the attack back");
-        Assert.IsNull(motion.Order);
-        Assert.AreEqual(500, poses.Pose(attacker).Position.X, 1e-3);
+        state.Order.Should().BeNull("nothing gives the attack back");
+        motion.Order.Should().BeNull();
+        poses.Pose(attacker).Position.X.Should().BeApproximately(500f, 1e-3f);
     }
 }

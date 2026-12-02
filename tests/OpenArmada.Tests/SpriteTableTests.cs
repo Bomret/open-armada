@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Numerics;
+using AwesomeAssertions;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using OpenArmada.Formats;
 
@@ -28,13 +29,13 @@ public class SpriteTableTests
             ("a.spr", Head + "# c\n@reference=256\n@tmaterial=interface\nbtn.0\tfguic04\t0\t176\t256\t80\t#left\n")
         );
         var s = t.Sprites.Single();
-        Assert.AreEqual("btn.0", s.Name);
-        Assert.AreEqual("fguic04", s.Texture);
-        Assert.AreEqual((0, 176, 256, 80), (s.U, s.V, s.W, s.H));
-        Assert.AreEqual((256, 256), (s.ReferenceWidth, s.ReferenceHeight));
-        Assert.AreEqual("interface", s.Material);
-        Assert.AreEqual("a.spr", s.Table);
-        Assert.AreEqual(6, s.Line);
+        s.Name.Should().Be("btn.0");
+        s.Texture.Should().Be("fguic04");
+        ((s.U, s.V, s.W, s.H)).Should().Be((0, 176, 256, 80));
+        ((s.ReferenceWidth, s.ReferenceHeight)).Should().Be((256, 256));
+        s.Material.Should().Be("interface");
+        s.Table.Should().Be("a.spr");
+        s.Line.Should().Be(6);
     }
 
     [TestMethod]
@@ -44,7 +45,7 @@ public class SpriteTableTests
             "a.spr",
             ("a.spr", Head + "@referenceWidth=128\n@referenceHeight=64\nx t 0 0 32 32\ny t 0 0 32 32\n")
         );
-        Assert.IsTrue(t.Sprites.All(s => (s.ReferenceWidth, s.ReferenceHeight) == (128, 64)));
+        t.Sprites.All(s => (s.ReferenceWidth, s.ReferenceHeight) == (128, 64)).Should().BeTrue();
     }
 
     [TestMethod]
@@ -55,10 +56,10 @@ public class SpriteTableTests
             ("a.spr", Head + "@skip=(0,0,0)\nc t 0 32 32 32 @anim=cursor4x1 @cursor @origin=(16,8)\n")
         );
         var s = t.Sprites.Single();
-        Assert.AreEqual("cursor4x1", s.Anim);
-        Assert.IsTrue(s.Cursor);
-        Assert.AreEqual((16, 8), s.Origin);
-        Assert.AreEqual("(0,0,0)", s.Skip);
+        s.Anim.Should().Be("cursor4x1");
+        s.Cursor.Should().BeTrue();
+        s.Origin.Should().Be((16, 8));
+        s.Skip.Should().Be("(0,0,0)");
     }
 
     [TestMethod]
@@ -69,28 +70,32 @@ public class SpriteTableTests
             ("m.spr", Head + "@include b.spr\nfirst t 0 0 1 1\n"),
             ("b.spr", Head + "inner t 0 0 1 1\n")
         );
-        CollectionAssert.AreEqual(new[] { "inner", "first" }, t.Sprites.Select(s => s.Name).ToArray());
-        Assert.AreEqual("b.spr", t.Sprites[0].Table);
+        t.Sprites.Select(s => s.Name).ToArray().Should().Equal(new[] { "inner", "first" });
+        t.Sprites[0].Table.Should().Be("b.spr");
     }
 
     [TestMethod]
     public void IncludeCycleIsReported()
     {
-        var e = Assert.ThrowsExactly<InvalidDataException>(() =>
-            Read("a.spr", ("a.spr", Head + "@include b.spr\n"), ("b.spr", Head + "@include a.spr\n"))
-        );
-        StringAssert.Contains(e.Message, "cycle");
-        StringAssert.Contains(e.Message, "b.spr:3");
+        var e = FluentActions
+            .Invoking(() => Read("a.spr", ("a.spr", Head + "@include b.spr\n"), ("b.spr", Head + "@include a.spr\n")))
+            .Should()
+            .ThrowExactly<InvalidDataException>()
+            .Which;
+        e.Message.Should().Contain("cycle");
+        e.Message.Should().Contain("b.spr:3");
     }
 
     [TestMethod]
     public void MissingIncludeIsReportedWithTableAndLine()
     {
-        var e = Assert.ThrowsExactly<InvalidDataException>(() =>
-            Read("a.spr", ("a.spr", Head + "@include gone.spr\n"))
-        );
-        StringAssert.Contains(e.Message, "a.spr:3");
-        StringAssert.Contains(e.Message, "gone.spr");
+        var e = FluentActions
+            .Invoking(() => Read("a.spr", ("a.spr", Head + "@include gone.spr\n")))
+            .Should()
+            .ThrowExactly<InvalidDataException>()
+            .Which;
+        e.Message.Should().Contain("a.spr:3");
+        e.Message.Should().Contain("gone.spr");
     }
 
     [TestMethod]
@@ -103,7 +108,7 @@ public class SpriteTableTests
             ("c.spr", Head + "@include d.spr\n"),
             ("d.spr", Head + "x t 0 0 1 1\n")
         );
-        Assert.AreEqual(1, t.Sprites.Count);
+        t.Sprites.Count.Should().Be(1);
     }
 
     [TestMethod]
@@ -115,41 +120,55 @@ public class SpriteTableTests
             .Select(i => ($"t{i}.spr", Head + $"@include t{i + 1}.spr\n@include t{i + 1}.spr\n"))
             .Append(("t30.spr", Head + "x t 0 0 1 1\n"))
             .ToArray();
-        Assert.AreEqual(1, Read("t0.spr", tables).Sprites.Count);
+        Read("t0.spr", tables).Sprites.Count.Should().Be(1);
     }
 
     [TestMethod]
     public void HugeFlipbookCountIsReportedAtItsLine()
     {
-        var e = Assert.ThrowsExactly<InvalidDataException>(() =>
-            Read(
-                "a.spr",
-                ("a.spr", Head + "@animation a\noffset 2147483647 1 step\n@auto=square\ns t 0 0 8 8 @anim=a\n")
+        var e = FluentActions
+            .Invoking(() =>
+                Read(
+                    "a.spr",
+                    ("a.spr", Head + "@animation a\noffset 2147483647 1 step\n@auto=square\ns t 0 0 8 8 @anim=a\n")
+                )
             )
-        );
-        StringAssert.Contains(e.Message, "a.spr:4");
+            .Should()
+            .ThrowExactly<InvalidDataException>()
+            .Which;
+        e.Message.Should().Contain("a.spr:4");
     }
 
     [TestMethod]
     public void FlipbookLeavingTheReferenceAreaIsReportedAtTheSprite()
     {
-        var e = Assert.ThrowsExactly<InvalidDataException>(() =>
-            Read(
-                "a.spr",
-                ("a.spr", Head + "@animation a\noffset 4 1 step\n@auto=square\n@reference=32\ns t 0 0 32 32 @anim=a\n")
+        var e = FluentActions
+            .Invoking(() =>
+                Read(
+                    "a.spr",
+                    (
+                        "a.spr",
+                        Head + "@animation a\noffset 4 1 step\n@auto=square\n@reference=32\ns t 0 0 32 32 @anim=a\n"
+                    )
+                )
             )
-        );
-        StringAssert.Contains(e.Message, "a.spr:7");
+            .Should()
+            .ThrowExactly<InvalidDataException>()
+            .Which;
+        e.Message.Should().Contain("a.spr:7");
     }
 
     [TestMethod]
     public void FlipbookWhoseCellsOverflowIntegersIsReported() =>
-        Assert.ThrowsExactly<InvalidDataException>(() =>
-            Read(
-                "a.spr",
-                ("a.spr", Head + "@animation a\noffset 4 1 step\n@auto=square\ns t 0 0 2000000000 8 @anim=a\n")
+        FluentActions
+            .Invoking(() =>
+                Read(
+                    "a.spr",
+                    ("a.spr", Head + "@animation a\noffset 4 1 step\n@auto=square\ns t 0 0 2000000000 8 @anim=a\n")
+                )
             )
-        );
+            .Should()
+            .ThrowExactly<InvalidDataException>();
 
     const string SprayBlock =
         "@emitter plasmasml\ntype=spray\npixel=(0.9,0.9,0.2)\nsprite=ventplas\nexpansion_rate=1.1\n"
@@ -159,12 +178,11 @@ public class SpriteTableTests
     public void ASprayEmitterReadsItsFieldsWithTheirUnits()
     {
         var e = Read("a.spr", ("a.spr", Head + SprayBlock + "@end_emitter\n")).Emitters.Single();
-        Assert.AreEqual(EmitterKind.Spray, e.Kind);
-        Assert.AreEqual("ventplas", e.Sprite);
-        Assert.AreEqual(
-            (5.0, 1.1, 8.0, 2.999, 0.1),
-            (e.SpreadAngle, e.ExpansionRate, e.Velocity, e.Lifespan, e.FiringPeriod)
-        );
+        e.Kind.Should().Be(EmitterKind.Spray);
+        e.Sprite.Should().Be("ventplas");
+        ((e.SpreadAngle, e.ExpansionRate, e.Velocity, e.Lifespan, e.FiringPeriod))
+            .Should()
+            .Be((5.0, 1.1, 8.0, 2.999, 0.1));
     }
 
     [TestMethod]
@@ -178,56 +196,59 @@ public class SpriteTableTests
                     + "@emitter c\ntype=cloud\nparticle_count=30\ncloud_radius=20\n@end_emitter\n@emitter b\ntype=beam\n@end_emitter\n"
             )
         );
-        CollectionAssert.AreEqual(
-            new[] { EmitterKind.Cloud, EmitterKind.Beam },
-            t.Emitters.Select(e => e.Kind).ToArray()
-        );
-        Assert.AreEqual(0, t.Notes.Count);
+        t.Emitters.Select(e => e.Kind).ToArray().Should().Equal(new[] { EmitterKind.Cloud, EmitterKind.Beam });
+        t.Notes.Count.Should().Be(0);
     }
 
     [TestMethod]
     public void AnUnknownEmitterKeyIsReportedAndTheRestStillParses()
     {
         var t = Read("a.spr", ("a.spr", Head + SprayBlock + "wobble=3\n@end_emitter\n"));
-        Assert.AreEqual(8.0, t.Emitters.Single().Velocity);
-        StringAssert.Contains(t.Notes.Single(), "a.spr:12: emitter 'plasmasml' has an unknown key 'wobble'");
+        t.Emitters.Single().Velocity.Should().Be(8.0);
+        t.Notes.Single().Should().Contain("a.spr:12: emitter 'plasmasml' has an unknown key 'wobble'");
     }
 
     [TestMethod]
     public void AnEmitterBlockWithNoSpriteKeyIsReportedByName()
     {
         var t = Read("a.spr", ("a.spr", Head + "@emitter vent\ntype=spray\nvelocity=3\n@end_emitter\n"));
-        Assert.AreEqual("vent", t.Emitters.Single().Name);
-        StringAssert.Contains(t.Notes.Single(), "a.spr: emitter 'vent' has no sprite key");
+        t.Emitters.Single().Name.Should().Be("vent");
+        t.Notes.Single().Should().Contain("a.spr: emitter 'vent' has no sprite key");
     }
 
     [TestMethod]
     public void AnUnreadableEmitterValueIsReportedAndTheFieldKeepsItsDefault()
     {
         var t = Read("a.spr", ("a.spr", Head + "@emitter e\ntype=spray\nsprite=s\nvelocity=fast\n@end_emitter\n"));
-        Assert.AreEqual(0.0, t.Emitters.Single().Velocity);
-        StringAssert.Contains(t.Notes.Single(), "a.spr:6: emitter 'e' key 'velocity' value 'fast' is not a number");
+        t.Emitters.Single().Velocity.Should().Be(0.0);
+        t.Notes.Single().Should().Contain("a.spr:6: emitter 'e' key 'velocity' value 'fast' is not a number");
     }
 
     [TestMethod]
     public void UnterminatedEmitterIsReportedAtItsLine()
     {
-        var e = Assert.ThrowsExactly<InvalidDataException>(() =>
-            Read("a.spr", ("a.spr", Head + "@emitter rift\ntype=spray\nx t 0 0 1 1\n"))
-        );
-        StringAssert.Contains(e.Message, "a.spr:3");
+        var e = FluentActions
+            .Invoking(() => Read("a.spr", ("a.spr", Head + "@emitter rift\ntype=spray\nx t 0 0 1 1\n")))
+            .Should()
+            .ThrowExactly<InvalidDataException>()
+            .Which;
+        e.Message.Should().Contain("a.spr:3");
     }
 
     [TestMethod]
     public void ShortRowAfterKeyframesIsReportedNotSwallowed()
     {
-        var e = Assert.ThrowsExactly<InvalidDataException>(() =>
-            Read(
-                "a.spr",
-                ("a.spr", Head + "@animation f\ncolour 2 1 linear\n@keyframes\n0 (1,0,0)\n1 (0,0,0)\nx t 0 0 1\n")
+        var e = FluentActions
+            .Invoking(() =>
+                Read(
+                    "a.spr",
+                    ("a.spr", Head + "@animation f\ncolour 2 1 linear\n@keyframes\n0 (1,0,0)\n1 (0,0,0)\nx t 0 0 1\n")
+                )
             )
-        );
-        StringAssert.Contains(e.Message, "a.spr:8");
+            .Should()
+            .ThrowExactly<InvalidDataException>()
+            .Which;
+        e.Message.Should().Contain("a.spr:8");
     }
 
     [TestMethod]
@@ -238,14 +259,18 @@ public class SpriteTableTests
             "a.spr",
             ("a.spr", Head + "@animation f\ncolour 3 1 linear\n@keyframes\n0 (1,0,0)\n1 (0,0,0)\n")
         );
-        StringAssert.Contains(few.Notes.Single(), "a.spr:3");
-        var many = Assert.ThrowsExactly<InvalidDataException>(() =>
-            Read(
-                "a.spr",
-                ("a.spr", Head + "@animation f\ncolour 1 1 linear\n@keyframes\n0 (1,0,0)\n1 (0,0,0)\ns t 0 0 1 1\n")
+        few.Notes.Single().Should().Contain("a.spr:3");
+        var many = FluentActions
+            .Invoking(() =>
+                Read(
+                    "a.spr",
+                    ("a.spr", Head + "@animation f\ncolour 1 1 linear\n@keyframes\n0 (1,0,0)\n1 (0,0,0)\ns t 0 0 1 1\n")
+                )
             )
-        );
-        StringAssert.Contains(many.Message, "a.spr:3");
+            .Should()
+            .ThrowExactly<InvalidDataException>()
+            .Which;
+        many.Message.Should().Contain("a.spr:3");
     }
 
     [TestMethod]
@@ -259,65 +284,86 @@ public class SpriteTableTests
                     + "@animation w\nwidth 2 0.0 step\n@keyframes\n3\t\n5\n@animation o\noffset 2 0.0 step\n@keyframes\n0\t0\n4 0 #c\n"
             )
         );
-        Assert.AreEqual(2, t.Animations["w"].Keyframes.Count);
-        Assert.AreEqual(2, t.Animations["o"].Keyframes.Count);
+        t.Animations["w"].Keyframes.Count.Should().Be(2);
+        t.Animations["o"].Keyframes.Count.Should().Be(2);
     }
 
     [TestMethod]
     public void AnimationWithoutFieldLineIsReported()
     {
-        var e = Assert.ThrowsExactly<InvalidDataException>(() => Read("a.spr", ("a.spr", Head + "@animation f\n")));
-        StringAssert.Contains(e.Message, "a.spr:3");
+        var e = FluentActions
+            .Invoking(() => Read("a.spr", ("a.spr", Head + "@animation f\n")))
+            .Should()
+            .ThrowExactly<InvalidDataException>()
+            .Which;
+        e.Message.Should().Contain("a.spr:3");
     }
 
     [TestMethod]
     public void NumericLinesBeforeTheFieldLineAreReportedByTheFieldLineCheck()
     {
-        var e = Assert.ThrowsExactly<InvalidDataException>(() =>
-            Read("a.spr", ("a.spr", Head + "@animation f\n1 2\noffset 1 1 step\n"))
-        );
-        StringAssert.Contains(e.Message, "a.spr:4");
-        StringAssert.Contains(e.Message, "expected '<offset|colour|draw|width>");
+        var e = FluentActions
+            .Invoking(() => Read("a.spr", ("a.spr", Head + "@animation f\n1 2\noffset 1 1 step\n")))
+            .Should()
+            .ThrowExactly<InvalidDataException>()
+            .Which;
+        e.Message.Should().Contain("a.spr:4");
+        e.Message.Should().Contain("expected '<offset|colour|draw|width>");
     }
 
     [TestMethod]
     public void EmitterWithoutNameIsReported()
     {
-        var e = Assert.ThrowsExactly<InvalidDataException>(() =>
-            Read("a.spr", ("a.spr", Head + "@emitter\n@end_emitter\n"))
-        );
-        StringAssert.Contains(e.Message, "a.spr:3");
-        StringAssert.Contains(e.Message, "@emitter names no emitter");
+        var e = FluentActions
+            .Invoking(() => Read("a.spr", ("a.spr", Head + "@emitter\n@end_emitter\n")))
+            .Should()
+            .ThrowExactly<InvalidDataException>()
+            .Which;
+        e.Message.Should().Contain("a.spr:3");
+        e.Message.Should().Contain("@emitter names no emitter");
     }
 
     [TestMethod]
     public void UnrecognizedDirectiveIsReportedWithTableAndLine()
     {
-        var e = Assert.ThrowsExactly<InvalidDataException>(() => Read("a.spr", ("a.spr", Head + "@bogus=1\n")));
-        StringAssert.Contains(e.Message, "a.spr:3");
-        StringAssert.Contains(e.Message, "@bogus");
+        var e = FluentActions
+            .Invoking(() => Read("a.spr", ("a.spr", Head + "@bogus=1\n")))
+            .Should()
+            .ThrowExactly<InvalidDataException>()
+            .Which;
+        e.Message.Should().Contain("a.spr:3");
+        e.Message.Should().Contain("@bogus");
     }
 
     [TestMethod]
     public void UnrecognizedRowDirectiveIsReported()
     {
-        var e = Assert.ThrowsExactly<InvalidDataException>(() =>
-            Read("a.spr", ("a.spr", Head + "x t 0 0 1 1 @weird\n"))
-        );
-        StringAssert.Contains(e.Message, "a.spr:3");
-        StringAssert.Contains(e.Message, "@weird");
+        var e = FluentActions
+            .Invoking(() => Read("a.spr", ("a.spr", Head + "x t 0 0 1 1 @weird\n")))
+            .Should()
+            .ThrowExactly<InvalidDataException>()
+            .Which;
+        e.Message.Should().Contain("a.spr:3");
+        e.Message.Should().Contain("@weird");
     }
 
     [TestMethod]
     public void MalformedRowIsReported()
     {
-        var e = Assert.ThrowsExactly<InvalidDataException>(() => Read("a.spr", ("a.spr", Head + "x t 0 zero 1 1\n")));
-        StringAssert.Contains(e.Message, "a.spr:3");
+        var e = FluentActions
+            .Invoking(() => Read("a.spr", ("a.spr", Head + "x t 0 zero 1 1\n")))
+            .Should()
+            .ThrowExactly<InvalidDataException>()
+            .Which;
+        e.Message.Should().Contain("a.spr:3");
     }
 
     [TestMethod]
     public void MissingHeaderIsReported() =>
-        Assert.ThrowsExactly<InvalidDataException>(() => Read("a.spr", ("a.spr", "x t 0 0 1 1\n")));
+        FluentActions
+            .Invoking(() => Read("a.spr", ("a.spr", "x t 0 0 1 1\n")))
+            .Should()
+            .ThrowExactly<InvalidDataException>();
 
     [TestMethod]
     public void SquareAnimationStepsRowMajorOverTheGrid()
@@ -331,11 +377,8 @@ public class SpriteTableTests
             )
         );
         var s = t.Sprites.Single();
-        CollectionAssert.AreEqual(
-            new[] { (0, 0), (32, 0), (0, 32), (32, 32) },
-            t.Frames(s).Select(f => (f.U, f.V)).ToArray()
-        );
-        Assert.AreEqual(0.5, t.Animations["tex2x2"].FrameSeconds);
+        t.Frames(s).Select(f => (f.U, f.V)).ToArray().Should().Equal(new[] { (0, 0), (32, 0), (0, 32), (32, 32) });
+        t.Animations["tex2x2"].FrameSeconds.Should().Be(0.5);
     }
 
     [TestMethod]
@@ -350,21 +393,15 @@ public class SpriteTableTests
                     + "a t 0 0 8 8 @anim=r\nb t 0 0 8 8 @anim=c\n"
             )
         );
-        CollectionAssert.AreEqual(
-            new[] { (0, 0), (8, 0), (16, 0) },
-            t.Frames(t.Sprites[0]).Select(f => (f.U, f.V)).ToArray()
-        );
-        CollectionAssert.AreEqual(new[] { (0, 0), (0, 8) }, t.Frames(t.Sprites[1]).Select(f => (f.U, f.V)).ToArray());
+        t.Frames(t.Sprites[0]).Select(f => (f.U, f.V)).ToArray().Should().Equal(new[] { (0, 0), (8, 0), (16, 0) });
+        t.Frames(t.Sprites[1]).Select(f => (f.U, f.V)).ToArray().Should().Equal(new[] { (0, 0), (0, 8) });
     }
 
     [TestMethod]
     public void SpriteWithoutAnimationHasItsOwnRegionAsOnlyFrame()
     {
         var t = Read("a.spr", ("a.spr", Head + "s t 1 2 3 4\n"));
-        CollectionAssert.AreEqual(
-            new[] { (1, 2, 3, 4) },
-            t.Frames(t.Sprites[0]).Select(f => (f.U, f.V, f.W, f.H)).ToArray()
-        );
+        t.Frames(t.Sprites[0]).Select(f => (f.U, f.V, f.W, f.H)).ToArray().Should().Equal(new[] { (1, 2, 3, 4) });
     }
 
     [TestMethod]
@@ -375,7 +412,7 @@ public class SpriteTableTests
             ("m.spr", Head + "@include a.spr\ns t 0 0 8 8 @anim=r\n"),
             ("a.spr", Head + "@animation r\noffset 2 1 step\n@auto=row\n@keyframes\n")
         );
-        Assert.AreEqual(2, t.Frames(t.Sprites[0]).Count);
+        t.Frames(t.Sprites[0]).Count.Should().Be(2);
     }
 
     [TestMethod]
@@ -385,8 +422,8 @@ public class SpriteTableTests
             "a.spr",
             ("a.spr", Head + "@animation f\ncolour 2 1.0 linear\n0.0 (1,0,0)\n1.0 (0,0,0)\ns t 0 0 8 8\n")
         );
-        Assert.AreEqual(2, t.Animations["f"].Keyframes.Count);
-        Assert.AreEqual(1, t.Sprites.Count);
+        t.Animations["f"].Keyframes.Count.Should().Be(2);
+        t.Sprites.Count.Should().Be(1);
     }
 
     [TestMethod]
@@ -394,17 +431,17 @@ public class SpriteTableTests
     {
         var other = Read("o.spr", ("o.spr", Head + "@animation r\noffset 2 1 step\n@auto=row\n@keyframes\n"));
         var t = SpriteTable.Read("a.spr", n => n == "a.spr" ? Head + "s t 0 0 8 8 @anim=r\n" : null, new[] { other });
-        Assert.AreEqual(2, t.Frames(t.Sprites[0]).Count);
-        Assert.AreEqual(0, t.Notes.Count);
+        t.Frames(t.Sprites[0]).Count.Should().Be(2);
+        t.Notes.Count.Should().Be(0);
     }
 
     [TestMethod]
     public void UndefinedAnimationIsANoteAndTheSpriteKeepsItsRegion()
     {
         var t = Read("a.spr", ("a.spr", Head + "s t 0 0 8 8 @anim=nope\n"));
-        Assert.AreEqual(1, t.Frames(t.Sprites[0]).Count);
-        StringAssert.Contains(t.Notes.Single(), "nope");
-        StringAssert.Contains(t.Notes.Single(), "a.spr:3");
+        t.Frames(t.Sprites[0]).Count.Should().Be(1);
+        t.Notes.Single().Should().Contain("nope");
+        t.Notes.Single().Should().Contain("a.spr:3");
     }
 
     [TestMethod]
@@ -417,19 +454,21 @@ public class SpriteTableTests
                 Head + "@animation f\ncolour 2 1.0 linear\n@keyframes\n0.0\t(1,0,0)\n1.0 (0,0,0)\n\ns t 0 0 8 8\n"
             )
         );
-        Assert.AreEqual(2, t.Animations["f"].Keyframes.Count);
-        Assert.AreEqual(1, t.Sprites.Count);
+        t.Animations["f"].Keyframes.Count.Should().Be(2);
+        t.Sprites.Count.Should().Be(1);
     }
 
     [TestMethod]
     public void UnknownAnimationFieldOrMethodIsReported()
     {
-        Assert.ThrowsExactly<InvalidDataException>(() =>
-            Read("a.spr", ("a.spr", Head + "@animation f\nspin 2 1.0 linear\n"))
-        );
-        Assert.ThrowsExactly<InvalidDataException>(() =>
-            Read("a.spr", ("a.spr", Head + "@animation f\ncolour 2 1.0 wobble\n"))
-        );
+        FluentActions
+            .Invoking(() => Read("a.spr", ("a.spr", Head + "@animation f\nspin 2 1.0 linear\n")))
+            .Should()
+            .ThrowExactly<InvalidDataException>();
+        FluentActions
+            .Invoking(() => Read("a.spr", ("a.spr", Head + "@animation f\ncolour 2 1.0 wobble\n")))
+            .Should()
+            .ThrowExactly<InvalidDataException>();
     }
 
     [TestMethod]
@@ -443,13 +482,13 @@ public class SpriteTableTests
                     + "@emitter rift\ntype=spray\nvelocity=12\n@end_emitter\n@sprite_node n s const (1,1) (1,1,1) billboard\nx t 0 0 1 1\n"
             )
         );
-        Assert.AreEqual("rift", t.Emitters.Single().Name);
-        Assert.AreEqual(12.0, t.Emitters.Single().Velocity);
+        t.Emitters.Single().Name.Should().Be("rift");
+        t.Emitters.Single().Velocity.Should().Be(12.0);
         var node = t.SpriteNodes.Single();
-        Assert.AreEqual(("n", "s", "const"), (node.Node, node.Sprite, node.Animation));
-        Assert.AreEqual((1f, 1f, new Vector3(1, 1, 1), true), (node.Width, node.Height, node.Colour, node.Billboard));
-        Assert.AreEqual(("a.spr", 7), (node.Table, node.Line));
-        Assert.AreEqual(1, t.Sprites.Count);
+        ((node.Node, node.Sprite, node.Animation)).Should().Be(("n", "s", "const"));
+        ((node.Width, node.Height, node.Colour, node.Billboard)).Should().Be((1f, 1f, new Vector3(1, 1, 1), true));
+        ((node.Table, node.Line)).Should().Be(("a.spr", 7));
+        t.Sprites.Count.Should().Be(1);
     }
 
     // The install's own spellings: tabs, leading dots, an unclosed or doubled parenthesis, a commented-out flag.
@@ -469,19 +508,19 @@ public class SpriteTableTests
             )
         );
         var n = t.SpriteNodes.ToDictionary(x => x.Node);
-        Assert.AreEqual((2.35f, 10.88f, new Vector3(1, 1, 1)), (n["a"].Width, n["a"].Height, n["a"].Colour));
-        Assert.AreEqual((new Vector3(.8f, .7f, .6f), true), (n["b"].Colour, n["b"].Billboard));
-        Assert.AreEqual((.7f, .7f, new Vector3(1, .8f, 0)), (n["c"].Width, n["c"].Height, n["c"].Colour));
-        Assert.AreEqual(("s", "const", .5f), (n["d"].Sprite, n["d"].Animation, n["d"].Width));
-        Assert.IsFalse(n["e"].Billboard);
-        Assert.AreEqual(0, t.Notes.Count);
+        ((n["a"].Width, n["a"].Height, n["a"].Colour)).Should().Be((2.35f, 10.88f, new Vector3(1, 1, 1)));
+        ((n["b"].Colour, n["b"].Billboard)).Should().Be((new Vector3(.8f, .7f, .6f), true));
+        ((n["c"].Width, n["c"].Height, n["c"].Colour)).Should().Be((.7f, .7f, new Vector3(1, .8f, 0)));
+        ((n["d"].Sprite, n["d"].Animation, n["d"].Width)).Should().Be(("s", "const", .5f));
+        n["e"].Billboard.Should().BeFalse();
+        t.Notes.Count.Should().Be(0);
     }
 
     [TestMethod]
     public void ARootTableThatIsNotFoundIsRejectedNamingIt()
     {
-        var e = Assert.ThrowsExactly<InvalidDataException>(() => Read("a.spr"));
-        Assert.AreEqual("a.spr: sprite table not found", e.Message);
+        var e = FluentActions.Invoking(() => Read("a.spr")).Should().ThrowExactly<InvalidDataException>().Which;
+        e.Message.Should().Be("a.spr: sprite table not found");
     }
 
     [TestMethod]
@@ -498,8 +537,12 @@ public class SpriteTableTests
     [DataRow("s t 0 0 8 8 @origin=(a,2)\n", "a.spr:3: @origin 'a' is not a whole number")]
     public void AMalformedConstructIsRejectedNamingTheConstructAndItsLine(string body, string message)
     {
-        var e = Assert.ThrowsExactly<InvalidDataException>(() => Read("a.spr", ("a.spr", Head + body)));
-        Assert.AreEqual(message, e.Message);
+        var e = FluentActions
+            .Invoking(() => Read("a.spr", ("a.spr", Head + body)))
+            .Should()
+            .ThrowExactly<InvalidDataException>()
+            .Which;
+        e.Message.Should().Be(message);
     }
 
     [TestMethod]
@@ -509,17 +552,19 @@ public class SpriteTableTests
     [DataRow("0 0 8 -1", "H")]
     public void ANegativeRegionNumberIsRejectedNamingTheField(string region, string field)
     {
-        var e = Assert.ThrowsExactly<InvalidDataException>(() =>
-            Read("a.spr", ("a.spr", Head + "s t " + region + "\n"))
-        );
-        StringAssert.StartsWith(e.Message, $"a.spr:3: {field} '-1' is not a whole number");
+        var e = FluentActions
+            .Invoking(() => Read("a.spr", ("a.spr", Head + "s t " + region + "\n")))
+            .Should()
+            .ThrowExactly<InvalidDataException>()
+            .Which;
+        e.Message.Should().StartWith($"a.spr:3: {field} '-1' is not a whole number");
     }
 
     [TestMethod]
     public void AnEmitterOfAnUnknownTypeIsANoteNamingTheType()
     {
         var t = Read("a.spr", ("a.spr", Head + "@emitter e\ntype=laser\n@end_emitter\n"));
-        Assert.AreEqual("a.spr:4: emitter 'e' has unknown type 'laser'", t.Notes.Single());
+        t.Notes.Single().Should().Be("a.spr:4: emitter 'e' has unknown type 'laser'");
     }
 
     [TestMethod]
@@ -538,14 +583,14 @@ public class SpriteTableTests
                     + "s t 0 0 8 8\n"
             )
         );
-        Assert.AreEqual("good", t.SpriteNodes.Single().Node);
-        Assert.AreEqual(1, t.Sprites.Count);
-        Assert.IsTrue(t.Animations.ContainsKey("f"));
-        CollectionAssert.AreEqual(
-            new[] { "a.spr:6", "a.spr:7", "a.spr:8" },
-            t.UnreadSpriteNodes.Select(u => u.Note[..u.Note.IndexOf(": ", System.StringComparison.Ordinal)]).ToArray()
-        );
-        CollectionAssert.AreEqual(new[] { "bad", "", "short" }, t.UnreadSpriteNodes.Select(u => u.Node).ToArray());
-        CollectionAssert.IsSubsetOf(t.UnreadSpriteNodes.Select(u => u.Note).ToArray(), t.Notes.ToArray());
+        t.SpriteNodes.Single().Node.Should().Be("good");
+        t.Sprites.Count.Should().Be(1);
+        t.Animations.ContainsKey("f").Should().BeTrue();
+        t.UnreadSpriteNodes.Select(u => u.Note[..u.Note.IndexOf(": ", System.StringComparison.Ordinal)])
+            .ToArray()
+            .Should()
+            .Equal(new[] { "a.spr:6", "a.spr:7", "a.spr:8" });
+        t.UnreadSpriteNodes.Select(u => u.Node).ToArray().Should().Equal(new[] { "bad", "", "short" });
+        t.UnreadSpriteNodes.Select(u => u.Note).ToArray().Should().BeSubsetOf(t.Notes.ToArray());
     }
 }

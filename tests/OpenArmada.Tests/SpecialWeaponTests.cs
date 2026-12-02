@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
+using AwesomeAssertions;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using OpenArmada.Sandbox;
 using static OpenArmada.Tests.CombatFixtures;
@@ -85,10 +86,10 @@ public class SpecialWeaponTests
         var cube = Cube("cube", 1, 0);
         var ship = Ship("ship", 2, 100);
         var world = World(cube, ship);
-        Assert.IsTrue(world.SpecialWeapon(cube.Object, 4, ship.Object));
-        Assert.AreEqual(950, Energy(world, cube), 1e-9);
+        world.SpecialWeapon(cube.Object, 4, ship.Object).Should().BeTrue();
+        Energy(world, cube).Should().BeApproximately(950, 1e-9);
         world.Step(1);
-        Assert.AreEqual(900, Energy(world, cube), 1e-6);
+        Energy(world, cube).Should().BeApproximately(900, 1e-6);
     }
 
     [TestMethod]
@@ -99,9 +100,9 @@ public class SpecialWeaponTests
         var world = World(cube, ship);
         world.SpecialWeapon(cube.Object, 4, ship.Object);
         var first = world.Step(1).OfType<SpecialWeaponStarted>().Single();
-        Assert.AreSame(cube.Object, first.Unit);
-        Assert.AreSame(world.State(cube.Object)!.SpecialOrder!.Weapon, first.Weapon);
-        Assert.AreEqual(0, world.Step(1).OfType<SpecialWeaponStarted>().Count());
+        first.Unit.Should().BeSameAs(cube.Object);
+        first.Weapon.Should().BeSameAs(world.State(cube.Object)!.SpecialOrder!.Weapon);
+        world.Step(1).OfType<SpecialWeaponStarted>().Count().Should().Be(0);
     }
 
     [TestMethod]
@@ -114,7 +115,7 @@ public class SpecialWeaponTests
         world.Step(1);
         world.SpecialWeapon(cube.Object, 4, null);
         world.SpecialWeapon(cube.Object, 4, ship.Object);
-        Assert.AreEqual(1, world.Step(1).OfType<SpecialWeaponStarted>().Count());
+        world.Step(1).OfType<SpecialWeaponStarted>().Count().Should().Be(1);
     }
 
     [TestMethod]
@@ -124,7 +125,7 @@ public class SpecialWeaponTests
         var ship = Ship("ship", 2, 100);
         var world = World(cube, ship);
         world.SpecialWeapon(cube.Object, 4, ship.Object);
-        Assert.AreEqual(0, world.Step(1).OfType<SpecialWeaponStarted>().Count());
+        world.Step(1).OfType<SpecialWeaponStarted>().Count().Should().Be(0);
     }
 
     [TestMethod]
@@ -133,11 +134,11 @@ public class SpecialWeaponTests
         var cube = Cube("cube", 1, 0, energy: 49.9f);
         var ship = Ship("ship", 2, 100);
         var world = World(cube, ship);
-        Assert.IsFalse(world.SpecialWeapon(cube.Object, 4, ship.Object));
-        Assert.AreEqual(49.9, Energy(world, cube), 1e-5);
+        world.SpecialWeapon(cube.Object, 4, ship.Object).Should().BeFalse();
+        Energy(world, cube).Should().BeApproximately(49.9, 1e-5);
         world.Step(1);
-        Assert.AreEqual(49.9, Energy(world, cube), 1e-5);
-        Assert.IsNull(world.State(cube.Object)!.SpecialOrder);
+        Energy(world, cube).Should().BeApproximately(49.9, 1e-5);
+        world.State(cube.Object)!.SpecialOrder.Should().BeNull();
     }
 
     [TestMethod]
@@ -149,10 +150,10 @@ public class SpecialWeaponTests
         var world = World(cube, ship);
         world.SpecialWeapon(cube.Object, 4, ship.Object);
         world.Step(0.5);
-        Assert.IsNotNull(world.State(cube.Object)!.SpecialOrder);
+        world.State(cube.Object)!.SpecialOrder.Should().NotBeNull();
         world.Step(CombatWorld.Tick);
-        Assert.IsNull(world.State(cube.Object)!.SpecialOrder);
-        Assert.AreEqual(0.5, Energy(world, cube), 1e-6);
+        world.State(cube.Object)!.SpecialOrder.Should().BeNull();
+        Energy(world, cube).Should().BeApproximately(0.5, 1e-6);
     }
 
     [TestMethod]
@@ -174,7 +175,7 @@ public class SpecialWeaponTests
             ends.Add(Math.Round(Energy(world, cube), 6));
         }
 
-        Assert.AreEqual(1, ends.Distinct().Count(), string.Join(", ", ends));
+        ends.Distinct().Count().Should().Be(1, string.Join(", ", ends));
     }
 
     [TestMethod]
@@ -185,11 +186,11 @@ public class SpecialWeaponTests
         var world = World(cube, ship);
         world.SpecialWeapon(cube.Object, 4, ship.Object);
         world.Step(1);
-        Assert.IsTrue(world.SpecialWeapon(cube.Object, 4, null));
-        Assert.IsNull(world.State(cube.Object)!.SpecialOrder);
-        Assert.AreEqual(900, Energy(world, cube), 1e-6);
+        world.SpecialWeapon(cube.Object, 4, null).Should().BeTrue();
+        world.State(cube.Object)!.SpecialOrder.Should().BeNull();
+        Energy(world, cube).Should().BeApproximately(900, 1e-6);
         world.Step(1);
-        Assert.AreEqual(900, Energy(world, cube), 1e-6);
+        Energy(world, cube).Should().BeApproximately(900, 1e-6);
     }
 
     [TestMethod]
@@ -203,12 +204,12 @@ public class SpecialWeaponTests
         var world = World(cube, friend, neutral, station, far);
         foreach (var target in new[] { friend, neutral, station, far, cube })
         {
-            Assert.IsFalse(world.SpecialWeapon(cube.Object, 4, target.Object), target.Object.Label);
+            world.SpecialWeapon(cube.Object, 4, target.Object).Should().BeFalse(target.Object.Label);
         }
 
-        Assert.IsFalse(world.SpecialWeapon(cube.Object, 4, null));
-        Assert.AreEqual(1000, Energy(world, cube));
-        Assert.IsNull(world.State(cube.Object)!.SpecialOrder);
+        world.SpecialWeapon(cube.Object, 4, null).Should().BeFalse();
+        Energy(world, cube).Should().Be(1000);
+        world.State(cube.Object)!.SpecialOrder.Should().BeNull();
     }
 
     // A ship ordered to move 1000 units along +X at the start of the beam: it drives away unless the beam holds it.
@@ -218,7 +219,7 @@ public class SpecialWeaponTests
         var ship = Ship("ship", 2, 100, moving: true);
         var world = World(out var poses, cube, ship);
         world.Move(ship.Object, 1000, 0);
-        Assert.IsTrue(world.SpecialWeapon(cube.Object, 4, ship.Object));
+        world.SpecialWeapon(cube.Object, 4, ship.Object).Should().BeTrue();
 
         return (world, poses, cube, ship);
     }
@@ -231,9 +232,9 @@ public class SpecialWeaponTests
         var held = poses.Pose(ship.Object);
         world.Step(3);
         var now = poses.Pose(ship.Object);
-        Assert.AreEqual(0, Vector3.Distance(held.Position, now.Position), 1e-3);
-        Assert.AreEqual((held.Pitch, held.Yaw, held.Roll), (now.Pitch, now.Yaw, now.Roll));
-        Assert.AreEqual(0, Vector3.Distance(now.Position, world.State(ship.Object)!.Position!.Value), 1e-6);
+        Vector3.Distance(held.Position, now.Position).Should().BeApproximately(0f, 1e-3f);
+        ((now.Pitch, now.Yaw, now.Roll)).Should().Be((held.Pitch, held.Yaw, held.Roll));
+        Vector3.Distance(now.Position, world.State(ship.Object)!.Position!.Value).Should().BeApproximately(0f, 1e-6f);
     }
 
     [TestMethod]
@@ -244,7 +245,7 @@ public class SpecialWeaponTests
         var held = poses.Pose(ship.Object).Position;
         world.SpecialWeapon(cube.Object, 4, null);
         world.Step(3);
-        Assert.IsTrue(poses.Pose(ship.Object).Position.X > held.X + 1);
+        (poses.Pose(ship.Object).Position.X > held.X + 1).Should().BeTrue();
     }
 
     [TestMethod]
@@ -255,14 +256,14 @@ public class SpecialWeaponTests
         var world = World(cube, ship);
         world.SpecialWeapon(cube.Object, 4, ship.Object);
         world.Step(0.02);
-        Assert.IsNotNull(world.State(cube.Object)!.SpecialOrder);
+        world.State(cube.Object)!.SpecialOrder.Should().NotBeNull();
         // the 300 range reaches 399 before the beam ends: the cube pushed to a gap of 398 keeps it, one of 400 ends it
         cube.Motion!.Push(new Vector3(-298, 0, 0));
         world.Step(0.02);
-        Assert.IsNotNull(world.State(cube.Object)!.SpecialOrder);
+        world.State(cube.Object)!.SpecialOrder.Should().NotBeNull();
         cube.Motion.Push(new Vector3(-2, 0, 0));
         world.Step(0.02);
-        Assert.IsNull(world.State(cube.Object)!.SpecialOrder);
+        world.State(cube.Object)!.SpecialOrder.Should().BeNull();
     }
 
     [TestMethod]
@@ -275,11 +276,11 @@ public class SpecialWeaponTests
         world.SpecialWeapon(cube.Object, 4, joined.Object);
         world.ChangeTeam(joined.Object, 1, "borg", Race);
         world.Step(0.02);
-        Assert.IsNull(world.State(cube.Object)!.SpecialOrder);
+        world.State(cube.Object)!.SpecialOrder.Should().BeNull();
         world.SpecialWeapon(cube.Object, 4, doomed.Object);
         world.State(doomed.Object)!.Destroyed = true;
         world.Step(0.02);
-        Assert.IsNull(world.State(cube.Object)!.SpecialOrder);
+        world.State(cube.Object)!.SpecialOrder.Should().BeNull();
     }
 
     [TestMethod]
@@ -290,7 +291,7 @@ public class SpecialWeaponTests
         var world = World(cube, ship);
         world.SpecialWeapon(cube.Object, 4, ship.Object);
         world.ChangeTeam(cube.Object, 2, "federation", Race);
-        Assert.IsNull(world.State(cube.Object)!.SpecialOrder);
+        world.State(cube.Object)!.SpecialOrder.Should().BeNull();
     }
 
     [TestMethod]
@@ -301,7 +302,7 @@ public class SpecialWeaponTests
         var held = poses.Pose(ship.Object).Position;
         world.State(cube.Object)!.Dying = true;
         world.Step(3);
-        Assert.IsTrue(poses.Pose(ship.Object).Position.X > held.X + 1);
+        (poses.Pose(ship.Object).Position.X > held.X + 1).Should().BeTrue();
     }
 
     [TestMethod]
@@ -314,7 +315,7 @@ public class SpecialWeaponTests
         world.Move(cube.Object, 10, 10);
         world.ClearOrder(cube.Object);
         world.Step(0.02);
-        Assert.IsNotNull(world.State(cube.Object)!.SpecialOrder);
+        world.State(cube.Object)!.SpecialOrder.Should().NotBeNull();
     }
 
     [TestMethod]
@@ -323,9 +324,9 @@ public class SpecialWeaponTests
         var cube = Cube("cube", 1, 0);
         var ship = Ship("ship", 2, 100);
         var world = World(cube, ship);
-        Assert.IsFalse(world.SpecialWeapon(cube.Object, 3, ship.Object));
-        Assert.IsFalse(world.SpecialWeapon(ship.Object, 4, cube.Object));
-        Assert.AreEqual(1000, Energy(world, cube));
+        world.SpecialWeapon(cube.Object, 3, ship.Object).Should().BeFalse();
+        world.SpecialWeapon(ship.Object, 4, cube.Object).Should().BeFalse();
+        Energy(world, cube).Should().Be(1000);
     }
 
     // --- the drone boarding ---
@@ -340,16 +341,16 @@ public class SpecialWeaponTests
         var world = World(cube, ship);
         world.SpecialWeapon(cube.Object, 4, ship.Object);
         world.Step(1.0);
-        Assert.AreEqual(100, Crew(world, cube), "the timer reaching zero sends nothing: the party needs it below zero");
+        Crew(world, cube).Should().Be(100, "the timer reaching zero sends nothing: the party needs it below zero");
         world.Step(0.02);
-        Assert.AreEqual(80, Crew(world, cube), 1e-9);
-        Assert.AreEqual(80, Crew(world, ship), 1e-9);
+        Crew(world, cube).Should().BeApproximately(80, 1e-9);
+        Crew(world, ship).Should().BeApproximately(80, 1e-9);
         world.Step(1.0);
-        Assert.AreEqual(80, Crew(world, cube), 1e-9);
+        Crew(world, cube).Should().BeApproximately(80, 1e-9);
         world.Step(0.04);
-        Assert.AreEqual(60, Crew(world, cube), 1e-9);
-        Assert.AreEqual(60, Crew(world, ship), 1e-9);
-        Assert.AreEqual(100, world.State(ship.Object)!.Shields, "the party leaves the shields as they were");
+        Crew(world, cube).Should().BeApproximately(60, 1e-9);
+        Crew(world, ship).Should().BeApproximately(60, 1e-9);
+        world.State(ship.Object)!.Shields.Should().Be(100, "the party leaves the shields as they were");
     }
 
     [TestMethod]
@@ -362,8 +363,8 @@ public class SpecialWeaponTests
         world.SpecialWeapon(few.Object, 4, ship.Object);
         world.SpecialWeapon(enough.Object, 4, ship.Object);
         world.Step(2.5);
-        Assert.AreEqual(24, Crew(world, few));
-        Assert.AreEqual(5, Crew(world, enough), 1e-9);
+        Crew(world, few).Should().Be(24);
+        Crew(world, enough).Should().BeApproximately(5, 1e-9);
     }
 
     [TestMethod]
@@ -374,7 +375,7 @@ public class SpecialWeaponTests
         var world = World(cube, ship);
         world.SpecialWeapon(cube.Object, 4, ship.Object);
         world.Step(3);
-        Assert.AreEqual(100, Crew(world, cube));
+        Crew(world, cube).Should().Be(100);
     }
 
     [TestMethod]
@@ -385,12 +386,12 @@ public class SpecialWeaponTests
         var world = World(cube, ship);
         world.SpecialWeapon(cube.Object, 4, ship.Object);
         world.Step(1.1);
-        Assert.AreEqual(2, world.State(ship.Object)!.Team);
+        world.State(ship.Object)!.Team.Should().Be(2);
         world.Step(1);
         var state = world.State(ship.Object)!;
-        Assert.AreEqual(1, state.Team);
-        Assert.AreEqual("borg", state.RaceName);
-        Assert.IsNull(world.State(cube.Object)!.SpecialOrder);
+        state.Team.Should().Be(1);
+        state.RaceName.Should().Be("borg");
+        world.State(cube.Object)!.SpecialOrder.Should().BeNull();
         var model = new Formats.Sod
         {
             Version = 1.8f,
@@ -401,11 +402,12 @@ public class SpecialWeaponTests
                 new Formats.Sod.Node { Name = "borg", Parent = "damage" },
             ],
         };
-        CollectionAssert.AreEqual(
-            new[] { "borg" },
-            DamageNodes.ShowingNodes(model, state).Select(n => n.Name).ToArray(),
-            "the captured ship shows the borg overlay"
-        );
+        DamageNodes
+            .ShowingNodes(model, state)
+            .Select(n => n.Name)
+            .ToArray()
+            .Should()
+            .Equal(new[] { "borg" }, "the captured ship shows the borg overlay");
     }
 
     [TestMethod]
@@ -426,7 +428,9 @@ public class SpecialWeaponTests
             left.Add(Math.Round(Crew(world, cube), 6));
         }
 
-        Assert.AreEqual(1, left.Distinct().Count(), string.Join(", ", left));
-        Assert.AreEqual(920, left[0], 1e-9, "four parties of twenty from a thousand: ticks 51, 102, 153, 204 of 250");
+        left.Distinct().Count().Should().Be(1, string.Join(", ", left));
+        left[0]
+            .Should()
+            .BeApproximately(920, 1e-9, "four parties of twenty from a thousand: ticks 51, 102, 153, 204 of 250");
     }
 }

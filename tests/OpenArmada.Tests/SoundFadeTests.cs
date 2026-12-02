@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
+using AwesomeAssertions;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using OpenArmada.Assets;
 using OpenArmada.Sandbox;
@@ -28,31 +29,31 @@ public class SoundFadeTests
     [TestMethod]
     public void AtTheCamerasOpeningDistanceAFireSoundPlaysAtAboutMinus7Point6DbAndAnExplosionAtAboutMinus4Point2Db()
     {
-        Assert.AreEqual(-7.6, Stock.DbAt(509, SoundFade.FireMinimumScale)!.Value, 0.1);
-        Assert.AreEqual(-4.2, Stock.DbAt(509, SoundFade.ExplosionMinimumScale)!.Value, 0.1);
+        Stock.DbAt(509, SoundFade.FireMinimumScale)!.Value.Should().BeApproximately(-7.6, 0.1);
+        Stock.DbAt(509, SoundFade.ExplosionMinimumScale)!.Value.Should().BeApproximately(-4.2, 0.1);
     }
 
     [TestMethod]
     public void ASoundWithinItsMinimumDistancePlaysAtFullLevel()
     {
-        Assert.AreEqual(0, Stock.DbAt(0, SoundFade.FireMinimumScale));
-        Assert.AreEqual(0, Stock.DbAt(50, SoundFade.FireMinimumScale));
+        Stock.DbAt(0, SoundFade.FireMinimumScale).Should().Be(0);
+        Stock.DbAt(50, SoundFade.FireMinimumScale).Should().Be(0);
     }
 
     [TestMethod]
     public void ASoundBeyondItsMaximumDistanceIsSilent()
     {
-        Assert.IsNotNull(Stock.DbAt(2000, SoundFade.FireMinimumScale));
-        Assert.IsNull(Stock.DbAt(2001, SoundFade.FireMinimumScale));
+        Stock.DbAt(2000, SoundFade.FireMinimumScale).Should().NotBeNull();
+        Stock.DbAt(2001, SoundFade.FireMinimumScale).Should().BeNull();
     }
 
     [TestMethod]
     public void AnExplosionUsesTwiceTheMinimumDistanceAndTheSameMaximum()
     {
-        Assert.AreEqual(0, Stock.DbAt(100, SoundFade.ExplosionMinimumScale));
-        Assert.IsTrue(Stock.DbAt(100, SoundFade.FireMinimumScale) < 0);
-        Assert.IsNotNull(Stock.DbAt(2000, SoundFade.ExplosionMinimumScale));
-        Assert.IsNull(Stock.DbAt(2001, SoundFade.ExplosionMinimumScale));
+        Stock.DbAt(100, SoundFade.ExplosionMinimumScale).Should().Be(0);
+        (Stock.DbAt(100, SoundFade.FireMinimumScale) < 0).Should().BeTrue();
+        Stock.DbAt(2000, SoundFade.ExplosionMinimumScale).Should().NotBeNull();
+        Stock.DbAt(2001, SoundFade.ExplosionMinimumScale).Should().BeNull();
     }
 
     [TestMethod]
@@ -60,13 +61,13 @@ public class SoundFadeTests
     {
         var fade = Stock with { MinimumDistance = 1500 };
 
-        Assert.IsNull(fade.DbAt(2500, SoundFade.ExplosionMinimumScale));
+        fade.DbAt(2500, SoundFade.ExplosionMinimumScale).Should().BeNull();
     }
 
     [TestMethod]
     public void ARolloffOf0GivesNoFade()
     {
-        Assert.AreEqual(0, (Stock with { Rolloff = 0 }).DbAt(1999, SoundFade.FireMinimumScale));
+        (Stock with { Rolloff = 0 }).DbAt(1999, SoundFade.FireMinimumScale).Should().Be(0);
     }
 
     static readonly Vector3 Sound = new(0, 0, 0);
@@ -76,28 +77,25 @@ public class SoundFadeTests
     {
         var near = Stock.VolumeDbAt(Sound, new Vector3(0, 0, 509), SoundFade.FireMinimumScale);
         var far = Stock.VolumeDbAt(Sound, new Vector3(600, 800, 0), SoundFade.FireMinimumScale);
-        Assert.AreEqual(Stock.DbAt(509, SoundFade.FireMinimumScale)!.Value, near, 1e-9);
-        Assert.AreEqual(Stock.DbAt(1000, SoundFade.FireMinimumScale)!.Value, far, 1e-9);
-        Assert.AreEqual(0, Stock.VolumeDbAt(Sound, new Vector3(30, 0, 0), SoundFade.FireMinimumScale));
+        near.Should().BeApproximately(Stock.DbAt(509, SoundFade.FireMinimumScale)!.Value, 1e-9);
+        far.Should().BeApproximately(Stock.DbAt(1000, SoundFade.FireMinimumScale)!.Value, 1e-9);
+        Stock.VolumeDbAt(Sound, new Vector3(30, 0, 0), SoundFade.FireMinimumScale).Should().Be(0);
     }
 
     [TestMethod]
     public void ASoundStartsOnlyWithinItsMaximumDistance()
     {
-        Assert.IsTrue(Stock.StartsAt(2000));
-        Assert.IsFalse(Stock.StartsAt(2001));
+        Stock.StartsAt(2000).Should().BeTrue();
+        Stock.StartsAt(2001).Should().BeFalse();
     }
 
     [TestMethod]
     public void APlayingSoundBeyondItsMaximumIsSilentAndIsHeardAgainWithinIt()
     {
-        Assert.AreEqual(
-            SoundFade.SilentDb,
-            Stock.VolumeDbAt(Sound, new Vector3(2500, 0, 0), SoundFade.FireMinimumScale)
-        );
-        Assert.IsTrue(
-            Stock.VolumeDbAt(Sound, new Vector3(1500, 0, 0), SoundFade.FireMinimumScale) > SoundFade.SilentDb
-        );
+        Stock.VolumeDbAt(Sound, new Vector3(2500, 0, 0), SoundFade.FireMinimumScale).Should().Be(SoundFade.SilentDb);
+        (Stock.VolumeDbAt(Sound, new Vector3(1500, 0, 0), SoundFade.FireMinimumScale) > SoundFade.SilentDb)
+            .Should()
+            .BeTrue();
     }
 
     [TestMethod]
@@ -105,7 +103,7 @@ public class SoundFadeTests
     {
         foreach (var eye in new[] { new Vector3(float.NaN, 0, 0), new Vector3(float.PositiveInfinity, 0, 0) })
         {
-            Assert.AreEqual(SoundFade.SilentDb, Stock.VolumeDbAt(Sound, eye, SoundFade.FireMinimumScale));
+            Stock.VolumeDbAt(Sound, eye, SoundFade.FireMinimumScale).Should().Be(SoundFade.SilentDb);
         }
     }
 
@@ -123,18 +121,18 @@ public class SoundFadeTests
     public void TheFadeComesFromTheInstallsAudioOdf()
     {
         var (fade, reports) = Read(StockOdf);
-        Assert.AreEqual(Stock.Rolloff, fade.Rolloff, 1e-6); // the game reads the keys as floats
-        Assert.AreEqual(Stock.MinimumDistance, fade.MinimumDistance);
-        Assert.AreEqual(Stock.MaximumDistance, fade.MaximumDistance);
-        Assert.AreEqual(0, reports.Count);
+        fade.Rolloff.Should().BeApproximately(Stock.Rolloff, 1e-6); // the game reads the keys as floats
+        fade.MinimumDistance.Should().Be(Stock.MinimumDistance);
+        fade.MaximumDistance.Should().Be(Stock.MaximumDistance);
+        reports.Count.Should().Be(0);
     }
 
     [TestMethod]
     public void AMissingAudioOdfTakesTheGamesDefaultsAndIsReportedOnce()
     {
         var (fade, reports) = Read(null);
-        Assert.AreEqual(SoundFade.Game, fade);
-        StringAssert.Contains(reports.Single().Text, "audio.odf missing");
+        fade.Should().Be(SoundFade.Game);
+        reports.Single().Text.Should().Contain("audio.odf missing");
     }
 
     [TestMethod]
@@ -146,8 +144,8 @@ public class SoundFadeTests
         );
         using var log = new CapturedLog();
         var (fade, reports) = SoundFade.Read(new GameFileSystem(temp.MakeInstall(("addon/x.zfs", archive))));
-        Assert.AreEqual(SoundFade.Game, fade);
-        StringAssert.Contains(reports.Single().Text, "audio.odf cannot be read");
+        fade.Should().Be(SoundFade.Game);
+        reports.Single().Text.Should().Contain("audio.odf cannot be read");
     }
 
     [TestMethod]
@@ -158,8 +156,8 @@ public class SoundFadeTests
     {
         var odf = string.Join("\r\n", StockOdf.Split("\r\n").Where(l => !l.StartsWith(key)));
         var (fade, reports) = Read(odf);
-        Assert.AreEqual(double.Parse(fallback), Value(fade, key));
-        StringAssert.Contains(reports.Single().Text, $"audio.odf lacks {key}");
+        Value(fade, key).Should().Be(double.Parse(fallback));
+        reports.Single().Text.Should().Contain($"audio.odf lacks {key}");
     }
 
     [TestMethod]
@@ -177,16 +175,16 @@ public class SoundFadeTests
     {
         var odf = string.Join("\r\n", StockOdf.Split("\r\n").Select(l => l.StartsWith(key) ? $"{key} = {value}" : l));
         var (fade, reports) = Read(odf);
-        Assert.AreEqual(double.Parse(fallback), Value(fade, key));
-        StringAssert.Contains(reports.Single().Text, $"audio.odf's {key}");
+        Value(fade, key).Should().Be(double.Parse(fallback));
+        reports.Single().Text.Should().Contain($"audio.odf's {key}");
     }
 
     [TestMethod]
     public void ARolloffOf0IsUsable()
     {
         var (fade, reports) = Read(StockOdf.Replace("0.15", "0"));
-        Assert.AreEqual(0, fade.Rolloff);
-        Assert.AreEqual(0, reports.Count);
+        fade.Rolloff.Should().Be(0);
+        reports.Count.Should().Be(0);
     }
 
     static double Value(SoundFade fade, string key) =>

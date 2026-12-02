@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
+using AwesomeAssertions;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using OpenArmada.Assets;
 using OpenArmada.Sandbox;
@@ -46,7 +47,7 @@ public class ObstacleAvoidanceTests
 
     static void AreClose(Vector3 expected, Vector3 actual, string what = "")
     {
-        Assert.IsTrue(Vector3.Distance(expected, actual) < 1e-4f, $"{what} expected {expected}, got {actual}");
+        (Vector3.Distance(expected, actual) < 1e-4f).Should().BeTrue($"{what} expected {expected}, got {actual}");
     }
 
     [TestMethod]
@@ -124,16 +125,14 @@ public class ObstacleAvoidanceTests
                 .Steer(Ship(), G(0, 0, 500), Wanted),
             "lower class, moving"
         );
-        Assert.AreNotEqual(
-            Wanted,
-            Scorer(AvoidanceKeys.Game, Still(0, 30, 5, 500)).Steer(Ship(), G(0, 0, 500), Wanted),
-            "lower class, still"
-        );
-        Assert.AreNotEqual(
-            Wanted,
-            Scorer(AvoidanceKeys.Game, Still(0, 30, 5, 2000)).Steer(Ship(), G(0, 0, 500), Wanted),
-            "higher class"
-        );
+        Scorer(AvoidanceKeys.Game, Still(0, 30, 5, 500))
+            .Steer(Ship(), G(0, 0, 500), Wanted)
+            .Should()
+            .NotBe(Wanted, "lower class, still");
+        Scorer(AvoidanceKeys.Game, Still(0, 30, 5, 2000))
+            .Steer(Ship(), G(0, 0, 500), Wanted)
+            .Should()
+            .NotBe(Wanted, "higher class");
     }
 
     [TestMethod]
@@ -161,8 +160,8 @@ public class ObstacleAvoidanceTests
         // ahead of it, which would turn the ship, is not scored: the hit returns at once
         var scorer = Scorer(AvoidanceKeys.Game, Still(0, 20, 5), Field(50, 30));
         AreClose(Wanted, scorer.Steer(Ship(), G(0, 0, 500), Wanted));
-        Assert.IsTrue(scorer.TakeFieldHit());
-        Assert.IsFalse(scorer.TakeFieldHit(), "taking the flag clears it");
+        scorer.TakeFieldHit().Should().BeTrue();
+        scorer.TakeFieldHit().Should().BeFalse("taking the flag clears it");
     }
 
     [TestMethod]
@@ -172,13 +171,13 @@ public class ObstacleAvoidanceTests
         // (60 - 14 beyond the reach of 38.4) does not
         var scorer = Scorer(AvoidanceKeys.Game, Field(100, 30));
         scorer.Steer(Ship(), G(0, 0, 500), Wanted);
-        Assert.IsFalse(scorer.TakeFieldHit());
+        scorer.TakeFieldHit().Should().BeFalse();
         var near = Scorer(AvoidanceKeys.Game, Field(60, 30));
         near.Steer(Ship(), G(0, 0, 500), Wanted);
-        Assert.IsTrue(near.TakeFieldHit());
+        near.TakeFieldHit().Should().BeTrue();
         var shortLook = Scorer(AvoidanceKeys.Game with { LookAheadTime = 1.4f, SafetyMargin = 1.2f }, Field(60, 30));
         shortLook.Steer(Ship(), G(0, 0, 500), Wanted);
-        Assert.IsFalse(shortLook.TakeFieldHit());
+        shortLook.TakeFieldHit().Should().BeFalse();
     }
 
     [TestMethod]
@@ -187,7 +186,7 @@ public class ObstacleAvoidanceTests
         // the goal behind the ship: more than 90 degrees from the way to the field
         var scorer = Scorer(AvoidanceKeys.Game, Field(50, 30));
         scorer.Steer(Ship(), G(0, 0, -500), Wanted);
-        Assert.IsFalse(scorer.TakeFieldHit());
+        scorer.TakeFieldHit().Should().BeFalse();
     }
 
     [TestMethod]
@@ -196,7 +195,7 @@ public class ObstacleAvoidanceTests
         var ship = Ship();
         var scorer = Scorer(AvoidanceKeys.Game, Field(-20, 30));
         scorer.Steer(ship, G(0, 0, 500), Wanted);
-        Assert.IsFalse(scorer.TakeFieldHit());
+        scorer.TakeFieldHit().Should().BeFalse();
     }
 
     [TestMethod]
@@ -206,10 +205,10 @@ public class ObstacleAvoidanceTests
         // radius of 5 only widens the query
         var small = Scorer(AvoidanceKeys.Game, Field(45, 5, collisionRadius: 1));
         small.Steer(Ship(), G(0, 0, 500), Wanted);
-        Assert.IsFalse(small.TakeFieldHit());
+        small.TakeFieldHit().Should().BeFalse();
         var large = Scorer(AvoidanceKeys.Game, Field(45, 5, collisionRadius: 30));
         large.Steer(Ship(), G(0, 0, 500), Wanted);
-        Assert.IsTrue(large.TakeFieldHit());
+        large.TakeFieldHit().Should().BeTrue();
     }
 
     [TestMethod]
@@ -275,7 +274,7 @@ public class ObstacleAvoidanceTests
             Scorer(AvoidanceKeys.Game, Still(0, 30, 5, 500) with { Velocity = G(0, 0, speed) })
                 .Steer(Ship(), G(0, 0, 500), Wanted);
 
-        Assert.AreNotEqual(Wanted, Pick(1f), "at 1.0");
+        Pick(1f).Should().NotBe(Wanted, "at 1.0");
         AreClose(Wanted, Pick(1.01f), "at 1.01");
     }
 
@@ -427,7 +426,7 @@ public class ObstacleAvoidanceTests
         // which keeps the wanted direction
         var field = new Obstacle(new Vector3(0, 0, -55), 20, true);
         var plain = Steered(new Vector3(0, 0, 20), 4, lookAhead: 1f, obstacles: field);
-        Assert.AreNotEqual(Wanted, plain, "model radius");
+        plain.Should().NotBe(Wanted, "model radius");
         AreClose(
             Wanted,
             Steered(
@@ -453,17 +452,16 @@ public class ObstacleAvoidanceTests
     public void ADefinitionsAvoidMeAvoidanceClassAndCollisionRadiusAreRead()
     {
         var reports = new List<string>();
-        Assert.AreEqual(
-            new AvoidanceTraits(false, 500, 35f),
-            AvoidanceTraits.Read(Definition("avoidMe = 0\navoidanceClass = 500\ncollisionRadius = 35"), reports.Add)
-        );
-        Assert.AreEqual(AvoidanceTraits.Default, AvoidanceTraits.Read(Definition("hull = 1"), reports.Add), "none set");
-        Assert.AreEqual(
-            AvoidanceTraits.Default,
-            AvoidanceTraits.Read(Definition("collisionRadius = -4"), reports.Add),
-            "radius not above 0"
-        );
-        Assert.AreEqual(0, reports.Count);
+        AvoidanceTraits
+            .Read(Definition("avoidMe = 0\navoidanceClass = 500\ncollisionRadius = 35"), reports.Add)
+            .Should()
+            .Be(new AvoidanceTraits(false, 500, 35f));
+        AvoidanceTraits.Read(Definition("hull = 1"), reports.Add).Should().Be(AvoidanceTraits.Default, "none set");
+        AvoidanceTraits
+            .Read(Definition("collisionRadius = -4"), reports.Add)
+            .Should()
+            .Be(AvoidanceTraits.Default, "radius not above 0");
+        reports.Count.Should().Be(0);
     }
 
     [TestMethod]
@@ -473,9 +471,9 @@ public class ObstacleAvoidanceTests
         {
             var reports = new List<string>();
             var definition = Definition($"collisionRadius = {value}");
-            Assert.AreEqual(AvoidanceTraits.Default, AvoidanceTraits.Read(definition, reports.Add), value);
-            Assert.AreEqual(1, reports.Count, value);
-            StringAssert.Contains(reports[0], "collisionRadius");
+            AvoidanceTraits.Read(definition, reports.Add).Should().Be(AvoidanceTraits.Default, value);
+            reports.Count.Should().Be(1, value);
+            reports[0].Should().Contain("collisionRadius");
 
             reports.Clear();
             var byClass = AvoidanceTraits.ByClass(
@@ -484,7 +482,7 @@ public class ObstacleAvoidanceTests
             );
             byClass("c");
             byClass("c");
-            Assert.AreEqual(1, reports.Count, $"{value}: once per class");
+            reports.Count.Should().Be(1, $"{value}: once per class");
         }
     }
 
@@ -493,9 +491,9 @@ public class ObstacleAvoidanceTests
     {
         var reports = new List<string>();
         var definition = Definition("avoidMe = 1.5\navoidanceClass = high\ncollisionRadius = wide");
-        Assert.AreEqual(AvoidanceTraits.Default, AvoidanceTraits.Read(definition, reports.Add));
-        Assert.AreEqual(3, reports.Count, "one report per bad key");
-        StringAssert.Contains(reports[1], "avoidanceClass");
+        AvoidanceTraits.Read(definition, reports.Add).Should().Be(AvoidanceTraits.Default);
+        reports.Count.Should().Be(3, "one report per bad key");
+        reports[1].Should().Contain("avoidanceClass");
 
         reports.Clear();
         var byClass = AvoidanceTraits.ByClass(
@@ -504,9 +502,9 @@ public class ObstacleAvoidanceTests
         );
         byClass("c");
         byClass("C");
-        Assert.AreEqual(3, reports.Count, "the second lookup of the class reports nothing");
-        Assert.AreEqual(AvoidanceTraits.Default, byClass("none"), "a class without a definition");
-        Assert.AreEqual(3, reports.Count);
+        reports.Count.Should().Be(3, "the second lookup of the class reports nothing");
+        byClass("none").Should().Be(AvoidanceTraits.Default, "a class without a definition");
+        reports.Count.Should().Be(3);
     }
 
     [TestMethod]
@@ -521,9 +519,9 @@ public class ObstacleAvoidanceTests
         byClass("c");
         byClass("c");
 
-        Assert.AreEqual(1, reports.Count, "the gap text reaches the caller once");
-        Assert.AreEqual(1, log.Lines.Count, log.Text);
-        StringAssert.Contains(log.Lines[0], " WARN combat: " + reports[0]);
+        reports.Count.Should().Be(1, "the gap text reaches the caller once");
+        log.Lines.Count.Should().Be(1, log.Text);
+        log.Lines[0].Should().Contain(" WARN combat: " + reports[0]);
     }
 
     // The world under test: a ship at the middle of the stock band flying to a goal 1000 ahead, with a still ship in the way
@@ -590,14 +588,14 @@ public class ObstacleAvoidanceTests
     public void WithTheKeyOffAShipFliesStraightThroughAShipInItsWay()
     {
         var (world, ship) = Flight(AvoidanceKeys.Stock, field: false);
-        Assert.AreEqual(0f, Fly(world, ship, 8).MostX, 1e-3f);
+        Fly(world, ship, 8).MostX.Should().BeApproximately(0f, 1e-3f);
     }
 
     [TestMethod]
     public void WithTheKeyOnAShipSteersAroundAShipInItsWay()
     {
         var (world, ship) = Flight(AvoidanceKeys.Game, field: false);
-        Assert.IsTrue(Fly(world, ship, 8).MostX > 1f);
+        (Fly(world, ship, 8).MostX > 1f).Should().BeTrue();
     }
 
     [TestMethod]
@@ -609,7 +607,7 @@ public class ObstacleAvoidanceTests
         var (_, held) = Fly(world, ship, 40);
         var (open, openShip) = Flight(AvoidanceKeys.Stock, field: true);
         var (_, free) = Fly(open, openShip, 40);
-        Assert.IsTrue(free > 370, $"with the key off the ship reaches the field, at {free}");
-        Assert.IsTrue(held < free - 5, $"with the key on it stops short, at {held} against {free}");
+        (free > 370).Should().BeTrue($"with the key off the ship reaches the field, at {free}");
+        (held < free - 5).Should().BeTrue($"with the key on it stops short, at {held} against {free}");
     }
 }

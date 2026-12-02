@@ -1,4 +1,5 @@
 using System.Linq;
+using AwesomeAssertions;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using OpenArmada.Assets;
 using OpenArmada.Sandbox;
@@ -23,10 +24,9 @@ public class UnitRulesTests
 
     [TestMethod]
     public void ADefinitionWithPhysicsAndNoStarbaseKeyIsAShipNamedByItsUnitName() =>
-        Assert.AreEqual(
-            new Ship { Name = "Dreadnought" },
-            Classify("physicsFile = \"u_p.odf\"\r\nunitName = \"Dreadnought\"")
-        );
+        Classify("physicsFile = \"u_p.odf\"\r\nunitName = \"Dreadnought\"")
+            .Should()
+            .Be(new Ship { Name = "Dreadnought" });
 
     [TestMethod]
     [DataRow("1")]
@@ -34,19 +34,17 @@ public class UnitRulesTests
     [DataRow("1f")]
     [DataRow("2")]
     public void AStarbaseKeyOtherThanZeroIsAStation(string value) =>
-        Assert.AreEqual(
-            new Station { Name = "Base" },
-            Classify($"physicsFile = \"u_p.odf\"\r\nunitName = \"Base\"\r\nis_starbase = {value}")
-        );
+        Classify($"physicsFile = \"u_p.odf\"\r\nunitName = \"Base\"\r\nis_starbase = {value}")
+            .Should()
+            .Be(new Station { Name = "Base" });
 
     [TestMethod]
     public void AStarbaseKeyOfZeroIsAShip() =>
-        Assert.AreEqual(
-            new Ship { Name = "Ship" },
-            Classify("physicsFile = \"u_p.odf\"\r\nunitName = \"Ship\"\r\nis_starbase = 0")
-        );
+        Classify("physicsFile = \"u_p.odf\"\r\nunitName = \"Ship\"\r\nis_starbase = 0")
+            .Should()
+            .Be(new Ship { Name = "Ship" });
 
     [TestMethod]
     public void ADefinitionWithoutPhysicsIsNoUnit() =>
-        Assert.IsNull(Classify("unitName = \"Planet\"\r\nis_starbase = 1"));
+        Classify("unitName = \"Planet\"\r\nis_starbase = 1").Should().BeNull();
 }

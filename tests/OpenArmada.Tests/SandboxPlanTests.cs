@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
 using System.Text.RegularExpressions;
+using AwesomeAssertions;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using OpenArmada.Assets;
 using OpenArmada.Formats;
@@ -78,14 +79,14 @@ public class SandboxPlanTests
     {
         var plan = Plan(MapOf(Ship()), Fbattle, "fdreadnought");
         var o = plan.Objects.Single();
-        Assert.AreEqual("fdreadnought", o.Model);
-        Assert.AreEqual(new Vector3(100, 38.5f, -200), o.Position);
+        o.Model.Should().Be("fdreadnought");
+        o.Position.Should().Be(new Vector3(100, 38.5f, -200));
     }
 
     [TestMethod]
     public void AClassWithoutScaleSodLoadsItsModelAtItsStoredSize()
     {
-        Assert.AreEqual(1f, Plan(MapOf(Ship()), Fbattle, "fdreadnought").Objects.Single().Scale);
+        Plan(MapOf(Ship()), Fbattle, "fdreadnought").Objects.Single().Scale.Should().Be(1f);
     }
 
     [TestMethod]
@@ -95,8 +96,8 @@ public class SandboxPlanTests
     public void ScaleSodIsReadInAnyCaseWithASuffixOrNoLeadingDigit(string line, float scale)
     {
         var plan = Plan(MapOf(Ship()), new[] { ("fbattle", $"baseName = fdreadnought\n{line}") }, "fdreadnought");
-        Assert.AreEqual(scale, plan.Objects.Single().Scale);
-        Assert.AreEqual(0, plan.Reports.Count);
+        plan.Objects.Single().Scale.Should().Be(scale);
+        plan.Reports.Count.Should().Be(0);
     }
 
     [TestMethod]
@@ -116,8 +117,8 @@ public class SandboxPlanTests
             new[] { ("fbattle", "#include \"base.odf\"\nbaseName = fdreadnought"), ("base", "scaleSOD = 2") },
             "fdreadnought"
         );
-        Assert.AreEqual(1.4f, own.Objects.Single().Scale);
-        Assert.AreEqual(2f, inherited.Objects.Single().Scale);
+        own.Objects.Single().Scale.Should().Be(1.4f);
+        inherited.Objects.Single().Scale.Should().Be(2f);
     }
 
     [TestMethod]
@@ -128,33 +129,32 @@ public class SandboxPlanTests
             new[] { ("fbattle", "baseName = fdreadnought\nscaleSOD = big") },
             "fdreadnought"
         );
-        Assert.AreEqual(1f, plan.Objects.Single().Scale);
-        Assert.AreEqual(
-            "scaleSOD is no number, model drawn at its stored size: fbattle (1 object)",
-            plan.Reports.Single().Text
-        );
+        plan.Objects.Single().Scale.Should().Be(1f);
+        plan.Reports.Single()
+            .Text.Should()
+            .Be("scaleSOD is no number, model drawn at its stored size: fbattle (1 object)");
     }
 
     [TestMethod]
     public void AModelNameMayCarryItsExtension()
     {
         var plan = Plan(MapOf(Ship()), new[] { ("fbattle", "baseName = fdreadnought.sod") }, "fdreadnought");
-        Assert.AreEqual("fdreadnought", plan.Objects.Single().Model);
+        plan.Objects.Single().Model.Should().Be("fdreadnought");
     }
 
     [TestMethod]
     public void WithoutABaseNameTheModelIsTheOneNamedLikeTheClass()
     {
         var plan = Plan(MapOf(Ship("Msun1")), new[] { ("Msun1", "x = 1") }, "Msun1");
-        Assert.AreEqual("Msun1", plan.Objects.Single().Model);
+        plan.Objects.Single().Model.Should().Be("Msun1");
     }
 
     [TestMethod]
     public void AnObjectWithNoModelAtAllIsLeftOutWithoutAReport()
     {
         var plan = Plan(MapOf(Ship("waypoint")), new[] { ("waypoint", "x = 1") });
-        Assert.AreEqual(0, plan.Objects.Count);
-        Assert.AreEqual(0, plan.Reports.Count);
+        plan.Objects.Count.Should().Be(0);
+        plan.Reports.Count.Should().Be(0);
     }
 
     [TestMethod]
@@ -163,9 +163,9 @@ public class SandboxPlanTests
         // Right, Up, Front of a quarter turn about Up: right = +Z, front = -X (map frame).
         var plan = Plan(MapOf(Ship(axes: new float[] { 0, 0, 1, 0, 1, 0, -1, 0, 0 })), Fbattle, "fdreadnought");
         var o = plan.Objects.Single();
-        Assert.AreEqual(new Vector3(0, 0, -1), o.AxisX);
-        Assert.AreEqual(new Vector3(0, 1, 0), o.AxisY);
-        Assert.AreEqual(new Vector3(1, 0, 0), o.AxisZ);
+        o.AxisX.Should().Be(new Vector3(0, 0, -1));
+        o.AxisY.Should().Be(new Vector3(0, 1, 0));
+        o.AxisZ.Should().Be(new Vector3(1, 0, 0));
     }
 
     [TestMethod]
@@ -173,13 +173,10 @@ public class SandboxPlanTests
     {
         var plan = Plan(MapOf(Ship(axes: new float[] { 0, 0, 0, 0, 1, 0, 0, 0, 1 })), Fbattle, "fdreadnought");
         var o = plan.Objects.Single();
-        Assert.AreEqual(
-            (new Vector3(1, 0, 0), new Vector3(0, 1, 0), new Vector3(0, 0, 1)),
-            (o.AxisX, o.AxisY, o.AxisZ)
-        );
+        ((o.AxisX, o.AxisY, o.AxisZ)).Should().Be((new Vector3(1, 0, 0), new Vector3(0, 1, 0), new Vector3(0, 0, 1)));
         var report = plan.Reports.Single();
-        StringAssert.Contains(report.Cause, "orientation");
-        Assert.AreEqual(1, report.Count);
+        report.Cause.Should().Contain("orientation");
+        report.Count.Should().Be(1);
     }
 
     [TestMethod]
@@ -204,18 +201,15 @@ public class SandboxPlanTests
             "fdreadnought"
         );
         var o = plan.Objects.Single();
-        Assert.AreEqual(
-            (new Vector3(1, 0, 0), new Vector3(0, 1, 0), new Vector3(0, 0, 1)),
-            (o.AxisX, o.AxisY, o.AxisZ)
-        );
-        StringAssert.Contains(plan.Reports.Single().Cause, "orientation");
+        ((o.AxisX, o.AxisY, o.AxisZ)).Should().Be((new Vector3(1, 0, 0), new Vector3(0, 1, 0), new Vector3(0, 0, 1)));
+        plan.Reports.Single().Cause.Should().Contain("orientation");
     }
 
     [TestMethod]
     public void CollinearAxesAreReported()
     {
         var plan = Plan(MapOf(Ship(axes: new float[] { 1, 0, 0, 2, 0, 0, 0, 0, 1 })), Fbattle, "fdreadnought");
-        StringAssert.Contains(plan.Reports.Single().Cause, "orientation");
+        plan.Reports.Single().Cause.Should().Contain("orientation");
     }
 
     [TestMethod]
@@ -226,7 +220,7 @@ public class SandboxPlanTests
             Fbattle,
             "fdreadnought"
         );
-        Assert.AreEqual(0, plan.Reports.Count);
+        plan.Reports.Count.Should().Be(0);
     }
 
     [TestMethod]
@@ -238,8 +232,8 @@ public class SandboxPlanTests
             m => m with { Teams = m.Teams.Take(4).ToList() },
             "fdreadnought"
         );
-        Assert.AreEqual(8, plan.Objects.Single().Slot);
-        StringAssert.Contains(plan.Reports.Single().Names[0], "team 8 has no record");
+        plan.Objects.Single().Slot.Should().Be(8);
+        plan.Reports.Single().Names[0].Should().Contain("team 8 has no record");
     }
 
     [TestMethod]
@@ -248,8 +242,8 @@ public class SandboxPlanTests
         var map = MapOf(Ship(team: 2));
         map.TeamColors = new[] { 0, 0, -3, 0, 0, 0, 0, 0, 0 };
         var plan = Plan(map, Fbattle, "fdreadnought");
-        Assert.AreEqual(2, plan.Objects.Single().Slot);
-        CollectionAssert.AreEqual(new[] { "-3" }, plan.Reports.Single().Names.ToArray());
+        plan.Objects.Single().Slot.Should().Be(2);
+        plan.Reports.Single().Names.ToArray().Should().Equal(new[] { "-3" });
     }
 
     [TestMethod]
@@ -258,20 +252,20 @@ public class SandboxPlanTests
         var map = MapOf(Ship(team: 2));
         map.TeamColors = new[] { 0, 0, TeamColors.SlotNames.Count, 0, 0, 0, 0, 0, 0 };
         var plan = Plan(map, Fbattle, "fdreadnought");
-        Assert.AreEqual(2, plan.Objects.Single().Slot);
-        StringAssert.Contains(plan.Reports.Single().Cause, "slot");
+        plan.Objects.Single().Slot.Should().Be(2);
+        plan.Reports.Single().Cause.Should().Contain("slot");
     }
 
     [TestMethod]
     public void AMissingDefinitionIsReportedOnceWithItsCountAndTheObjectsAreLeftOut()
     {
         var plan = Plan(MapOf(Ship("ghost", label: "a"), Ship("ghost", label: "b"), Ship()), Fbattle, "fdreadnought");
-        Assert.AreEqual(1, plan.Objects.Count);
+        plan.Objects.Count.Should().Be(1);
         var report = plan.Reports.Single();
-        CollectionAssert.AreEqual(new[] { "ghost" }, report.Names.ToArray());
-        Assert.AreEqual(2, report.Count);
-        StringAssert.Contains(report.Text, "ghost");
-        StringAssert.Contains(report.Text, "2");
+        report.Names.ToArray().Should().Equal(new[] { "ghost" });
+        report.Count.Should().Be(2);
+        report.Text.Should().Contain("ghost");
+        report.Text.Should().Contain("2");
     }
 
     [TestMethod]
@@ -294,11 +288,11 @@ public class SandboxPlanTests
             ScriptedPaths = Array.Empty<MapPath>(),
         };
         var plan = SandboxPlan.Build(asset, SandboxPlan.Definitions(install, asset), _ => true);
-        Assert.AreEqual(1, plan.Objects.Count);
+        plan.Objects.Count.Should().Be(1);
         var report = plan.Reports.Single();
-        CollectionAssert.AreEqual(new[] { "ghost" }, report.Names.ToArray());
-        Assert.AreEqual(2, report.Count);
-        StringAssert.Contains(report.Text, "object definition cannot be read");
+        report.Names.ToArray().Should().Equal(new[] { "ghost" });
+        report.Count.Should().Be(2);
+        report.Text.Should().Contain("object definition cannot be read");
     }
 
     [TestMethod]
@@ -321,17 +315,17 @@ public class SandboxPlanTests
         using var log = new CapturedLog();
         SandboxPlan.Build(asset, SandboxPlan.Definitions(install, asset), _ => true);
         var entries = log.Lines.Where(l => l.Contains("ghost")).ToList();
-        StringAssert.Matches(entries.Single(), new Regex(@" ERROR sandbox: object definition ghost\.odf: \S"));
+        entries.Single().Should().MatchRegex(new Regex(@" ERROR sandbox: object definition ghost\.odf: \S"));
     }
 
     [TestMethod]
     public void ABaseNameOfAMissingModelIsReportedWithoutAFallback()
     {
         var plan = Plan(MapOf(Ship(), Ship()), Fbattle, "fbattle");
-        Assert.AreEqual(0, plan.Objects.Count);
+        plan.Objects.Count.Should().Be(0);
         var report = plan.Reports.Single();
-        CollectionAssert.AreEqual(new[] { "fdreadnought" }, report.Names.ToArray());
-        Assert.AreEqual(2, report.Count);
+        report.Names.ToArray().Should().Equal(new[] { "fdreadnought" });
+        report.Count.Should().Be(2);
     }
 
     [TestMethod]
@@ -340,8 +334,8 @@ public class SandboxPlanTests
         // The map stores the class name ("mafield"); the definition's classLabel says it is an asteroid field,
         // and the model its baseName names is not in the install.
         var plan = Plan(MapOf(Ship("mafield")), new[] { ("mafield", "classLabel = AsteroidField\nbaseName = sscr_1") });
-        Assert.AreEqual(0, plan.Objects.Count);
-        Assert.IsFalse(plan.Reports.Any(r => r.Names.Contains("sscr_1")));
+        plan.Objects.Count.Should().Be(0);
+        plan.Reports.Any(r => r.Names.Contains("sscr_1")).Should().BeFalse();
     }
 
     [TestMethod]
@@ -372,11 +366,13 @@ public class SandboxPlanTests
 
             return 33;
         });
-        CollectionAssert.AreEquivalent(
-            new[] { new Obstacle(new Vector3(1, 2, -3), 50, true), new Obstacle(new Vector3(10, 20, -30), 33) },
-            obstacles.ToArray()
-        );
-        CollectionAssert.AreEqual(new[] { "earth" }, radii); // only the planet's model is asked for
+        obstacles
+            .ToArray()
+            .Should()
+            .BeEquivalentTo(
+                new[] { new Obstacle(new Vector3(1, 2, -3), 50, true), new Obstacle(new Vector3(10, 20, -30), 33) }
+            );
+        radii.Should().Equal(new[] { "earth" }); // only the planet's model is asked for
     }
 
     const string HoleKeys =
@@ -391,13 +387,13 @@ public class SandboxPlanTests
             "hole"
         );
         var hole = plan.BlackHoles.Single();
-        Assert.AreSame(plan.Objects.Single(), hole.Object);
-        Assert.AreEqual(new Vector3(10, -50, -30), hole.Center); // the placed position, Z mirrored, 70 lower
-        Assert.AreEqual(450f, hole.GravityRadius);
-        Assert.AreEqual(70f, hole.EventRadius);
-        Assert.AreEqual(60f, hole.GravityForce);
-        Assert.AreEqual(0.5f, hole.Rotation);
-        Assert.AreEqual(0, plan.Reports.Count);
+        hole.Object.Should().BeSameAs(plan.Objects.Single());
+        hole.Center.Should().Be(new Vector3(10, -50, -30)); // the placed position, Z mirrored, 70 lower
+        hole.GravityRadius.Should().Be(450f);
+        hole.EventRadius.Should().Be(70f);
+        hole.GravityForce.Should().Be(60f);
+        hole.Rotation.Should().Be(0.5f);
+        plan.Reports.Count.Should().Be(0);
     }
 
     [TestMethod]
@@ -409,39 +405,41 @@ public class SandboxPlanTests
             new[] { ("mblk", "classLabel = blackhole_obj\nbaseName = hole") },
             "hole"
         );
-        Assert.AreEqual(2, plan.BlackHoles.Count);
+        plan.BlackHoles.Count.Should().Be(2);
         foreach (var hole in plan.BlackHoles)
         {
-            Assert.AreEqual(50f, hole.GravityRadius);
-            Assert.AreEqual(10f, hole.EventRadius);
-            Assert.AreEqual(50f, hole.GravityForce);
-            Assert.AreEqual(0.02f, hole.Rotation);
-            Assert.AreEqual(38.5f, hole.Center.Y); // no lowering
+            hole.GravityRadius.Should().Be(50f);
+            hole.EventRadius.Should().Be(10f);
+            hole.GravityForce.Should().Be(50f);
+            hole.Rotation.Should().Be(0.02f);
+            hole.Center.Y.Should().Be(38.5f); // no lowering
         }
 
         var report = plan.Reports.Single(r => r.Cause.Contains("missing", StringComparison.Ordinal));
-        Assert.AreEqual(2, report.Count);
-        CollectionAssert.AreEquivalent(
-            new[]
-            {
-                "mblk: GravityRadius",
-                "mblk: EventRadius",
-                "mblk: GravityForce",
-                "mblk: Rotation",
-                "mblk: distanceBelowGrid",
-            },
-            report.Names.ToArray()
-        );
-        Assert.AreEqual(1, log.Lines.Count(l => l.Contains("GravityForce", StringComparison.Ordinal)), log.Text);
+        report.Count.Should().Be(2);
+        report
+            .Names.ToArray()
+            .Should()
+            .BeEquivalentTo(
+                new[]
+                {
+                    "mblk: GravityRadius",
+                    "mblk: EventRadius",
+                    "mblk: GravityForce",
+                    "mblk: Rotation",
+                    "mblk: distanceBelowGrid",
+                }
+            );
+        log.Lines.Count(l => l.Contains("GravityForce", StringComparison.Ordinal)).Should().Be(1, log.Text);
     }
 
     [TestMethod]
     public void ABlackHoleDefinitionMissingOnlyGravityForceUsesFiftyAndReportsItOnce()
     {
         var plan = Plan(MapOf(Ship("mblk")), new[] { ("mblk", HoleKeys.Replace("GravityForce = 60\n", "")) }, "hole");
-        Assert.AreEqual(50f, plan.BlackHoles.Single().GravityForce);
-        Assert.AreEqual(450f, plan.BlackHoles.Single().GravityRadius);
-        CollectionAssert.AreEqual(new[] { "mblk: GravityForce" }, plan.Reports.Single().Names.ToArray());
+        plan.BlackHoles.Single().GravityForce.Should().Be(50f);
+        plan.BlackHoles.Single().GravityRadius.Should().Be(450f);
+        plan.Reports.Single().Names.ToArray().Should().Equal(new[] { "mblk: GravityForce" });
     }
 
     [TestMethod]
@@ -459,22 +457,22 @@ public class SandboxPlanTests
             "hole"
         );
         var hole = plan.BlackHoles.Single();
-        Assert.AreEqual(50f, hole.GravityRadius);
-        Assert.AreEqual(10f, hole.EventRadius);
-        Assert.AreEqual(50f, hole.GravityForce);
-        Assert.AreEqual(0.1f, hole.Rotation);
+        hole.GravityRadius.Should().Be(50f);
+        hole.EventRadius.Should().Be(10f);
+        hole.GravityForce.Should().Be(50f);
+        hole.Rotation.Should().Be(0.1f);
         var report = plan.Reports.Single();
-        CollectionAssert.AreEquivalent(
-            new[] { "mblk: GravityRadius", "mblk: EventRadius", "mblk: GravityForce" },
-            report.Names.ToArray()
-        );
+        report
+            .Names.ToArray()
+            .Should()
+            .BeEquivalentTo(new[] { "mblk: GravityRadius", "mblk: EventRadius", "mblk: GravityForce" });
     }
 
     [TestMethod]
     public void ABlackHoleWhoseModelIsMissingIsNotPlacedAndHasNoPull()
     {
         var plan = Plan(MapOf(Ship("mblk")), new[] { ("mblk", HoleKeys) });
-        Assert.AreEqual(0, plan.BlackHoles.Count);
+        plan.BlackHoles.Count.Should().Be(0);
     }
 
     [TestMethod]
@@ -485,10 +483,10 @@ public class SandboxPlanTests
             new[] { ("mearth", "classLabel = planet_obj\nbaseName = mplanet") },
             "mplanet"
         );
-        Assert.AreEqual(0, plan.Obstacles(_ => 0).Count);
-        Assert.AreEqual(0, plan.Obstacles(_ => float.NaN).Count);
+        plan.Obstacles(_ => 0).Count.Should().Be(0);
+        plan.Obstacles(_ => float.NaN).Count.Should().Be(0);
         var missing = Plan(MapOf(Ship("mearth")), new[] { ("mearth", "classLabel = planet_obj\nbaseName = mplanet") });
-        Assert.AreEqual(0, missing.Obstacles(_ => 30).Count);
+        missing.Obstacles(_ => 30).Count.Should().Be(0);
     }
 
     [TestMethod]
@@ -497,9 +495,9 @@ public class SandboxPlanTests
         const string odf =
             "classLabel = AsteroidField\nminAsteroids = 1\nmaxAsteroids = 2\nfieldRadius = 50\nrotationSpeed = 1\norbitingSpeed = 1";
         var plan = Plan(MapOf(Ship("mafield")), new[] { ("mafield", odf) }, "master", "master1");
-        Assert.AreEqual(1, plan.Fields.Count);
-        Assert.AreEqual(1, plan.Reports.Count); // six of the eight models are missing
-        Assert.AreEqual(6, plan.Reports.Single().Names.Count);
+        plan.Fields.Count.Should().Be(1);
+        plan.Reports.Count.Should().Be(1); // six of the eight models are missing
+        plan.Reports.Single().Names.Count.Should().Be(6);
     }
 
     [TestMethod]
@@ -510,8 +508,8 @@ public class SandboxPlanTests
             MapOf(Ship(), Ship(), Ship("fother")),
             Fbattle.Append(("fother", "baseName = fdreadnought")).ToArray()
         );
-        var line = Assert.ContainsSingle(log.Lines);
-        StringAssert.EndsWith(line, " WARN sandbox: " + plan.Reports.Single().Text);
+        var line = log.Lines.Should().ContainSingle().Which;
+        line.Should().EndWith(" WARN sandbox: " + plan.Reports.Single().Text);
     }
 
     [TestMethod]
@@ -521,8 +519,8 @@ public class SandboxPlanTests
             "classLabel = AsteroidField\nminAsteroids = 1\nmaxAsteroids = 2\nfieldRadius = 50\nrotationSpeed = 1\norbitingSpeed = 1";
         using var log = new CapturedLog();
         var plan = Plan(MapOf(Ship("mafield")), new[] { ("mafield", odf) }, "master", "master1");
-        var line = Assert.ContainsSingle(log.Lines);
-        StringAssert.EndsWith(line, plan.Reports.Single().Text);
+        var line = log.Lines.Should().ContainSingle().Which;
+        line.Should().EndWith(plan.Reports.Single().Text);
     }
 
     [TestMethod]
@@ -530,7 +528,7 @@ public class SandboxPlanTests
     {
         using var log = new CapturedLog();
         Plan(MapOf(Ship()), Fbattle, "fdreadnought");
-        Assert.AreEqual(0, log.Lines.Count);
+        log.Lines.Count.Should().Be(0);
     }
 
     [TestMethod]
@@ -538,7 +536,7 @@ public class SandboxPlanTests
     {
         var map = MapOf(Ship(team: 2));
         map.TeamColors = new[] { 0, 0, 9, 0, 0, 0, 0, 0, 0 };
-        Assert.AreEqual(9, Plan(map, Fbattle, "fdreadnought").Objects.Single().Slot);
+        Plan(map, Fbattle, "fdreadnought").Objects.Single().Slot.Should().Be(9);
     }
 
     [TestMethod]
@@ -546,10 +544,7 @@ public class SandboxPlanTests
     {
         var map = MapOf(Ship(team: 3), Ship(team: 0));
         map.TeamColors = new int[9];
-        CollectionAssert.AreEqual(
-            new[] { 3, 0 },
-            Plan(map, Fbattle, "fdreadnought").Objects.Select(o => o.Slot).ToArray()
-        );
+        Plan(map, Fbattle, "fdreadnought").Objects.Select(o => o.Slot).ToArray().Should().Equal(new[] { 3, 0 });
     }
 
     [TestMethod]
@@ -558,11 +553,11 @@ public class SandboxPlanTests
         var map = MapOf(Ship(team: 2), Ship(team: 2));
         map.TeamColors = new[] { 0, 0, 30, 0, 0, 0, 0, 0, 0 };
         var plan = Plan(map, Fbattle, "fdreadnought");
-        CollectionAssert.AreEqual(new[] { 2, 2 }, plan.Objects.Select(o => o.Slot).ToArray());
+        plan.Objects.Select(o => o.Slot).ToArray().Should().Equal(new[] { 2, 2 });
         var report = plan.Reports.Single();
-        CollectionAssert.AreEqual(new[] { "30" }, report.Names.ToArray());
-        Assert.AreEqual(2, report.Count);
-        StringAssert.Contains(report.Cause, "slot");
+        report.Names.ToArray().Should().Equal(new[] { "30" });
+        report.Count.Should().Be(2);
+        report.Cause.Should().Contain("slot");
     }
 
     [TestMethod]
@@ -573,18 +568,18 @@ public class SandboxPlanTests
         var plan = Plan(map, Fbattle, "fdreadnought");
         var reported = plan.Reports.Count;
 
-        Assert.AreEqual(9, plan.SlotOf(4));
-        Assert.AreEqual(2, plan.SlotOf(2)); // the unusable record 30: the team's own slot
-        Assert.AreEqual(8, plan.SlotOf(8)); // a record of 0: the team's own slot
-        Assert.AreEqual(0, plan.SlotOf(40)); // a team beyond the records and the slots
-        Assert.AreEqual(reported, plan.Reports.Count);
+        plan.SlotOf(4).Should().Be(9);
+        plan.SlotOf(2).Should().Be(2); // the unusable record 30: the team's own slot
+        plan.SlotOf(8).Should().Be(8); // a record of 0: the team's own slot
+        plan.SlotOf(40).Should().Be(0); // a team beyond the records and the slots
+        plan.Reports.Count.Should().Be(reported);
     }
 
     [TestMethod]
     public void ObjectsOfOneModelOnDifferentTeamsGetDifferentSlots()
     {
         var plan = Plan(MapOf(Ship(team: 1), Ship(team: 2)), Fbattle, "fdreadnought");
-        CollectionAssert.AreEqual(new[] { 1, 2 }, plan.Objects.Select(o => o.Slot).ToArray());
+        plan.Objects.Select(o => o.Slot).ToArray().Should().Equal(new[] { 1, 2 });
     }
 
     [TestMethod]
@@ -594,9 +589,9 @@ public class SandboxPlanTests
         map.Ambient = new[] { 0.1f, 0.2f, 0.3f };
         map.Background = "mbgnebula.sod";
         var plan = Plan(map, Array.Empty<(string, string)>(), "mbgnebula");
-        Assert.AreEqual(new Vector3(0.1f, 0.2f, 0.3f), plan.Ambient);
-        Assert.AreEqual("mbgnebula", plan.Background);
-        Assert.AreEqual(6400f, plan.Bounds.Width);
+        plan.Ambient.Should().Be(new Vector3(0.1f, 0.2f, 0.3f));
+        plan.Background.Should().Be("mbgnebula");
+        plan.Bounds.Width.Should().Be(6400f);
     }
 
     [TestMethod]
@@ -605,9 +600,9 @@ public class SandboxPlanTests
         var map = MapOf(Ship());
         map.Background = "mbgstars.sod";
         var plan = Plan(map, Fbattle, "fdreadnought");
-        Assert.IsNull(plan.Background);
-        CollectionAssert.AreEqual(new[] { "mbgstars" }, plan.Reports.Single().Names.ToArray());
-        Assert.AreEqual(1, plan.Objects.Count);
+        plan.Background.Should().BeNull();
+        plan.Reports.Single().Names.ToArray().Should().Equal(new[] { "mbgstars" });
+        plan.Objects.Count.Should().Be(1);
     }
 
     // A map can stack two objects of the same values; each is its own value, so every collection keeps both.
@@ -628,18 +623,22 @@ public class SandboxPlanTests
                 AxisZ = Vector3.UnitZ,
             };
         var (one, two) = (Twin(), Twin());
-        Assert.AreNotEqual(one, two);
-        Assert.AreEqual(2, new HashSet<PlacedObject> { one, two }.Count);
-        Assert.AreEqual(2, new Dictionary<PlacedObject, int> { [one] = 1, [two] = 2 }.Count);
+        two.Should().NotBe(one);
+        new HashSet<PlacedObject> { one, two }
+            .Count.Should()
+            .Be(2);
+        new Dictionary<PlacedObject, int> { [one] = 1, [two] = 2 }
+            .Count.Should()
+            .Be(2);
     }
 
     [TestMethod]
     public void AMapOfTwoIdenticalObjectsPlansBoth()
     {
         var plan = Plan(MapOf(Ship(), Ship()), Fbattle, "fdreadnought");
-        Assert.AreEqual(2, plan.Objects.Count);
-        Assert.AreNotSame(plan.Objects[0], plan.Objects[1]);
-        Assert.AreEqual(2, plan.Objects.Distinct().Count());
+        plan.Objects.Count.Should().Be(2);
+        plan.Objects[1].Should().NotBeSameAs(plan.Objects[0]);
+        plan.Objects.Distinct().Count().Should().Be(2);
     }
 
     const string FieldKeys =
@@ -681,10 +680,10 @@ public class SandboxPlanTests
     {
         var plan = Plan(MapOf(FieldObject("f", [BznBuilder.Bool(false)])), new[] { ("mafield", FieldKeys) }, Masters);
         var site = plan.AsteroidSites.Single();
-        Assert.AreEqual(("f", "mafield", new Vector3(500, 20, -700)), (site.Label, site.Class, site.Center));
-        Assert.IsNull(site.Belt);
-        Assert.AreEqual(0, plan.AsteroidSites.Count(s => s.Belt != null));
-        Assert.AreEqual(0, plan.Reports.Count);
+        ((site.Label, site.Class, site.Center)).Should().Be(("f", "mafield", new Vector3(500, 20, -700)));
+        site.Belt.Should().BeNull();
+        plan.AsteroidSites.Count(s => s.Belt != null).Should().Be(0);
+        plan.Reports.Count.Should().Be(0);
     }
 
     [TestMethod]
@@ -696,9 +695,9 @@ public class SandboxPlanTests
         map.PathTypes["path_1"] = 3;
         var plan = Plan(map, new[] { ("mafield", FieldKeys) }, Masters);
         var belt = plan.AsteroidSites.Single(s => s.Belt != null);
-        CollectionAssert.AreEqual(new[] { new Vector3(1, 20, -2), new Vector3(30, 20, -40) }, belt.Belt!.ToArray());
-        Assert.AreEqual(new Vector3(500, 20, -700), belt.Center);
-        Assert.AreEqual(0, plan.Reports.Count);
+        belt.Belt!.ToArray().Should().Equal(new[] { new Vector3(1, 20, -2), new Vector3(30, 20, -40) });
+        belt.Center.Should().Be(new Vector3(500, 20, -700));
+        plan.Reports.Count.Should().Be(0);
     }
 
     [TestMethod]
@@ -708,8 +707,8 @@ public class SandboxPlanTests
         map.Paths.Add(("path_1", new[] { new Vector3(1, 20, 2) }));
         map.PathTypes["path_1"] = 2;
         var plan = Plan(map, new[] { ("mafield", FieldKeys) }, Masters);
-        Assert.IsNull(plan.AsteroidSites.Single().Belt);
-        Assert.AreEqual(0, plan.Reports.Count);
+        plan.AsteroidSites.Single().Belt.Should().BeNull();
+        plan.Reports.Count.Should().Be(0);
     }
 
     [TestMethod]
@@ -720,11 +719,11 @@ public class SandboxPlanTests
             new[] { ("mafield", FieldKeys) },
             Masters
         );
-        Assert.AreEqual(2, plan.AsteroidSites.Count);
-        Assert.IsTrue(plan.AsteroidSites.All(s => s.Belt == null));
+        plan.AsteroidSites.Count.Should().Be(2);
+        plan.AsteroidSites.All(s => s.Belt == null).Should().BeTrue();
         var report = plan.Reports.Single();
-        CollectionAssert.AreEqual(new[] { "a", "b" }, report.Names.ToArray());
-        Assert.AreEqual(2, report.Count);
+        report.Names.ToArray().Should().Equal(new[] { "a", "b" });
+        report.Count.Should().Be(2);
     }
 
     [TestMethod]
@@ -737,8 +736,8 @@ public class SandboxPlanTests
         map.PathTypes["path"] = 3;
         map.PathTypes["path_long"] = 3;
         var plan = Plan(map, new[] { ("mafield", FieldKeys) }, Masters);
-        CollectionAssert.AreEqual(new[] { new Vector3(1, 20, -2) }, plan.AsteroidSites.Single().Belt!.ToArray());
-        Assert.AreEqual(0, plan.Reports.Count);
+        plan.AsteroidSites.Single().Belt!.ToArray().Should().Equal(new[] { new Vector3(1, 20, -2) });
+        plan.Reports.Count.Should().Be(0);
     }
 
     [TestMethod]
@@ -758,11 +757,11 @@ public class SandboxPlanTests
         map.Paths.Add(("", new[] { new Vector3(9, 9, 9) })); // a path with an empty name is never matched
         map.PathTypes[""] = 3;
         var plan = Plan(map, new[] { ("mafield", FieldKeys) }, Masters);
-        Assert.IsTrue(plan.AsteroidSites.All(s => s.Belt == null));
-        var report = Assert.ContainsSingle(plan.Reports);
-        StringAssert.Contains(report.Cause, "path missing");
-        CollectionAssert.AreEqual(new[] { "named", "mafield" }, report.Names.ToArray());
-        Assert.AreEqual(2, report.Count);
+        plan.AsteroidSites.All(s => s.Belt == null).Should().BeTrue();
+        var report = plan.Reports.Should().ContainSingle().Which;
+        report.Cause.Should().Contain("path missing");
+        report.Names.ToArray().Should().Equal(new[] { "named", "mafield" });
+        report.Count.Should().Be(2);
     }
 
     [TestMethod]
@@ -771,8 +770,8 @@ public class SandboxPlanTests
         var map = MapOf(FieldObject("f", BeltRecord("gone")));
         map.Paths.Add(("other", new[] { new Vector3(9, 9, 9) }));
         var plan = Plan(map, new[] { ("mafield", FieldKeys) }, Masters);
-        Assert.IsNull(plan.AsteroidSites.Single().Belt);
-        CollectionAssert.AreEqual(new[] { "f" }, Assert.ContainsSingle(plan.Reports).Names.ToArray());
+        plan.AsteroidSites.Single().Belt.Should().BeNull();
+        plan.Reports.Should().ContainSingle().Which.Names.ToArray().Should().Equal(new[] { "f" });
     }
 
     [TestMethod]
@@ -780,9 +779,9 @@ public class SandboxPlanTests
     {
         var truncated = new[] { BznBuilder.Bool(true), BznBuilder.Int(5) };
         var plan = Plan(MapOf(FieldObject("f", truncated)), new[] { ("mafield", FieldKeys) }, Masters);
-        Assert.IsNull(plan.AsteroidSites.Single().Belt);
-        CollectionAssert.AreEqual(new[] { "mafield" }, plan.Reports.Single().Names.ToArray());
-        StringAssert.Contains(plan.Reports.Single().Cause, "belt");
+        plan.AsteroidSites.Single().Belt.Should().BeNull();
+        plan.Reports.Single().Names.ToArray().Should().Equal(new[] { "mafield" });
+        plan.Reports.Single().Cause.Should().Contain("belt");
     }
 
     [TestMethod]
@@ -790,16 +789,16 @@ public class SandboxPlanTests
     {
         // a layout's field has no tokens; the plan reads both through the same code (INV-0009)
         var plan = Plan(MapOf(FieldObject("f", null)), new[] { ("mafield", FieldKeys) }, Masters);
-        Assert.IsNull(plan.AsteroidSites.Single().Belt);
-        Assert.AreEqual(0, plan.Reports.Count);
+        plan.AsteroidSites.Single().Belt.Should().BeNull();
+        plan.Reports.Count.Should().Be(0);
     }
 
     [TestMethod]
     public void AFieldWhoseRocksCannotBePlannedIsStillASite()
     {
         var plan = Plan(MapOf(FieldObject("f", null)), new[] { ("mafield", "classLabel = asteroidfield") }, Masters);
-        Assert.AreEqual(0, plan.Fields.Count);
-        Assert.AreEqual(1, plan.AsteroidSites.Count);
+        plan.Fields.Count.Should().Be(0);
+        plan.AsteroidSites.Count.Should().Be(1);
     }
 
     const string NebulaKeys =
@@ -813,14 +812,14 @@ public class SandboxPlanTests
             new[] { ("mnebula3", NebulaKeys) }
         );
         var nebula = plan.Nebulae.Single();
-        Assert.AreEqual("neb", nebula.Label);
-        Assert.AreEqual("mnebula3", nebula.Class);
-        Assert.AreEqual(3, nebula.Kind);
-        Assert.AreEqual(new Vector3(1000, 0, -2000), nebula.Center);
-        Assert.AreEqual(100f, nebula.EffectRadius);
-        Assert.AreEqual(400f, nebula.PathingCost);
-        Assert.AreEqual(0, plan.Reports.Count);
-        Assert.AreEqual(0, plan.Objects.Count); // its model is not in the install, and no gap says so: nothing new is drawn
+        nebula.Label.Should().Be("neb");
+        nebula.Class.Should().Be("mnebula3");
+        nebula.Kind.Should().Be(3);
+        nebula.Center.Should().Be(new Vector3(1000, 0, -2000));
+        nebula.EffectRadius.Should().Be(100f);
+        nebula.PathingCost.Should().Be(400f);
+        plan.Reports.Count.Should().Be(0);
+        plan.Objects.Count.Should().Be(0); // its model is not in the install, and no gap says so: nothing new is drawn
     }
 
     [TestMethod]
@@ -828,9 +827,9 @@ public class SandboxPlanTests
     {
         var plan = Plan(MapOf(Ship("mnebula3", 0, new Vector3(1000, 0, 2000))), new[] { ("mnebula3", NebulaKeys) });
         var kind = plan.NebulaKinds.Single();
-        Assert.AreEqual((3, 0.6f, 3f), (kind.Kind, kind.Coefficient, kind.Limit));
-        Assert.AreEqual(kind, plan.NebulaGrid.At(new Vector3(1010, 30, -2010)).Single());
-        Assert.AreEqual(0, plan.NebulaGrid.At(new Vector3(1500, 30, -2010)).Count);
+        ((kind.Kind, kind.Coefficient, kind.Limit)).Should().Be((3, 0.6f, 3f));
+        plan.NebulaGrid.At(new Vector3(1010, 30, -2010)).Single().Should().Be(kind);
+        plan.NebulaGrid.At(new Vector3(1500, 30, -2010)).Count.Should().Be(0);
     }
 
     [TestMethod]
@@ -844,8 +843,8 @@ public class SandboxPlanTests
                 ("mnebula5", "classLabel = nebula_obj\neffectRadius = 100\ncraft_speed_coefficient = 0.8"),
             }
         );
-        Assert.AreEqual(5, plan.Nebulae.Single().Kind);
-        Assert.AreEqual(0.8f, plan.NebulaKinds.Single().Coefficient); // the class of the kind, though the map places none
+        plan.Nebulae.Single().Kind.Should().Be(5);
+        plan.NebulaKinds.Single().Coefficient.Should().Be(0.8f); // the class of the kind, though the map places none
     }
 
     [TestMethod]
@@ -859,8 +858,8 @@ public class SandboxPlanTests
                 ("mnebula5", "classLabel = nebula_obj\neffectRadius = 100\ncraft_speed_coefficient = 0.8"),
             }
         );
-        Assert.AreEqual(5, plan.Nebulae.Single().Kind);
-        Assert.AreEqual(5, plan.NebulaKinds.Single().Kind);
+        plan.Nebulae.Single().Kind.Should().Be(5);
+        plan.NebulaKinds.Single().Kind.Should().Be(5);
     }
 
     const string RtsCfg = "int CANNOT_PATH_INTO_COST = 300;";
@@ -895,8 +894,8 @@ public class SandboxPlanTests
             new[] { ("mnebula1", "classLabel = nebula_obj\neffectRadius = 100\npathing_cost = 5") },
             RtsCfg
         );
-        Assert.AreEqual((0.5f, -1f), (plan.NebulaKinds.Single().Coefficient, plan.NebulaKinds.Single().Limit));
-        Assert.AreEqual(0, plan.Reports.Count);
+        ((plan.NebulaKinds.Single().Coefficient, plan.NebulaKinds.Single().Limit)).Should().Be((0.5f, -1f));
+        plan.Reports.Count.Should().Be(0);
     }
 
     [TestMethod]
@@ -907,8 +906,8 @@ public class SandboxPlanTests
             new[] { ("mnebula1", "classLabel = nebula_obj\neffectRadius = 100") },
             RtsCfg
         );
-        Assert.AreEqual(299f, plan.Nebulae.Single().PathingCost);
-        Assert.AreEqual(0, plan.Reports.Count);
+        plan.Nebulae.Single().PathingCost.Should().Be(299f);
+        plan.Reports.Count.Should().Be(0);
     }
 
     [TestMethod]
@@ -919,11 +918,11 @@ public class SandboxPlanTests
             new[] { ("mnebula1", "classLabel = nebula_obj\neffectRadius = 100") },
             null
         );
-        Assert.AreEqual(2, plan.Nebulae.Count);
-        Assert.IsTrue(plan.Nebulae.All(n => n.PathingCost == 199f));
+        plan.Nebulae.Count.Should().Be(2);
+        plan.Nebulae.All(n => n.PathingCost == 199f).Should().BeTrue();
         var report = plan.Reports.Single(r => r.Cause.Contains("CANNOT_PATH_INTO_COST", StringComparison.Ordinal));
-        Assert.AreEqual(1, plan.Reports.Count);
-        Assert.AreEqual(1, report.Names.Count);
+        plan.Reports.Count.Should().Be(1);
+        report.Names.Count.Should().Be(1);
     }
 
     [TestMethod]
@@ -936,11 +935,8 @@ public class SandboxPlanTests
             new[] { ("mnebula1", "classLabel = nebula_obj\neffectRadius = 100") },
             constants
         );
-        Assert.AreEqual(199f, plan.Nebulae.Single().PathingCost);
-        Assert.AreEqual(
-            1,
-            plan.Reports.Count(r => r.Cause.Contains("CANNOT_PATH_INTO_COST", StringComparison.Ordinal))
-        );
+        plan.Nebulae.Single().PathingCost.Should().Be(199f);
+        plan.Reports.Count(r => r.Cause.Contains("CANNOT_PATH_INTO_COST", StringComparison.Ordinal)).Should().Be(1);
     }
 
     [TestMethod]
@@ -953,11 +949,11 @@ public class SandboxPlanTests
             new[] { ("mnebula1", "classLabel = nebula_obj\neffectRadius = 100") },
             constants
         );
-        Assert.AreEqual(2, plan.Nebulae.Count);
-        Assert.IsTrue(plan.Nebulae.All(n => n.PathingCost == 199f));
-        var report = Assert.ContainsSingle(plan.Reports);
-        StringAssert.Contains(report.Cause, "missing, no number, or no finite number");
-        Assert.AreEqual(1, report.Names.Count);
+        plan.Nebulae.Count.Should().Be(2);
+        plan.Nebulae.All(n => n.PathingCost == 199f).Should().BeTrue();
+        var report = plan.Reports.Should().ContainSingle().Which;
+        report.Cause.Should().Contain("missing, no number, or no finite number");
+        report.Names.Count.Should().Be(1);
     }
 
     [TestMethod]
@@ -968,8 +964,8 @@ public class SandboxPlanTests
             new[] { ("mnebula1", "classLabel = nebula_obj\neffectRadius = 100\npathing_cost = 5") },
             null
         );
-        Assert.AreEqual(5f, plan.Nebulae.Single().PathingCost);
-        Assert.AreEqual(0, plan.Reports.Count);
+        plan.Nebulae.Single().PathingCost.Should().Be(5f);
+        plan.Reports.Count.Should().Be(0);
     }
 
     [TestMethod]
@@ -992,9 +988,9 @@ public class SandboxPlanTests
         };
         using var log = new CapturedLog();
         var plan = SandboxPlan.Build(asset, SandboxPlan.Definitions(install, asset), _ => true);
-        Assert.AreEqual(3, plan.NebulaKinds.Single().Kind);
-        Assert.AreEqual(0, plan.Reports.Count);
-        Assert.AreEqual(0, log.Lines.Count(l => l.Contains("mnebula1", StringComparison.Ordinal)), log.Text);
+        plan.NebulaKinds.Single().Kind.Should().Be(3);
+        plan.Reports.Count.Should().Be(0);
+        log.Lines.Count(l => l.Contains("mnebula1", StringComparison.Ordinal)).Should().Be(0, log.Text);
     }
 
     [TestMethod]
@@ -1010,11 +1006,11 @@ public class SandboxPlanTests
             },
             "fdreadnought"
         );
-        Assert.AreEqual(0, plan.Nebulae.Count);
-        Assert.AreEqual(1, plan.Objects.Count);
+        plan.Nebulae.Count.Should().Be(0);
+        plan.Objects.Count.Should().Be(1);
         var report = plan.Reports.Single(r => r.Cause.Contains("effectRadius", StringComparison.Ordinal));
-        CollectionAssert.AreEquivalent(new[] { "mnebula1", "mnebula2" }, report.Names.ToArray());
-        Assert.AreEqual(2, report.Count);
+        report.Names.ToArray().Should().BeEquivalentTo(new[] { "mnebula1", "mnebula2" });
+        report.Count.Should().Be(2);
     }
 
     [TestMethod]
@@ -1030,8 +1026,8 @@ public class SandboxPlanTests
                 ),
             }
         );
-        Assert.AreEqual(0.5f, plan.NebulaKinds.Single().Coefficient);
-        CollectionAssert.AreEqual(new[] { "mnebula3: craft_speed_coefficient" }, plan.Reports.Single().Names.ToArray());
+        plan.NebulaKinds.Single().Coefficient.Should().Be(0.5f);
+        plan.Reports.Single().Names.ToArray().Should().Equal(new[] { "mnebula3: craft_speed_coefficient" });
     }
 
     [TestMethod]
@@ -1056,10 +1052,10 @@ public class SandboxPlanTests
         };
         using var log = new CapturedLog();
         var plan = SandboxPlan.Build(asset, SandboxPlan.Definitions(install, asset), _ => true);
-        Assert.AreEqual(1, plan.Nebulae.Count);
-        Assert.AreEqual(0.5f, plan.NebulaKinds.Single().Coefficient);
+        plan.Nebulae.Count.Should().Be(1);
+        plan.NebulaKinds.Single().Coefficient.Should().Be(0.5f);
         var report = plan.Reports.Single(r => r.Cause.Contains("nebula kind", StringComparison.Ordinal));
-        CollectionAssert.AreEqual(new[] { "mnebula5" }, report.Names.ToArray());
-        Assert.AreEqual(1, log.Lines.Count(l => l.Contains("mnebula5", StringComparison.Ordinal)), log.Text); // one ERROR, no WARN
+        report.Names.ToArray().Should().Equal(new[] { "mnebula5" });
+        log.Lines.Count(l => l.Contains("mnebula5", StringComparison.Ordinal)).Should().Be(1, log.Text); // one ERROR, no WARN
     }
 }

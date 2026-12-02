@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
+using AwesomeAssertions;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using OpenArmada.Sandbox;
 using static OpenArmada.Tests.CombatFixtures;
@@ -72,15 +73,17 @@ public class AutoAssimilatorTests
         var borg = Borg("borg", 1, 0);
         var ship = Ship("ship", 2, 100);
         var world = World(borg, ship);
-        Assert.IsTrue(world.SpecialWeapon(borg.Object, 3, ship.Object));
+        world.SpecialWeapon(borg.Object, 3, ship.Object).Should().BeTrue();
         world.Step(1);
-        Assert.AreEqual(55, Crew(world, borg), 1e-6);
-        Assert.AreEqual(7, Crew(world, ship), 1e-6);
+        Crew(world, borg).Should().BeApproximately(55, 1e-6);
+        Crew(world, ship).Should().BeApproximately(7, 1e-6);
         world.Step(5);
         var state = world.State(ship.Object)!;
-        Assert.AreEqual((0.0, true, 2, "klingon"), (state.Crew, state.Derelict, state.Team, state.RaceName));
+        ((state.Crew, state.Derelict, state.Team, state.RaceName)).Should().Be((0.0, true, 2, "klingon"));
         // the last crew below one leaves with the derelict (CombatRules.CheckCrew): the total never grows
-        Assert.IsTrue(Crew(world, borg) is > 61 and <= 62, $"borg crew {Crew(world, borg)}");
+        (Crew(world, borg) is > 61 and <= 62)
+            .Should()
+            .BeTrue($"borg crew {Crew(world, borg)}");
     }
 
     [TestMethod]
@@ -91,8 +94,8 @@ public class AutoAssimilatorTests
         var world = World(borg, ship);
         world.SpecialWeapon(borg.Object, 3, ship.Object);
         world.Step(2);
-        Assert.IsTrue(world.State(ship.Object)!.Derelict);
-        Assert.IsNull(world.State(borg.Object)!.SpecialOrder);
+        world.State(ship.Object)!.Derelict.Should().BeTrue();
+        world.State(borg.Object)!.SpecialOrder.Should().BeNull();
     }
 
     [TestMethod]
@@ -104,8 +107,8 @@ public class AutoAssimilatorTests
         var world = World(borg, ship);
         world.SpecialWeapon(borg.Object, 3, ship.Object);
         world.Step(3);
-        Assert.AreEqual(7, Crew(world, ship), 1e-6);
-        Assert.IsNull(world.State(borg.Object)!.SpecialOrder);
+        Crew(world, ship).Should().BeApproximately(7, 1e-6);
+        world.State(borg.Object)!.SpecialOrder.Should().BeNull();
     }
 
     [TestMethod]
@@ -116,8 +119,8 @@ public class AutoAssimilatorTests
         var world = World(borg, ship);
         world.SpecialWeapon(borg.Object, 3, ship.Object);
         world.Step(1);
-        Assert.IsNull(world.State(borg.Object)!.SpecialOrder);
-        Assert.AreEqual(990, world.State(borg.Object)!.SpecialEnergy, 1e-6);
+        world.State(borg.Object)!.SpecialOrder.Should().BeNull();
+        world.State(borg.Object)!.SpecialEnergy.Should().BeApproximately(990, 1e-6);
     }
 
     [TestMethod]
@@ -132,19 +135,19 @@ public class AutoAssimilatorTests
         );
         var ship = Ship("ship", 2, 100);
         var world = World(borg, ship);
-        Assert.IsTrue(world.SpecialWeapon(borg.Object, 3, ship.Object));
+        world.SpecialWeapon(borg.Object, 3, ship.Object).Should().BeTrue();
         world.Step(1);
-        Assert.AreEqual(7, Crew(world, ship), 1e-6);
+        Crew(world, ship).Should().BeApproximately(7, 1e-6);
     }
 
     [TestMethod]
     public void ReadingThePoolsChangesNothingAndStillListsEachTeam()
     {
         var world = World(Borg("borg", 1, 0), Ship("ship", 2, 100));
-        CollectionAssert.AreEqual(new[] { 1, 2 }, world.CrewPools.Keys.ToArray());
-        Assert.AreEqual(99999, world.CrewPools[2].Cap);
+        world.CrewPools.Keys.ToArray().Should().Equal(new[] { 1, 2 });
+        world.CrewPools[2].Cap.Should().Be(99999);
         world.Step(1);
-        Assert.AreEqual(0, world.CrewPools[1].Crew);
+        world.CrewPools[1].Crew.Should().Be(0);
     }
 
     [TestMethod]
@@ -155,10 +158,10 @@ public class AutoAssimilatorTests
         var world = World(8, borg, ship);
         world.SpecialWeapon(borg.Object, 3, ship.Object);
         world.Step(4);
-        Assert.AreEqual(100, Crew(world, borg), 1e-6);
-        Assert.AreEqual(20, Crew(world, ship), 1e-6);
-        Assert.AreEqual(8, world.CrewPools[1].Crew, 1e-6);
-        Assert.AreEqual(0, world.CrewPools[2].Crew, 1e-6);
+        Crew(world, borg).Should().BeApproximately(100, 1e-6);
+        Crew(world, ship).Should().BeApproximately(20, 1e-6);
+        world.CrewPools[1].Crew.Should().BeApproximately(8, 1e-6);
+        world.CrewPools[2].Crew.Should().BeApproximately(0, 1e-6);
     }
 
     [TestMethod]
@@ -169,9 +172,11 @@ public class AutoAssimilatorTests
         var world = World(borg, ship);
         world.SpecialWeapon(borg.Object, 3, ship.Object);
         world.Step(1);
-        Assert.AreEqual(100, Crew(world, borg), 1e-6);
-        Assert.AreEqual(3, world.CrewPools[1].Crew, 1e-6);
-        Assert.AreEqual(138, Crew(world, borg) + Crew(world, ship) + world.CrewPools.Values.Sum(p => p.Crew), 1e-6);
+        Crew(world, borg).Should().BeApproximately(100, 1e-6);
+        world.CrewPools[1].Crew.Should().BeApproximately(3, 1e-6);
+        (Crew(world, borg) + Crew(world, ship) + world.CrewPools.Values.Sum(p => p.Crew))
+            .Should()
+            .BeApproximately(138, 1e-6);
     }
 
     [TestMethod]
@@ -181,8 +186,8 @@ public class AutoAssimilatorTests
         var near = Ship("near", 2, 400);
         var far = Ship("far", 2, 401);
         var world = World(borg, near, far);
-        Assert.IsFalse(world.SpecialWeapon(borg.Object, 3, far.Object));
-        Assert.IsTrue(world.SpecialWeapon(borg.Object, 3, near.Object));
+        world.SpecialWeapon(borg.Object, 3, far.Object).Should().BeFalse();
+        world.SpecialWeapon(borg.Object, 3, near.Object).Should().BeTrue();
     }
 
     [TestMethod]
@@ -196,13 +201,13 @@ public class AutoAssimilatorTests
         world.Step(0.02);
         motion.Push(new Vector3(300, 0, 0));
         world.Step(0.02);
-        Assert.IsNotNull(world.State(borg.Object)!.SpecialOrder, "a gap of 400 is in range");
+        world.State(borg.Object)!.SpecialOrder.Should().NotBeNull("a gap of 400 is in range");
         motion.Push(new Vector3(1, 0, 0));
         world.Step(0.02);
-        Assert.IsNull(world.State(borg.Object)!.SpecialOrder);
+        world.State(borg.Object)!.SpecialOrder.Should().BeNull();
         var drained = Crew(world, ship);
         world.Step(1);
-        Assert.AreEqual(drained, Crew(world, ship), 1e-9);
+        Crew(world, ship).Should().BeApproximately(drained, 1e-9);
     }
 
     [TestMethod]
@@ -215,8 +220,8 @@ public class AutoAssimilatorTests
         world.Step(1);
         world.ChangeTeam(ship.Object, 1, "borg", Race);
         world.Step(1);
-        Assert.IsNull(world.State(borg.Object)!.SpecialOrder);
-        Assert.AreEqual(7, Crew(world, ship), 1e-6);
+        world.State(borg.Object)!.SpecialOrder.Should().BeNull();
+        Crew(world, ship).Should().BeApproximately(7, 1e-6);
     }
 
     [TestMethod]
@@ -237,10 +242,10 @@ public class AutoAssimilatorTests
             totals.Add((Crew(world, borg), Crew(world, ship), world.CrewPools[1].Crew));
         }
 
-        Assert.AreEqual(totals[0].Item1, totals[1].Item1, 1e-6);
-        Assert.AreEqual(totals[0].Item2, totals[1].Item2, 1e-6);
-        Assert.AreEqual(totals[0].Item3, totals[1].Item3, 1e-6);
-        Assert.AreEqual(150, totals[0].Item2, 1e-6);
+        totals[1].Item1.Should().BeApproximately(totals[0].Item1, 1e-6);
+        totals[1].Item2.Should().BeApproximately(totals[0].Item2, 1e-6);
+        totals[1].Item3.Should().BeApproximately(totals[0].Item3, 1e-6);
+        totals[0].Item2.Should().BeApproximately(150, 1e-6);
     }
 
     [TestMethod]
@@ -263,10 +268,10 @@ public class AutoAssimilatorTests
             () => 0,
             (_, _, pose) => pose.Position
         );
-        Assert.IsFalse(world.SpecialWeapon(borg.Object, 3, ship.Object));
-        Assert.AreEqual(1000, world.State(borg.Object)!.SpecialEnergy, 1e-6);
+        world.SpecialWeapon(borg.Object, 3, ship.Object).Should().BeFalse();
+        world.State(borg.Object)!.SpecialEnergy.Should().BeApproximately(1000, 1e-6);
         world.Step(1);
-        Assert.AreEqual(12, Crew(world, ship), 1e-6);
+        Crew(world, ship).Should().BeApproximately(12, 1e-6);
     }
 
     [TestMethod]
@@ -284,15 +289,17 @@ public class AutoAssimilatorTests
             pools: () => world.CrewPools
         );
         var lines = play.Dump().Split('\n');
-        CollectionAssert.AreEqual(
-            new[] { "pool team=1 crew=5.00/30.00", "pool team=2 crew=0.00/30.00", "debris=0" },
-            lines.Skip(2).Take(3).ToArray()
-        );
-        Assert.IsNull(
-            play.Expect(PlayScript.Parse("expect borg pool >= 4.9", "x.play").Steps.Cast<ExpectStep>().Single())
-        );
-        Assert.IsNotNull(
-            play.Expect(PlayScript.Parse("expect borg pool > 5.1", "x.play").Steps.Cast<ExpectStep>().Single())
-        );
+        lines
+            .Skip(2)
+            .Take(3)
+            .ToArray()
+            .Should()
+            .Equal(new[] { "pool team=1 crew=5.00/30.00", "pool team=2 crew=0.00/30.00", "debris=0" });
+        play.Expect(PlayScript.Parse("expect borg pool >= 4.9", "x.play").Steps.Cast<ExpectStep>().Single())
+            .Should()
+            .BeNull();
+        play.Expect(PlayScript.Parse("expect borg pool > 5.1", "x.play").Steps.Cast<ExpectStep>().Single())
+            .Should()
+            .NotBeNull();
     }
 }

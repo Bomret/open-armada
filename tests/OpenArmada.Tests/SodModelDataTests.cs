@@ -1,4 +1,5 @@
 using System.Linq;
+using AwesomeAssertions;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using OpenArmada.Formats;
 using static OpenArmada.Tests.SodBytes;
@@ -15,8 +16,8 @@ public class SodModelDataTests
             new SodBytes(1.6f).TextureMaterials(("fx", "fxtex", 0.25f, 5, 6, 2)).Lighting().Nodes().End()
         );
         var t = sod.TextureMaterials.Single();
-        Assert.AreEqual(0.25f, t.Transparency);
-        Assert.AreEqual((5, 6, 2), (t.SrcBlend, t.DstBlend, t.Filter));
+        t.Transparency.Should().Be(0.25f);
+        (t.SrcBlend, t.DstBlend, t.Filter).Should().Be(((byte)5, (byte)6, (byte)2));
     }
 
     [TestMethod]
@@ -24,14 +25,14 @@ public class SodModelDataTests
     {
         // Versions up to 1.4 store model + 1 (Armada.exe 0x59bd80); the installed files hold 1 to 3 there.
         var old = Sod.Read(new SodBytes(1.4f).TextureMaterials().Lighting(("a", 1f, 3), ("b", 1f, 1)).Nodes().End());
-        CollectionAssert.AreEqual(new byte[] { 2, 0 }, old.LightingMaterials.Select(m => m.Model).ToArray());
+        old.LightingMaterials.Select(m => m.Model).ToArray().Should().Equal(new byte[] { 2, 0 });
     }
 
     [TestMethod]
     public void LightingModelByteOfV15IsTheModel()
     {
         var sod = Sod.Read(new SodBytes(1.5f).TextureMaterials().Lighting(("a", 1f, 2)).Nodes().End());
-        Assert.AreEqual(2, sod.LightingMaterials.Single().Model);
+        sod.LightingMaterials.Single().Model.Should().Be(2);
     }
 
     [TestMethod]
@@ -47,16 +48,16 @@ public class SodModelDataTests
                 )
                 .End()
         );
-        Assert.AreEqual(2, sod.Problems.Count);
-        Assert.IsTrue(sod.Problems.Any(p => p.Contains("'a'") && p.Contains("cycle")));
-        Assert.IsTrue(sod.Problems.Any(p => p.Contains("'b'") && p.Contains("cycle")));
+        sod.Problems.Count.Should().Be(2);
+        sod.Problems.Any(p => p.Contains("'a'") && p.Contains("cycle")).Should().BeTrue();
+        sod.Problems.Any(p => p.Contains("'b'") && p.Contains("cycle")).Should().BeTrue();
     }
 
     [TestMethod]
     public void NodeNamingItselfAsParentIsReported()
     {
         var sod = Sod.Read(new SodBytes(1.8f).Lighting().Nodes(new NodeSpec { Name = "a", Parent = "a" }).End());
-        StringAssert.Contains(sod.Problems.Single(), "'a'");
+        sod.Problems.Single().Should().Contain("'a'");
     }
 
     [TestMethod]
@@ -76,8 +77,8 @@ public class SodModelDataTests
                 )
                 .End()
         );
-        StringAssert.Contains(sod.Problems.Single(), "hull");
-        StringAssert.Contains(sod.Problems.Single(), "vertex 9");
+        sod.Problems.Single().Should().Contain("hull");
+        sod.Problems.Single().Should().Contain("vertex 9");
     }
 
     [TestMethod]
@@ -97,7 +98,7 @@ public class SodModelDataTests
                 )
                 .End()
         );
-        StringAssert.Contains(sod.Problems.Single(), "texture coordinate 7");
+        sod.Problems.Single().Should().Contain("texture coordinate 7");
     }
 
     [TestMethod]
@@ -109,8 +110,8 @@ public class SodModelDataTests
                 .Nodes(new NodeSpec { Name = "root", Parent = "" }, new NodeSpec { Name = "wing", Parent = "nowhere" })
                 .End()
         );
-        StringAssert.Contains(sod.Problems.Single(), "'wing'");
-        StringAssert.Contains(sod.Problems.Single(), "'nowhere'");
+        sod.Problems.Single().Should().Contain("'wing'");
+        sod.Problems.Single().Should().Contain("'nowhere'");
     }
 
     [TestMethod]
@@ -130,7 +131,7 @@ public class SodModelDataTests
                 )
                 .End()
         );
-        Assert.AreEqual(0, sod.Problems.Count);
+        sod.Problems.Count.Should().Be(0);
     }
 
     [TestMethod]
@@ -143,7 +144,10 @@ public class SodModelDataTests
         // Cut inside a value, and inside the last name.
         foreach (var cut in new[] { 20, whole.Length - 2 })
         {
-            Assert.ThrowsExactly<System.IO.InvalidDataException>(() => Sod.Read(whole[..cut]));
+            FluentActions
+                .Invoking(() => Sod.Read(whole[..cut]))
+                .Should()
+                .ThrowExactly<System.IO.InvalidDataException>();
         }
     }
 
@@ -167,6 +171,6 @@ public class SodModelDataTests
                 )
                 .End()
         );
-        Assert.AreEqual(culled, sod.Nodes.Single().Mesh!.BackfaceCull);
+        sod.Nodes.Single().Mesh!.BackfaceCull.Should().Be(culled);
     }
 }

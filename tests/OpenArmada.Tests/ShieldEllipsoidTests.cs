@@ -1,6 +1,7 @@
 using System;
 using System.Linq;
 using System.Numerics;
+using AwesomeAssertions;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using OpenArmada.Formats;
 using OpenArmada.Sandbox;
@@ -69,9 +70,9 @@ public class ShieldEllipsoidTests
 
     static void AreClose(Vector3 expected, Vector3 actual)
     {
-        Assert.AreEqual(expected.X, actual.X, 1e-4, $"x of {actual}");
-        Assert.AreEqual(expected.Y, actual.Y, 1e-4, $"y of {actual}");
-        Assert.AreEqual(expected.Z, actual.Z, 1e-4, $"z of {actual}");
+        actual.X.Should().BeApproximately(expected.X, 1e-4f, $"x of {actual}");
+        actual.Y.Should().BeApproximately(expected.Y, 1e-4f, $"y of {actual}");
+        actual.Z.Should().BeApproximately(expected.Z, 1e-4f, $"z of {actual}");
     }
 
     [TestMethod]
@@ -85,7 +86,7 @@ public class ShieldEllipsoidTests
         var first = new Vector3(2, 1, 4) * MathF.Sqrt(3);
         var k = 0.5f / first.Z + 1;
         AreClose(first * k, e.Radii);
-        Assert.AreEqual(first.Z + 0.5f, e.Radii.Z, 1e-4);
+        e.Radii.Z.Should().BeApproximately(first.Z + 0.5f, 1e-4f);
         AreClose(Vector3.Zero, e.Center);
     }
 
@@ -162,8 +163,8 @@ public class ShieldEllipsoidTests
             Line("yellowconst_1", 9, 9, true),
         };
 
-        Assert.AreSame(lines[0], ShieldEllipsoid.SpriteNodeOf("yellowconst_1_2", lines));
-        Assert.IsNull(ShieldEllipsoid.SpriteNodeOf("greenconst", lines));
+        ShieldEllipsoid.SpriteNodeOf("yellowconst_1_2", lines).Should().BeSameAs(lines[0]);
+        ShieldEllipsoid.SpriteNodeOf("greenconst", lines).Should().BeNull();
     }
 
     [TestMethod]
@@ -185,7 +186,7 @@ public class ShieldEllipsoidTests
         // one billboard: its corners make a box of half extents (1, 1, 0), which the game divides by zero
         var model = Model(Sprite("redstrobe", Identity));
 
-        Assert.IsNull(ShieldEllipsoid.Of(model, [Line("redstrobe", 1, 1, billboard: true)], 0.5f));
+        ShieldEllipsoid.Of(model, [Line("redstrobe", 1, 1, billboard: true)], 0.5f).Should().BeNull();
     }
 
     [TestMethod]
@@ -205,6 +206,6 @@ public class ShieldEllipsoidTests
         );
 
         // centre (0, 0, 1); the ring is √17 away
-        Assert.AreEqual(MathF.Sqrt(17), ShieldEllipsoid.BoundingRadius(model, []), 1e-4);
+        ShieldEllipsoid.BoundingRadius(model, []).Should().BeApproximately(MathF.Sqrt(17), 1e-4f);
     }
 }

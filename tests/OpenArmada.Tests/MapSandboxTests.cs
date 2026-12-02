@@ -2,6 +2,7 @@ using System;
 using System.Linq;
 using System.Numerics;
 using System.Text;
+using AwesomeAssertions;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using OpenArmada.Diagnostics;
 using OpenArmada.Sandbox;
@@ -44,30 +45,30 @@ public class MapSandboxTests
     public void ASpellingOfTheMapOpensItsPlan(string spelling)
     {
         var sandbox = MapSandbox.Open(Install(), spelling, NoProblems);
-        Assert.IsNull(sandbox.Problem);
-        Assert.AreEqual(1, sandbox.Plan!.Objects.Count);
+        sandbox.Problem.Should().BeNull();
+        sandbox.Plan!.Objects.Count.Should().Be(1);
     }
 
     [TestMethod]
     public void AMissingInstallIsAProblemNamingIt()
     {
         var sandbox = MapSandbox.Open("/no/such/install", "2duel", NoProblems);
-        StringAssert.Contains(sandbox.Problem, "/no/such/install");
-        Assert.IsNull(sandbox.Plan);
+        sandbox.Problem.Should().Contain("/no/such/install");
+        sandbox.Plan.Should().BeNull();
     }
 
     [TestMethod]
     public void NoInstallGivenIsAProblem()
     {
-        StringAssert.Contains(MapSandbox.Open(null, "2duel", NoProblems).Problem, "--game");
+        MapSandbox.Open(null, "2duel", NoProblems).Problem.Should().Contain("--game");
     }
 
     [TestMethod]
     public void ACommandLineProblemIsShownInPlaceOfTheScene()
     {
         var sandbox = MapSandbox.Open(Install(), null, new[] { "--map needs a value" });
-        StringAssert.Contains(sandbox.Problem, "--map needs a value");
-        Assert.IsNull(sandbox.Plan);
+        sandbox.Problem.Should().Contain("--map needs a value");
+        sandbox.Plan.Should().BeNull();
     }
 
     [TestMethod]
@@ -75,9 +76,9 @@ public class MapSandboxTests
     {
         using var log = new CapturedLog();
         var sandbox = MapSandbox.Open(Install(), "nope", NoProblems);
-        var line = Assert.ContainsSingle(log.Lines);
-        StringAssert.Contains(line, " ERROR sandbox: ");
-        StringAssert.EndsWith(line, sandbox.Problem!);
+        var line = log.Lines.Should().ContainSingle().Which;
+        line.Should().Contain(" ERROR sandbox: ");
+        line.Should().EndWith(sandbox.Problem!);
     }
 
     [TestMethod]
@@ -85,9 +86,9 @@ public class MapSandboxTests
     {
         using var log = new CapturedLog();
         MapSandbox.Open(Install(), null, new[] { "--map needs a value" });
-        var line = Assert.ContainsSingle(log.Lines);
-        StringAssert.Contains(line, " ERROR sandbox: ");
-        Assert.DoesNotContain("--map needs a value", line);
+        var line = log.Lines.Should().ContainSingle().Which;
+        line.Should().Contain(" ERROR sandbox: ");
+        line.Should().NotContain("--map needs a value");
     }
 
     [TestMethod]
@@ -96,8 +97,8 @@ public class MapSandboxTests
         var sandbox = MapSandbox.Open(Install(), "2duel", NoProblems);
         using var log = new CapturedLog();
         sandbox.LogOpened(units: 1);
-        var line = Assert.ContainsSingle(log.Lines);
-        StringAssert.EndsWith(line, " INFO sandbox: map opened: bzn/2duel.bzn, 1 objects, 1 units");
+        var line = log.Lines.Should().ContainSingle().Which;
+        line.Should().EndWith(" INFO sandbox: map opened: bzn/2duel.bzn, 1 objects, 1 units");
     }
 
     [TestMethod]
@@ -105,10 +106,10 @@ public class MapSandboxTests
     {
         using var log = new CapturedLog();
         var text = MapSandbox.LogUnreadableModel("fdreadnought", "bad magic");
-        var line = Assert.ContainsSingle(log.Lines);
-        StringAssert.EndsWith(line, " ERROR sandbox: " + text);
-        StringAssert.Contains(text, "fdreadnought");
-        StringAssert.Contains(text, "bad magic");
+        var line = log.Lines.Should().ContainSingle().Which;
+        line.Should().EndWith(" ERROR sandbox: " + text);
+        text.Should().Contain("fdreadnought");
+        text.Should().Contain("bad magic");
     }
 
     [TestMethod]
@@ -116,11 +117,8 @@ public class MapSandboxTests
     {
         using var log = new CapturedLog();
         ViewerLog.Screenshot(Area.Sandbox, "shot.png", null);
-        var line = Assert.ContainsSingle(log.Lines);
-        StringAssert.EndsWith(
-            line,
-            " INFO sandbox: screenshot saved: " + Log.Quote(System.IO.Path.GetFullPath("shot.png"))
-        );
+        var line = log.Lines.Should().ContainSingle().Which;
+        line.Should().EndWith(" INFO sandbox: screenshot saved: " + Log.Quote(System.IO.Path.GetFullPath("shot.png")));
     }
 
     [TestMethod]
@@ -128,25 +126,25 @@ public class MapSandboxTests
     {
         using var log = new CapturedLog();
         ViewerLog.Screenshot(Area.Sandbox, "shot.png", "ERR_FILE_CANT_WRITE");
-        var line = Assert.ContainsSingle(log.Lines);
-        StringAssert.Contains(line, " ERROR sandbox: ");
-        StringAssert.Contains(line, Log.Quote(System.IO.Path.GetFullPath("shot.png")));
-        StringAssert.Contains(line, "ERR_FILE_CANT_WRITE");
+        var line = log.Lines.Should().ContainSingle().Which;
+        line.Should().Contain(" ERROR sandbox: ");
+        line.Should().Contain(Log.Quote(System.IO.Path.GetFullPath("shot.png")));
+        line.Should().Contain("ERR_FILE_CANT_WRITE");
     }
 
     [TestMethod]
     public void AnUnknownMapIsAProblemNamingIt()
     {
-        StringAssert.Contains(MapSandbox.Open(Install(), "nope", NoProblems).Problem, "'nope'");
+        MapSandbox.Open(Install(), "nope", NoProblems).Problem.Should().Contain("'nope'");
     }
 
     [TestMethod]
     public void ACorruptMapIsAProblemNamingItAndItsReason()
     {
         var sandbox = MapSandbox.Open(Install(content: "not a map\r\n"), "2duel", NoProblems);
-        StringAssert.Contains(sandbox.Problem, "2duel");
-        StringAssert.Contains(sandbox.Problem, "not a BZN map");
-        Assert.IsNull(sandbox.Plan);
+        sandbox.Problem.Should().Contain("2duel");
+        sandbox.Problem.Should().Contain("not a BZN map");
+        sandbox.Plan.Should().BeNull();
     }
 
     string LayoutFile(string objects, string top = "")
@@ -167,12 +165,12 @@ public class MapSandboxTests
     {
         var path = LayoutFile(Battleship + ", " + Battleship);
         var sandbox = MapSandbox.OpenLayout(Install(), path, NoProblems);
-        Assert.IsNull(sandbox.Problem);
-        Assert.AreEqual(path, sandbox.Name);
-        Assert.AreEqual(2, sandbox.Plan!.Objects.Count);
-        Assert.IsTrue(sandbox.Plan.Objects.All(o => o.Class == "fbattle" && o.Team == 1));
-        Assert.AreEqual(new Vector3(1, 2, -3), sandbox.Plan.Objects[0].Position);
-        Assert.AreEqual(0, sandbox.Plan.Reports.Count);
+        sandbox.Problem.Should().BeNull();
+        sandbox.Name.Should().Be(path);
+        sandbox.Plan!.Objects.Count.Should().Be(2);
+        sandbox.Plan.Objects.All(o => o.Class == "fbattle" && o.Team == 1).Should().BeTrue();
+        sandbox.Plan.Objects[0].Position.Should().Be(new Vector3(1, 2, -3));
+        sandbox.Plan.Reports.Count.Should().Be(0);
     }
 
     [TestMethod]
@@ -180,8 +178,8 @@ public class MapSandboxTests
     {
         var path = LayoutFile("""{ "class": "fbattle", "team": 9, "position": [0, 0, 0] }""");
         var sandbox = MapSandbox.OpenLayout(null, path, NoProblems);
-        Assert.AreEqual($"layout '{path}': objects[0].team: team 9 is outside 0..8", sandbox.Problem);
-        Assert.IsNull(sandbox.Plan);
+        sandbox.Problem.Should().Be($"layout '{path}': objects[0].team: team 9 is outside 0..8");
+        sandbox.Plan.Should().BeNull();
     }
 
     [TestMethod]
@@ -189,18 +187,18 @@ public class MapSandboxTests
     {
         using var log = new CapturedLog();
         var sandbox = MapSandbox.OpenLayout(Install(), "/no/such/layout.jsonc", NoProblems);
-        StringAssert.StartsWith(sandbox.Problem, "layout '/no/such/layout.jsonc': cannot be read: ");
-        Assert.IsNull(sandbox.Plan);
-        var line = Assert.ContainsSingle(log.Lines);
-        StringAssert.EndsWith(line, " ERROR sandbox: " + sandbox.Problem);
+        sandbox.Problem.Should().StartWith("layout '/no/such/layout.jsonc': cannot be read: ");
+        sandbox.Plan.Should().BeNull();
+        var line = log.Lines.Should().ContainSingle().Which;
+        line.Should().EndWith(" ERROR sandbox: " + sandbox.Problem);
     }
 
     [TestMethod]
     public void ALayoutCommandLineProblemIsShownInPlaceOfTheScene()
     {
         var sandbox = MapSandbox.OpenLayout(Install(), null, new[] { "--layout needs a value" });
-        StringAssert.Contains(sandbox.Problem, "--layout needs a value");
-        Assert.IsNull(sandbox.Plan);
+        sandbox.Problem.Should().Contain("--layout needs a value");
+        sandbox.Plan.Should().BeNull();
     }
 
     [TestMethod]
@@ -208,8 +206,8 @@ public class MapSandboxTests
     {
         var path = LayoutFile(Battleship + """, { "class": "nosuch", "team": 2, "position": [0, 0, 0] }""");
         var plan = MapSandbox.OpenLayout(Install(), path, NoProblems).Plan!;
-        Assert.AreEqual(1, plan.Objects.Count);
-        StringAssert.Contains(Assert.ContainsSingle(plan.Reports).Text, "nosuch");
+        plan.Objects.Count.Should().Be(1);
+        plan.Reports.Should().ContainSingle().Which.Text.Should().Contain("nosuch");
     }
 
     [TestMethod]
@@ -217,15 +215,15 @@ public class MapSandboxTests
     {
         var path = LayoutFile("""{ "class": "fbattle", "team": 1, "position": [500, 0, -50] }""");
         var plan = MapSandbox.OpenLayout(Install(), path, NoProblems).Plan!;
-        Assert.AreEqual(new Vector3(500, 0, 50), Assert.ContainsSingle(plan.Objects).Position);
+        plan.Objects.Should().ContainSingle().Which.Position.Should().Be(new Vector3(500, 0, 50));
     }
 
     [TestMethod]
     public void AnEmptyObjectListOpensAnEmptyScene()
     {
         var sandbox = MapSandbox.OpenLayout(Install(), LayoutFile(""), NoProblems);
-        Assert.IsNull(sandbox.Problem);
-        Assert.AreEqual(0, sandbox.Plan!.Objects.Count);
+        sandbox.Problem.Should().BeNull();
+        sandbox.Plan!.Objects.Count.Should().Be(0);
     }
 
     [TestMethod]
@@ -236,12 +234,11 @@ public class MapSandboxTests
                 + """, { "class": "fbattle", "team": 1, "position": [0, 0, 0], "right": [0, 0, -1], "up": [0, 1, 0], "front": [1, 0, 0] }"""
         );
         var objects = MapSandbox.OpenLayout(Install(), path, NoProblems).Plan!.Objects;
-        Assert.AreEqual(
-            (Vector3.UnitX, Vector3.UnitY, Vector3.UnitZ),
-            (objects[0].AxisX, objects[0].AxisY, objects[0].AxisZ)
-        );
-        Assert.AreEqual(new Vector3(0, 0, 1), objects[1].AxisX);
-        Assert.AreEqual(new Vector3(-1, 0, 0), objects[1].AxisZ);
+        ((objects[0].AxisX, objects[0].AxisY, objects[0].AxisZ))
+            .Should()
+            .Be((Vector3.UnitX, Vector3.UnitY, Vector3.UnitZ));
+        objects[1].AxisX.Should().Be(new Vector3(0, 0, 1));
+        objects[1].AxisZ.Should().Be(new Vector3(-1, 0, 0));
     }
 
     [TestMethod]
@@ -249,8 +246,8 @@ public class MapSandboxTests
     {
         var path = LayoutFile("""{ "class": "fbattle", "team": 1, "position": [0, 0, 0], "right": [1, 0, 0] }""");
         var sandbox = MapSandbox.OpenLayout(Install(), path, NoProblems);
-        StringAssert.Contains(sandbox.Problem, "objects[0]: gives right but not up, front");
-        Assert.IsNull(sandbox.Plan);
+        sandbox.Problem.Should().Contain("objects[0]: gives right but not up, front");
+        sandbox.Plan.Should().BeNull();
     }
 
     [TestMethod]
@@ -260,8 +257,8 @@ public class MapSandboxTests
             Battleship + """, { "class": "fbattle", "team": 1, "position": [0, 0, 0], "label": "flagship" }"""
         );
         var objects = MapSandbox.OpenLayout(Install(), path, NoProblems).Plan!.Objects;
-        Assert.AreEqual("fbattle", objects[0].Label);
-        Assert.AreEqual("flagship", objects[1].Label);
+        objects[0].Label.Should().Be("fbattle");
+        objects[1].Label.Should().Be("flagship");
     }
 
     [TestMethod]
@@ -271,16 +268,15 @@ public class MapSandboxTests
     public void ABackgroundWithOrWithoutSodOpensTheSameModel(string background)
     {
         var path = LayoutFile(Battleship, $$""" "background": "{{background}}", """);
-        Assert.AreEqual(
-            "fdreadnought",
-            MapSandbox.OpenLayout(Install(), path, NoProblems).Plan!.Background?.ToLowerInvariant()
-        );
+        (MapSandbox.OpenLayout(Install(), path, NoProblems).Plan!.Background?.ToLowerInvariant())
+            .Should()
+            .Be("fdreadnought");
     }
 
     [TestMethod]
     public void ALeftOutBackgroundGivesNoBackground()
     {
-        Assert.IsNull(MapSandbox.OpenLayout(Install(), LayoutFile(Battleship), NoProblems).Plan!.Background);
+        MapSandbox.OpenLayout(Install(), LayoutFile(Battleship), NoProblems).Plan!.Background.Should().BeNull();
     }
 
     [TestMethod]
@@ -290,8 +286,8 @@ public class MapSandboxTests
         var plan = MapSandbox
             .OpenLayout(Install(), LayoutFile(Battleship + ", " + two, """ "teamColors": { "2": 5 }, """), NoProblems)
             .Plan!;
-        Assert.AreEqual(1, plan.Objects[0].Slot);
-        Assert.AreEqual(5, plan.Objects[1].Slot);
+        plan.Objects[0].Slot.Should().Be(1);
+        plan.Objects[1].Slot.Should().Be(5);
     }
 
     [TestMethod]
@@ -302,9 +298,9 @@ public class MapSandboxTests
             LayoutFile(Battleship, """ "ambient": [0.1, 0.2, 0.3], """),
             NoProblems
         );
-        Assert.AreEqual(new Vector3(0.1f, 0.2f, 0.3f), given.Plan!.Ambient);
+        given.Plan!.Ambient.Should().Be(new Vector3(0.1f, 0.2f, 0.3f));
         var left = MapSandbox.OpenLayout(Install(), LayoutFile(Battleship), NoProblems);
-        Assert.AreEqual(new Vector3(0.35f, 0.35f, 0.4f), left.Plan!.Ambient);
+        left.Plan!.Ambient.Should().Be(new Vector3(0.35f, 0.35f, 0.4f));
     }
 
     [TestMethod]
@@ -313,11 +309,11 @@ public class MapSandboxTests
         var path = LayoutFile(Battleship);
         using var log = new CapturedLog();
         var sandbox = MapSandbox.OpenLayout("/no/such/install", path, NoProblems);
-        StringAssert.Contains(sandbox.Problem, "/no/such/install");
-        Assert.IsNull(sandbox.Files);
-        Assert.IsNull(sandbox.Plan);
-        var line = Assert.ContainsSingle(log.Lines);
-        StringAssert.EndsWith(line, " ERROR sandbox: " + sandbox.Problem);
+        sandbox.Problem.Should().Contain("/no/such/install");
+        sandbox.Files.Should().BeNull();
+        sandbox.Plan.Should().BeNull();
+        var line = log.Lines.Should().ContainSingle().Which;
+        line.Should().EndWith(" ERROR sandbox: " + sandbox.Problem);
     }
 
     [TestMethod]
@@ -326,11 +322,11 @@ public class MapSandboxTests
         var path = LayoutFile("""{ "class": "fbattle", "team": 9, "position": [0, 0, 0] }""");
         using var log = new CapturedLog();
         var sandbox = MapSandbox.OpenLayout("/no/such/install", path, NoProblems);
-        Assert.AreEqual($"layout '{path}': objects[0].team: team 9 is outside 0..8", sandbox.Problem);
-        Assert.IsNull(sandbox.Files);
-        Assert.IsNull(sandbox.Plan);
-        var line = Assert.ContainsSingle(log.Lines);
-        Assert.DoesNotContain("/no/such/install", line);
+        sandbox.Problem.Should().Be($"layout '{path}': objects[0].team: team 9 is outside 0..8");
+        sandbox.Files.Should().BeNull();
+        sandbox.Plan.Should().BeNull();
+        var line = log.Lines.Should().ContainSingle().Which;
+        line.Should().NotContain("/no/such/install");
     }
 
     [TestMethod]
@@ -351,9 +347,9 @@ public class MapSandboxTests
             ("RTS_CFG.h", "#define CANNOT_PATH_INTO_COST 1e400")
         );
         var sandbox = MapSandbox.Open(install, "2duel", NoProblems);
-        Assert.IsNull(sandbox.Problem);
-        Assert.AreEqual(199f, sandbox.Plan!.Nebulae.Single().PathingCost);
-        StringAssert.Contains(Assert.ContainsSingle(sandbox.Plan.Reports).Cause, "no finite number");
+        sandbox.Problem.Should().BeNull();
+        sandbox.Plan!.Nebulae.Single().PathingCost.Should().Be(199f);
+        sandbox.Plan.Reports.Should().ContainSingle().Which.Cause.Should().Contain("no finite number");
     }
 
     // The combat reports the map sandbox shows are CombatPlan.Reports of the plan MapSandbox.Open returns.
@@ -383,9 +379,9 @@ public class MapSandboxTests
             units,
             MovePlan.Build(sandbox.Plan!, units, sandbox.Files!)
         );
-        Assert.AreEqual(
-            "game constant TRANSPORTER_MAX is no whole number in range, stand-in 5 used",
-            combat.Reports.Single(g => g.Cause.Contains("TRANSPORTER_MAX")).Cause
-        );
+        combat
+            .Reports.Single(g => g.Cause.Contains("TRANSPORTER_MAX"))
+            .Cause.Should()
+            .Be("game constant TRANSPORTER_MAX is no whole number in range, stand-in 5 used");
     }
 }

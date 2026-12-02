@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text.RegularExpressions;
+using AwesomeAssertions;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
 namespace OpenArmada.Tests;
@@ -69,7 +70,7 @@ public class EngineLoggingTests
         var dir = new DirectoryInfo(AppContext.BaseDirectory);
         while (dir != null && !File.Exists(Path.Combine(dir.FullName, "OpenArmada.csproj")))
             dir = dir.Parent;
-        Assert.IsNotNull(dir, "OpenArmada.csproj not found above the test binaries");
+        dir.Should().NotBeNull("OpenArmada.csproj not found above the test binaries");
         return Path.Combine(dir.FullName, "src");
     }
 
@@ -83,15 +84,15 @@ public class EngineLoggingTests
                 EngineLogScan.Violations(Path.GetRelativePath(root, file).Replace('\\', '/'), File.ReadAllText(file))
             )
             .ToList();
-        Assert.AreEqual(0, violations.Count, string.Join("\n", violations));
+        violations.Count.Should().Be(0, string.Join("\n", violations));
     }
 
     [TestMethod]
     public void GodotPrintOutsideTheSinkIsNamed()
     {
         var found = EngineLogScan.Violations("Sandbox/Foo.cs", "void F() { GD.Print(\"x\"); }");
-        Assert.AreEqual(1, found.Count);
-        StringAssert.Contains(found[0], "Sandbox/Foo.cs");
+        found.Count.Should().Be(1);
+        found[0].Should().Contain("Sandbox/Foo.cs");
     }
 
     [TestMethod]
@@ -119,7 +120,7 @@ public class EngineLoggingTests
     [DataRow("using D = System.Diagnostics.Trace;")]
     public void EverySpellingOfAnOutputCallIsCaught(string line)
     {
-        Assert.AreEqual(1, EngineLogScan.Violations("Viewer/Foo.cs", line).Count, line);
+        EngineLogScan.Violations("Viewer/Foo.cs", line).Count.Should().Be(1, line);
     }
 
     [TestMethod]
@@ -127,17 +128,14 @@ public class EngineLoggingTests
     [DataRow("Assets/AssetCheck.cs")]
     public void TheSinksAreAllowedOnlyOnTheirOwnLine(string path)
     {
-        Assert.AreEqual(
-            0,
-            EngineLogScan.Violations("Diagnostics/Log.cs", "_sink = value ?? Console.Out.WriteLine;").Count
-        );
-        Assert.AreEqual(
-            0,
-            EngineLogScan.Violations("Viewer/AssetBrowserView.cs", "        Log.Sink = line => GD.Print(line);").Count
-        );
-        Assert.AreEqual(1, EngineLogScan.Violations(path, "_sink = value ?? Console.Out.WriteLine;").Count);
-        Assert.AreEqual(1, EngineLogScan.Violations(path, "Log.Sink = line => GD.Print(line);").Count);
-        Assert.AreEqual(1, EngineLogScan.Violations("Viewer/AssetBrowserView.cs", "GD.Print(x);").Count);
+        EngineLogScan.Violations("Diagnostics/Log.cs", "_sink = value ?? Console.Out.WriteLine;").Count.Should().Be(0);
+        EngineLogScan
+            .Violations("Viewer/AssetBrowserView.cs", "        Log.Sink = line => GD.Print(line);")
+            .Count.Should()
+            .Be(0);
+        EngineLogScan.Violations(path, "_sink = value ?? Console.Out.WriteLine;").Count.Should().Be(1);
+        EngineLogScan.Violations(path, "Log.Sink = line => GD.Print(line);").Count.Should().Be(1);
+        EngineLogScan.Violations("Viewer/AssetBrowserView.cs", "GD.Print(x);").Count.Should().Be(1);
     }
 
     [TestMethod]
@@ -145,8 +143,8 @@ public class EngineLoggingTests
     [DataRow("Viewer/AssetBrowserView.cs", "Log.Sink = line => GD.Print(line);")]
     public void ASinkLineIsAllowedOnceAFile(string path, string line)
     {
-        Assert.AreEqual(0, EngineLogScan.Violations(path, line).Count);
-        Assert.AreEqual(1, EngineLogScan.Violations(path, line + "\n    " + line).Count);
+        EngineLogScan.Violations(path, line).Count.Should().Be(0);
+        EngineLogScan.Violations(path, line + "\n    " + line).Count.Should().Be(1);
     }
 
     [TestMethod]
@@ -163,19 +161,16 @@ public class EngineLoggingTests
     public void LogInAParserOrAnAssetKindIsNamed(string path, string text)
     {
         var found = EngineLogScan.Violations(path, text);
-        Assert.AreEqual(1, found.Count, text);
-        StringAssert.Contains(found[0], path);
+        found.Count.Should().Be(1, text);
+        found[0].Should().Contain(path);
     }
 
     [TestMethod]
     public void LogOutsideParsersAndKindsAndCommentsIsAllowed()
     {
-        Assert.AreEqual(0, EngineLogScan.Violations("Assets/AssetCheck.cs", "Log.Warn(Area.Check, \"x\");").Count);
-        Assert.AreEqual(0, EngineLogScan.Violations("Sandbox/Foo.cs", "Log.Info(Area.Sandbox, \"x\");").Count);
-        Assert.AreEqual(
-            0,
-            EngineLogScan.Violations("Formats/Odf.cs", "/// see <see cref=\"Log\"/> and GD.Print").Count
-        );
-        Assert.AreEqual(0, EngineLogScan.Violations("Formats/Odf.cs", "    // Log.Warn is not called here").Count);
+        EngineLogScan.Violations("Assets/AssetCheck.cs", "Log.Warn(Area.Check, \"x\");").Count.Should().Be(0);
+        EngineLogScan.Violations("Sandbox/Foo.cs", "Log.Info(Area.Sandbox, \"x\");").Count.Should().Be(0);
+        EngineLogScan.Violations("Formats/Odf.cs", "/// see <see cref=\"Log\"/> and GD.Print").Count.Should().Be(0);
+        EngineLogScan.Violations("Formats/Odf.cs", "    // Log.Warn is not called here").Count.Should().Be(0);
     }
 }

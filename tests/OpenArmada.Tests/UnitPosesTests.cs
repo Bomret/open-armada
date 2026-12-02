@@ -1,5 +1,6 @@
 using System;
 using System.Numerics;
+using AwesomeAssertions;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using OpenArmada.Sandbox;
 
@@ -29,7 +30,7 @@ public class UnitPosesTests
     {
         var ship = Placed("ship", 3);
         var poses = new UnitPoses(new[] { ship });
-        Assert.AreEqual(MoveGeometry.PlacedPose(ship), poses.Pose(ship));
+        poses.Pose(ship).Should().Be(MoveGeometry.PlacedPose(ship));
     }
 
     // A unit whose game axes are given (the game's right, up, front), placed in Godot's frame as SandboxPlan does.
@@ -46,7 +47,7 @@ public class UnitPosesTests
     {
         var level = Oriented(-Vector3.UnitZ, Vector3.UnitY, Vector3.UnitX); // yaw 90 degrees
         var pose = new UnitPoses([level]).Pose(level);
-        Assert.AreEqual((0f, MathF.PI / 2, 0f), (pose.Pitch, pose.Yaw, pose.Roll));
+        ((pose.Pitch, pose.Yaw, pose.Roll)).Should().Be((0f, MathF.PI / 2, 0f));
     }
 
     [TestMethod]
@@ -56,10 +57,10 @@ public class UnitPosesTests
         var pitched = Oriented(Vector3.UnitX, new Vector3(0, c, s), new Vector3(0, -s, c));
         var rolled = Oriented(new Vector3(c, s, 0), new Vector3(-s, c, 0), Vector3.UnitZ);
         var poses = new UnitPoses([pitched, rolled]);
-        Assert.AreEqual(0.3f, poses.Pose(pitched).Pitch, 1e-6);
-        Assert.AreEqual(0f, poses.Pose(pitched).Roll, 1e-6);
-        Assert.AreEqual(0.3f, poses.Pose(rolled).Roll, 1e-6);
-        Assert.AreEqual(0f, poses.Pose(rolled).Pitch, 1e-6);
+        poses.Pose(pitched).Pitch.Should().BeApproximately(0.3f, 1e-6f);
+        poses.Pose(pitched).Roll.Should().BeApproximately(0f, 1e-6f);
+        poses.Pose(rolled).Roll.Should().BeApproximately(0.3f, 1e-6f);
+        poses.Pose(rolled).Pitch.Should().BeApproximately(0f, 1e-6f);
     }
 
     [TestMethod]
@@ -68,8 +69,8 @@ public class UnitPosesTests
         var up = Oriented(Vector3.UnitX, -Vector3.UnitZ, Vector3.UnitY);
         var down = Oriented(Vector3.UnitX, Vector3.UnitZ, -Vector3.UnitY);
         var poses = new UnitPoses([up, down]);
-        Assert.AreEqual((-MathF.PI / 2, 0f, 0f), (poses.Pose(up).Pitch, poses.Pose(up).Yaw, poses.Pose(up).Roll));
-        Assert.AreEqual((MathF.PI / 2, 0f, 0f), (poses.Pose(down).Pitch, poses.Pose(down).Yaw, poses.Pose(down).Roll));
+        ((poses.Pose(up).Pitch, poses.Pose(up).Yaw, poses.Pose(up).Roll)).Should().Be((-MathF.PI / 2, 0f, 0f));
+        ((poses.Pose(down).Pitch, poses.Pose(down).Yaw, poses.Pose(down).Roll)).Should().Be((MathF.PI / 2, 0f, 0f));
     }
 
     [TestMethod]
@@ -79,14 +80,15 @@ public class UnitPosesTests
         var z = MathF.Sqrt(1 - 0.9995f * 0.9995f);
         var tilted = Oriented(Vector3.UnitX, new Vector3(0, z, -0.9995f), new Vector3(0, 0.9995f, z));
         var pose = new UnitPoses([tilted]).Pose(tilted);
-        Assert.AreEqual((-MathF.PI / 2, 0f, 0f), (pose.Pitch, pose.Yaw, pose.Roll));
+        ((pose.Pitch, pose.Yaw, pose.Roll)).Should().Be((-MathF.PI / 2, 0f, 0f));
     }
 
     [TestMethod]
     public void AnObjectThatIsNoUnitThrows() =>
-        Assert.ThrowsExactly<System.Collections.Generic.KeyNotFoundException>(() =>
-            new UnitPoses(Array.Empty<PlacedObject>()).Pose(Placed("x", 0))
-        );
+        FluentActions
+            .Invoking(() => new UnitPoses(Array.Empty<PlacedObject>()).Pose(Placed("x", 0)))
+            .Should()
+            .ThrowExactly<System.Collections.Generic.KeyNotFoundException>();
 
     // A map can stack two objects of the same values; each is its own unit.
     [TestMethod]
@@ -95,7 +97,7 @@ public class UnitPosesTests
         var (ship, twin) = (Placed("ship", 0), Placed("ship", 0));
         var poses = new UnitPoses(new[] { ship, twin });
         poses.Record(ship, Flown(ship));
-        Assert.AreEqual(MoveGeometry.PlacedPose(twin), poses.Pose(twin));
+        poses.Pose(twin).Should().Be(MoveGeometry.PlacedPose(twin));
     }
 
     // A ship that has flown for a second from the placed pose of `unit`, ordered ahead.
@@ -118,8 +120,8 @@ public class UnitPosesTests
         var ship = Placed("ship", 0);
         var poses = new UnitPoses(new[] { ship });
         var recorded = poses.Record(ship, Flown(ship));
-        Assert.AreEqual(recorded, poses.Pose(ship));
-        Assert.AreNotEqual(MoveGeometry.PlacedPose(ship), poses.Pose(ship));
+        poses.Pose(ship).Should().Be(recorded);
+        poses.Pose(ship).Should().NotBe(MoveGeometry.PlacedPose(ship));
     }
 
     [TestMethod]
@@ -129,6 +131,6 @@ public class UnitPosesTests
         var station = Placed("station", 50);
         var poses = new UnitPoses(new[] { ship, station });
         poses.Record(ship, Flown(ship));
-        Assert.AreEqual(MoveGeometry.PlacedPose(station), poses.Pose(station));
+        poses.Pose(station).Should().Be(MoveGeometry.PlacedPose(station));
     }
 }

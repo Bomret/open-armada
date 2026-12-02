@@ -1,4 +1,5 @@
 using System.Linq;
+using AwesomeAssertions;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using OpenArmada.Assets;
 using OpenArmada.Formats;
@@ -25,13 +26,10 @@ public class InterfaceKindTests
             ("CCA.cfg", "int x;")
         );
         var kind = new InterfaceConfigKind();
-        CollectionAssert.AreEquivalent(
-            new[] { "misc/gui_fed.cfg", "misc/gui_glob.cfg" },
-            kind.Enumerate(files).ToArray()
-        );
+        kind.Enumerate(files).ToArray().Should().BeEquivalentTo(new[] { "misc/gui_fed.cfg", "misc/gui_glob.cfg" });
         var cfg = (InterfaceConfig)kind.Load(files, "misc/gui_fed.cfg");
-        CollectionAssert.AreEqual(new[] { "a", "b" }, cfg.Entries.Select(e => e.Key).ToArray());
-        Assert.AreEqual("é", cfg.Entries[1].Values[0]); // Windows-1252 byte 0xE9
+        cfg.Entries.Select(e => e.Key).ToArray().Should().Equal(new[] { "a", "b" });
+        cfg.Entries[1].Values[0].Should().Be("é"); // Windows-1252 byte 0xE9
     }
 
     [TestMethod]
@@ -44,14 +42,14 @@ public class InterfaceKindTests
             ("addon/gui_fed.cfg", "#include \"gui_glob.cfg\"\na = 3\n")
         );
         var cfg = (InterfaceConfig)new InterfaceConfigKind().Load(files, "misc/gui_fed.cfg");
-        CollectionAssert.AreEqual(new[] { "2", "3" }, cfg.Entries.Select(e => e.Values[0]).ToArray());
+        cfg.Entries.Select(e => e.Values[0]).ToArray().Should().Equal(new[] { "2", "3" });
     }
 
     [TestMethod]
     public void InterfaceConfigurationCheckReturnsItsNotes()
     {
         var files = Install(("misc/gui_fed.cfg", "a = 1\njunk\n"));
-        StringAssert.StartsWith(new InterfaceConfigKind().Check(files, "misc/gui_fed.cfg").Single(), "gui_fed.cfg:2:");
+        new InterfaceConfigKind().Check(files, "misc/gui_fed.cfg").Single().Should().StartWith("gui_fed.cfg:2:");
     }
 
     [TestMethod]
@@ -63,15 +61,15 @@ public class InterfaceKindTests
             ("misc/x.map", "")
         );
         var kind = new KeyMapKind();
-        CollectionAssert.AreEquivalent(new[] { "label.map", "Input.map" }, kind.Enumerate(files).ToArray());
-        Assert.AreEqual("café", ((MapFile)kind.Load(files, "label.map")).Entries.Single().Value);
+        kind.Enumerate(files).ToArray().Should().BeEquivalentTo(new[] { "label.map", "Input.map" });
+        ((MapFile)kind.Load(files, "label.map")).Entries.Single().Value.Should().Be("café");
     }
 
     [TestMethod]
     public void MapCheckReturnsNotesWithTheFileName()
     {
         var files = Install(("label.map", "junk\n"));
-        StringAssert.StartsWith(new KeyMapKind().Check(files, "label.map").Single(), "label.map:1:");
+        new KeyMapKind().Check(files, "label.map").Single().Should().StartWith("label.map:1:");
     }
 
     [TestMethod]
@@ -79,22 +77,22 @@ public class InterfaceKindTests
     {
         var files = Install(("mshell.set", "fed1.bzn\n"), ("shell.set", "x"));
         var kind = new SettingsKind();
-        CollectionAssert.AreEquivalent(new[] { "mshell.set", "shell.set" }, kind.Enumerate(files).ToArray());
-        Assert.AreEqual(1, ((SettingsFile)kind.Load(files, "mshell.set")).Entries.Count);
+        kind.Enumerate(files).ToArray().Should().BeEquivalentTo(new[] { "mshell.set", "shell.set" });
+        ((SettingsFile)kind.Load(files, "mshell.set")).Entries.Count.Should().Be(1);
     }
 
     [TestMethod]
     public void FontsAreTheRootFntFilesInAnyCase()
     {
         var files = Install(("BZONE.FNT", ""), ("other.txt", ""));
-        CollectionAssert.AreEqual(new[] { "BZONE.FNT" }, new FontKind().Enumerate(files).ToArray());
+        new FontKind().Enumerate(files).ToArray().Should().Equal(new[] { "BZONE.FNT" });
     }
 
     [TestMethod]
     public void CursorsAreTheCurFilesOfTheCursorsFolder()
     {
         var files = Install(("cursors/cursor1.cur", ""), ("cursor_x.cur", ""));
-        CollectionAssert.AreEqual(new[] { "cursors/cursor1.cur" }, new CursorKind().Enumerate(files).ToArray());
+        new CursorKind().Enumerate(files).ToArray().Should().Equal(new[] { "cursors/cursor1.cur" });
     }
 
     [TestMethod]
@@ -113,7 +111,7 @@ public class InterfaceKindTests
             }
         )
         {
-            CollectionAssert.Contains(names, n);
+            names.Should().Contain(n);
         }
     }
 }

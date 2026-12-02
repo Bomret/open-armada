@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Numerics;
+using AwesomeAssertions;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using OpenArmada.Assets;
 using OpenArmada.Formats;
@@ -29,19 +30,19 @@ public class ModelCheckTests
     public void AnimationIsFoundByItsOwnName()
     {
         var a = ModelRules.FindAnimation(Install(("Sprites/t.spr", Flip)), "flip")!;
-        Assert.AreEqual(4, a.Count);
+        a.Count.Should().Be(4);
     }
 
     [TestMethod]
     public void AnimationIsFoundByTheNameOfASpriteThatPlaysIt()
     {
-        Assert.AreEqual("flip", ModelRules.FindAnimation(Install(("Sprites/t.spr", Flip)), "gate")!.Name);
+        ModelRules.FindAnimation(Install(("Sprites/t.spr", Flip)), "gate")!.Name.Should().Be("flip");
     }
 
     [TestMethod]
     public void UnknownAnimationIsNotFound()
     {
-        Assert.IsNull(ModelRules.FindAnimation(Install(("Sprites/t.spr", Flip)), "nothing"));
+        ModelRules.FindAnimation(Install(("Sprites/t.spr", Flip)), "nothing").Should().BeNull();
     }
 
     [TestMethod]
@@ -66,8 +67,8 @@ public class ModelCheckTests
             )
         );
         var notes = new ModelKind().Check(files, "m.sod");
-        StringAssert.Contains(notes.Single(), "'hull'");
-        StringAssert.Contains(notes.Single(), "'sparkly'");
+        notes.Single().Should().Contain("'hull'");
+        notes.Single().Should().Contain("'sparkly'");
     }
 
     [TestMethod]
@@ -91,7 +92,7 @@ public class ModelCheckTests
                 )
             )
         );
-        StringAssert.Contains(new ModelKind().Check(files, "m.sod").Single(), "'lit'");
+        new ModelKind().Check(files, "m.sod").Single().Should().Contain("'lit'");
     }
 
     [TestMethod]
@@ -115,8 +116,8 @@ public class ModelCheckTests
                 )
             )
         );
-        Assert.AreEqual(0, new ModelKind().Check(files, "m.sod").Count);
-        CollectionAssert.Contains(new ModelKind().Unresolved(files, "m.sod").ToArray(), "spin");
+        new ModelKind().Check(files, "m.sod").Count.Should().Be(0);
+        new ModelKind().Unresolved(files, "m.sod").ToArray().Should().Contain("spin");
     }
 
     // Two references give two identical lines; each missing animation removes its own one.
@@ -141,13 +142,14 @@ public class ModelCheckTests
                 )
             )
         );
-        Assert.AreEqual(
-            (0, 1),
+        (
             (
                 new ModelKind().Check(files, "m.sod").Count,
                 new ModelKind().Unresolved(files, "m.sod").Count(u => u == "spin")
             )
-        );
+        )
+            .Should()
+            .Be((0, 1));
     }
 
     [TestMethod]
@@ -172,7 +174,7 @@ public class ModelCheckTests
                 )
             )
         );
-        Assert.AreEqual(0, new ModelKind().Check(files, "m.sod").Count);
+        new ModelKind().Check(files, "m.sod").Count.Should().Be(0);
     }
 
     [TestMethod]
@@ -197,8 +199,8 @@ public class ModelCheckTests
             )
         );
         var note = new ModelKind().Check(files, "m.sod").Single();
-        StringAssert.Contains(note, "'hull'");
-        StringAssert.Contains(note, "type 7");
+        note.Should().Contain("'hull'");
+        note.Should().Contain("type 7");
     }
 
     [TestMethod]
@@ -227,8 +229,8 @@ public class ModelCheckTests
             )
         );
         var note = new ModelKind().Check(files, "m.sod").Single();
-        StringAssert.Contains(note, "'flip'");
-        StringAssert.Contains(note, "no frames");
+        note.Should().Contain("'flip'");
+        note.Should().Contain("no frames");
     }
 
     [TestMethod]
@@ -275,10 +277,10 @@ public class ModelCheckTests
             Path.GetDirectoryName(Path.GetDirectoryName(files.Find("bad.sod")!)!),
             new AssetKind[] { new ModelKind() }
         );
-        Assert.AreEqual(0, code);
-        StringAssert.Contains(output.ToString(), "NOTE models/bad.sod: node 'hull': a face corner uses vertex 50");
-        StringAssert.Contains(output.ToString(), "NOTE models/bad.sod: node 'lost' names the parent 'nowhere'");
-        StringAssert.Contains(output.ToString(), "models: 2 loaded");
+        code.Should().Be(0);
+        output.ToString().Should().Contain("NOTE models/bad.sod: node 'hull': a face corner uses vertex 50");
+        output.ToString().Should().Contain("NOTE models/bad.sod: node 'lost' names the parent 'nowhere'");
+        output.ToString().Should().Contain("models: 2 loaded");
     }
 
     static byte[] Model(params NodeSpec[] nodes) => new SodBytes(1.8f).Lighting(("lit", 1f, 1)).Nodes(nodes).End();
@@ -319,8 +321,8 @@ public class ModelCheckTests
             )
         );
         var b = (Sod)new ModelKind().Load(files, "b.sod");
-        Assert.AreEqual(2, ModelRules.FindLightingMaterial(files, b, "shared")!.Model);
-        Assert.AreEqual(0, new ModelKind().Check(files, "b.sod").Count);
+        ModelRules.FindLightingMaterial(files, b, "shared")!.Model.Should().Be(2);
+        new ModelKind().Check(files, "b.sod").Count.Should().Be(0);
     }
 
     // The game loads the override copy of a model, never the stock copy it replaces, so the override's
@@ -346,7 +348,7 @@ public class ModelCheckTests
             )
         );
         var b = (Sod)new ModelKind().Load(files, "b.sod");
-        Assert.AreEqual(2, ModelRules.FindLightingMaterial(files, b, "shared")!.Model);
+        ModelRules.FindLightingMaterial(files, b, "shared")!.Model.Should().Be(2);
     }
 
     // A software-renderer copy behind a main model of its name is never loaded by the game, so a material
@@ -372,7 +374,7 @@ public class ModelCheckTests
             )
         );
         var b = (Sod)new ModelKind().Load(files, "b.sod");
-        Assert.IsNull(ModelRules.FindLightingMaterial(files, b, "soft"));
+        ModelRules.FindLightingMaterial(files, b, "soft").Should().BeNull();
     }
 
     [TestMethod]
@@ -397,8 +399,8 @@ public class ModelCheckTests
             )
         );
         var sod = (Sod)new ModelKind().Load(files, "m.sod");
-        Assert.IsNull(ModelRules.FindLightingMaterial(files, sod, ""));
-        StringAssert.Contains(string.Join("\n", ModelRules.Analyze(files, sod).Problems), "name no lighting material");
+        ModelRules.FindLightingMaterial(files, sod, "").Should().BeNull();
+        string.Join("\n", ModelRules.Analyze(files, sod).Problems).Should().Contain("name no lighting material");
     }
 
     [TestMethod]
@@ -420,8 +422,8 @@ public class ModelCheckTests
             )
         );
         var note = new ModelKind().Check(files, "m.sod").Single();
-        StringAssert.Contains(note, "'hull'");
-        StringAssert.Contains(note, "'ghost'");
+        note.Should().Contain("'hull'");
+        note.Should().Contain("'ghost'");
     }
 
     [TestMethod]
@@ -450,8 +452,8 @@ public class ModelCheckTests
             )
         );
         var note = new ModelKind().Check(files, "m.sod").Single();
-        StringAssert.Contains(note, "2 groups");
-        StringAssert.Contains(note, "no lighting material");
+        note.Should().Contain("2 groups");
+        note.Should().Contain("no lighting material");
     }
 
     [TestMethod]
@@ -467,10 +469,10 @@ public class ModelCheckTests
             .Check(files, "Sprites/t.spr")
             .Where(n => n.Contains("texture material"))
             .ToList();
-        Assert.AreEqual(1, notes.Count);
-        StringAssert.Contains(notes[0], "'sparkly'");
-        StringAssert.Contains(notes[0], "'gate'");
-        StringAssert.Contains(notes[0], "t.spr");
+        notes.Count.Should().Be(1);
+        notes[0].Should().Contain("'sparkly'");
+        notes[0].Should().Contain("'gate'");
+        notes[0].Should().Contain("t.spr");
     }
 
     [TestMethod]
@@ -479,7 +481,7 @@ public class ModelCheckTests
         var files = Install(("addon/teamcolor.odf", "red = 1 0\n"));
         var kind = new TeamColorKind();
         var notes = kind.Check(files, kind.Enumerate(files).Single());
-        Assert.IsTrue(notes.Any(n => n.Contains("'red'")));
+        notes.Any(n => n.Contains("'red'")).Should().BeTrue();
     }
 
     [TestMethod]
@@ -487,7 +489,7 @@ public class ModelCheckTests
     {
         var files = Install();
         var kind = new TeamColorKind();
-        Assert.IsTrue(kind.Check(files, kind.Enumerate(files).Single()).Any(n => n.Contains("teamcolor.odf")));
+        kind.Check(files, kind.Enumerate(files).Single()).Any(n => n.Contains("teamcolor.odf")).Should().BeTrue();
     }
 
     GameFileSystem InstallWithCompressedTeamColors() =>
@@ -497,26 +499,26 @@ public class ModelCheckTests
     public void ReadOfACompressedTeamColorFileIsAllBlackWithOneProblemNamingFileAndReason()
     {
         var team = TeamColors.Read(InstallWithCompressedTeamColors());
-        Assert.IsTrue(TeamColors.SlotNames.All(s => team.Color(s) == Vector3.Zero));
-        StringAssert.Contains(team.ReadProblem, "teamcolor.odf");
-        StringAssert.Contains(team.ReadProblem, "compressed");
-        Assert.AreEqual(0, team.Notes.Count);
+        TeamColors.SlotNames.All(s => team.Color(s) == Vector3.Zero).Should().BeTrue();
+        team.ReadProblem.Should().Contain("teamcolor.odf");
+        team.ReadProblem.Should().Contain("compressed");
+        team.Notes.Count.Should().Be(0);
     }
 
     [TestMethod]
     public void ReadOfAMissingTeamColorFileKeepsTheMissingFileNote()
     {
         var team = TeamColors.Read(Install());
-        Assert.IsNull(team.ReadProblem);
-        Assert.AreEqual("teamcolor.odf not found: every team color is black", team.Notes.Single());
+        team.ReadProblem.Should().BeNull();
+        team.Notes.Single().Should().Be("teamcolor.odf not found: every team color is black");
     }
 
     [TestMethod]
     public void ReadOfAReadableTeamColorFileHasNoProblem()
     {
         var team = TeamColors.Read(Install(("addon/teamcolor.odf", "red = 1 0 0\n")));
-        Assert.IsNull(team.ReadProblem);
-        Assert.AreEqual(new Vector3(1f, 0f, 0f), team.Color("red"));
+        team.ReadProblem.Should().BeNull();
+        team.Color("red").Should().Be(new Vector3(1f, 0f, 0f));
     }
 
     [TestMethod]
@@ -524,10 +526,12 @@ public class ModelCheckTests
     {
         var files = InstallWithCompressedTeamColors();
         var kind = new TeamColorKind();
-        var e = Assert.ThrowsExactly<OpenArmada.Formats.UnsupportedFormatException>(() =>
-            kind.Check(files, kind.Enumerate(files).Single())
-        );
-        StringAssert.Contains(e.Message, "compressed archive entry");
+        var e = FluentActions
+            .Invoking(() => kind.Check(files, kind.Enumerate(files).Single()))
+            .Should()
+            .ThrowExactly<OpenArmada.Formats.UnsupportedFormatException>()
+            .Which;
+        e.Message.Should().Contain("compressed archive entry");
     }
 
     [TestMethod]
@@ -552,7 +556,7 @@ public class ModelCheckTests
                 )
             )
         );
-        StringAssert.Contains(new ModelKind().Check(files, "m.sod").Single(), "'gone'");
+        new ModelKind().Check(files, "m.sod").Single().Should().Contain("'gone'");
     }
 
     [TestMethod]
@@ -570,7 +574,7 @@ public class ModelCheckTests
                 )
             )
         );
-        StringAssert.Contains(new ModelKind().Check(files, "m.sod").Single(), "'pivot'");
+        new ModelKind().Check(files, "m.sod").Single().Should().Contain("'pivot'");
     }
 
     [TestMethod]
@@ -602,7 +606,7 @@ public class ModelCheckTests
             )
         );
         var analysis = ModelRules.Analyze(files, (Sod)new ModelKind().Load(files, "m.sod"));
-        Assert.AreEqual(2, analysis.Runs.Count);
+        analysis.Runs.Count.Should().Be(2);
     }
 
     [TestMethod]
@@ -628,16 +632,16 @@ public class ModelCheckTests
             )
         );
         var note = new ModelKind().Check(files, "m.sod").Single();
-        StringAssert.Contains(note, "'old'");
-        StringAssert.Contains(note, "byte 0");
+        note.Should().Contain("'old'");
+        note.Should().Contain("byte 0");
     }
 
     [TestMethod]
     public void TeamColorsReadEveryNamedSlot()
     {
         var team = TeamColors.Load(Install(("addon/teamcolor.odf", "red = 1.0 0.0 0.0\nblue = 0 0.4 1\n")));
-        Assert.AreEqual(new Vector3(1f, 0f, 0f), team.Color("red"));
-        Assert.AreEqual(new Vector3(0f, 0.4f, 1f), team.Color("Blue"));
+        team.Color("red").Should().Be(new Vector3(1f, 0f, 0f));
+        team.Color("Blue").Should().Be(new Vector3(0f, 0.4f, 1f));
     }
 
     // A color number parses as every definition number does: one f or F suffix, no more.
@@ -645,18 +649,18 @@ public class ModelCheckTests
     public void ColorNumbersTakeOneFloatSuffixOfEitherCase()
     {
         var team = TeamColors.Load(Install(("addon/teamcolor.odf", "red = 1F 0f 0.5F\nblue = 1ff 0 0\n")));
-        Assert.AreEqual(new Vector3(1f, 0f, 0.5f), team.Color("red"));
-        Assert.AreEqual(Vector3.Zero, team.Color("blue"));
-        Assert.IsTrue(team.Notes.Any(n => n.Contains("'blue'")));
-        Assert.IsFalse(team.Notes.Any(n => n.Contains("'red'")));
+        team.Color("red").Should().Be(new Vector3(1f, 0f, 0.5f));
+        team.Color("blue").Should().Be(Vector3.Zero);
+        team.Notes.Any(n => n.Contains("'blue'")).Should().BeTrue();
+        team.Notes.Any(n => n.Contains("'red'")).Should().BeFalse();
     }
 
     [TestMethod]
     public void TokensAfterTheFirstThreeNumbersAreIgnored()
     {
         var team = TeamColors.Load(Install(("addon/teamcolor.odf", "red = 1 0 0 0.5\n")));
-        Assert.AreEqual(new Vector3(1f, 0f, 0f), team.Color("red"));
-        Assert.IsFalse(team.Notes.Any(n => n.Contains("'red'")));
+        team.Color("red").Should().Be(new Vector3(1f, 0f, 0f));
+        team.Notes.Any(n => n.Contains("'red'")).Should().BeFalse();
     }
 
     [TestMethod]
@@ -665,16 +669,16 @@ public class ModelCheckTests
         var team = TeamColors.Load(
             Install(("addon/teamcolor.odf", "redish = 1 0 0\nred = 0 1 0\nBLUEgreen = 0 0 1\n"))
         );
-        Assert.AreEqual(new Vector3(1f, 0f, 0f), team.Color("red"));
-        Assert.AreEqual(new Vector3(0f, 0f, 1f), team.Color("blue"));
+        team.Color("red").Should().Be(new Vector3(1f, 0f, 0f));
+        team.Color("blue").Should().Be(new Vector3(0f, 0f, 1f));
     }
 
     [TestMethod]
     public void SlotIgnoresAShorterKeyAndAKeyThatOnlyEndsInItsName()
     {
         var team = TeamColors.Load(Install(("addon/teamcolor.odf", "re = 1 0 0\nbrickred = 0 1 0\n")));
-        Assert.AreEqual(Vector3.Zero, team.Color("red"));
-        Assert.AreEqual(new Vector3(0f, 1f, 0f), team.Color("brickred"));
+        team.Color("red").Should().Be(Vector3.Zero);
+        team.Color("brickred").Should().Be(new Vector3(0f, 1f, 0f));
     }
 
     [TestMethod]
@@ -687,15 +691,15 @@ public class ModelCheckTests
             string.Concat(given.Select((n, i) => System.FormattableString.Invariant($"{n} = {i / 100f:0.00} 0.5 1\n")))
             + "entity = 0.8 0.8 0.8\n";
         var team = TeamColors.Load(Install(("addon/teamcolor.odf", odf)));
-        Assert.AreEqual(0, team.Notes.Count);
+        team.Notes.Count.Should().Be(0);
         foreach (var n in missing)
         {
-            Assert.AreEqual(Vector3.Zero, team.Color(n));
+            team.Color(n).Should().Be(Vector3.Zero);
         }
 
         for (var i = 0; i < given.Count; i++)
         {
-            Assert.AreEqual(new Vector3(i / 100f, 0.5f, 1f), team.Color(given[i]), given[i]);
+            team.Color(given[i]).Should().Be(new Vector3(i / 100f, 0.5f, 1f), given[i]);
         }
     }
 
@@ -703,34 +707,34 @@ public class ModelCheckTests
     public void MalformedFirstMatchIsBlackAndNotedWithItsKey()
     {
         var team = TeamColors.Load(Install(("addon/teamcolor.odf", "redish = 1 0\nred = 0 1 0\n")));
-        Assert.AreEqual(Vector3.Zero, team.Color("red"));
+        team.Color("red").Should().Be(Vector3.Zero);
         var note = team.Notes.Single();
-        StringAssert.Contains(note, "'red'");
-        StringAssert.Contains(note, "'redish'");
+        note.Should().Contain("'red'");
+        note.Should().Contain("'redish'");
     }
 
     [TestMethod]
     public void TeamColorOfAnUnknownSlotFailsNamingTheSlot()
     {
         var team = TeamColors.Load(Install(("addon/teamcolor.odf", "red = 1 0 0\n")));
-        var e = Assert.ThrowsExactly<KeyNotFoundException>(() => team.Color("plaid"));
-        StringAssert.Contains(e.Message, "team-color slot 'plaid'");
+        var e = FluentActions.Invoking(() => team.Color("plaid")).Should().ThrowExactly<KeyNotFoundException>().Which;
+        e.Message.Should().Contain("team-color slot 'plaid'");
     }
 
     [TestMethod]
     public void TeamColorsListTheGamesSlotsInTableOrder()
     {
-        Assert.AreEqual(27, TeamColors.SlotNames.Count);
-        Assert.AreEqual("empty", TeamColors.SlotNames[0]);
-        Assert.AreEqual("cerulean", TeamColors.SlotNames[26]);
+        TeamColors.SlotNames.Count.Should().Be(27);
+        TeamColors.SlotNames[0].Should().Be("empty");
+        TeamColors.SlotNames[26].Should().Be("cerulean");
     }
 
     [TestMethod]
     public void SlotWithoutALineIsBlackAndNotNoted()
     {
         var team = TeamColors.Load(Install(("addon/teamcolor.odf", "red = 1 0 0\n")));
-        Assert.AreEqual(Vector3.Zero, team.Color("green"));
-        Assert.AreEqual(0, team.Notes.Count);
+        team.Color("green").Should().Be(Vector3.Zero);
+        team.Notes.Count.Should().Be(0);
     }
 
     [TestMethod]
@@ -738,7 +742,7 @@ public class ModelCheckTests
     {
         var files = Install(("addon/teamcolor.odf", "red = 1 0 0\n"));
         var kind = new TeamColorKind();
-        Assert.AreEqual(0, kind.Check(files, kind.Enumerate(files).Single()).Count);
+        kind.Check(files, kind.Enumerate(files).Single()).Count.Should().Be(0);
     }
 
     [TestMethod]
@@ -747,17 +751,17 @@ public class ModelCheckTests
         var team = TeamColors.Load(Install());
         foreach (var n in TeamColors.SlotNames)
         {
-            Assert.AreEqual(Vector3.Zero, team.Color(n));
+            team.Color(n).Should().Be(Vector3.Zero);
         }
 
-        StringAssert.Contains(team.Notes.Single(), "teamcolor.odf");
+        team.Notes.Single().Should().Contain("teamcolor.odf");
     }
 
     [TestMethod]
     public void SlotLineWithoutThreeNumbersIsNoted()
     {
         var team = TeamColors.Load(Install(("addon/teamcolor.odf", "red = 1 0\n")));
-        Assert.AreEqual(Vector3.Zero, team.Color("red"));
-        Assert.IsTrue(team.Notes.Any(n => n.Contains("'red'")));
+        team.Color("red").Should().Be(Vector3.Zero);
+        team.Notes.Any(n => n.Contains("'red'")).Should().BeTrue();
     }
 }

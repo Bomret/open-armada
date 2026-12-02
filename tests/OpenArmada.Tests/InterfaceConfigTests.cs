@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.Linq;
+using AwesomeAssertions;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using OpenArmada.Formats;
 
@@ -20,20 +21,20 @@ public class InterfaceConfigTests
     {
         var c = Read("// head\n\nspeedCursor\t=\t\"standard\"\t// why\nbarColor = 1       0.6   .5\n");
         var e = c.Entries;
-        Assert.AreEqual(2, e.Count);
-        Assert.IsTrue(e[0].IsText);
-        CollectionAssert.AreEqual(new[] { "standard" }, e[0].Values);
-        CollectionAssert.AreEqual(new[] { "1", "0.6", ".5" }, e[1].Values);
-        Assert.AreEqual(4, e[1].Line);
-        Assert.AreEqual(0, c.Notes.Count);
+        e.Count.Should().Be(2);
+        e[0].IsText.Should().BeTrue();
+        e[0].Values.Should().Equal(new[] { "standard" });
+        e[1].Values.Should().Equal(new[] { "1", "0.6", ".5" });
+        e[1].Line.Should().Be(4);
+        c.Notes.Count.Should().Be(0);
     }
 
     [TestMethod]
     public void IncludeExpandsWhereItStandsAndEntriesNameTheirFile()
     {
         var c = Read("a = 1\n#include \"g.cfg\"\nc = 3\n", ("g.cfg", "b = 2\n"));
-        CollectionAssert.AreEqual(new[] { "a", "b", "c" }, c.Entries.Select(e => e.Key).ToArray());
-        Assert.AreEqual("g.cfg", c.Entries[1].File);
+        c.Entries.Select(e => e.Key).ToArray().Should().Equal(new[] { "a", "b", "c" });
+        c.Entries[1].File.Should().Be("g.cfg");
     }
 
     [TestMethod]
@@ -44,23 +45,22 @@ public class InterfaceConfigTests
             ("a.cfg", "#include \"gui_x.cfg\"\n#include \"a.cfg\"\ny = 2\n"),
             ("gui_x.cfg", "q = 9\n")
         );
-        Assert.IsTrue(c.Entries.Any(e => e.Key == "z") && c.Entries.Any(e => e.Key == "y"));
-        Assert.IsTrue(c.Notes.Any(n => n.StartsWith("a.cfg:2:") && n.Contains("cycle")), string.Join("|", c.Notes));
-        Assert.IsTrue(
-            c.Notes.Any(n => n.StartsWith("gui_x.cfg:2:") && n.Contains("nope.cfg")),
-            string.Join("|", c.Notes)
-        );
+        (c.Entries.Any(e => e.Key == "z") && c.Entries.Any(e => e.Key == "y")).Should().BeTrue();
+        c.Notes.Any(n => n.StartsWith("a.cfg:2:") && n.Contains("cycle")).Should().BeTrue(string.Join("|", c.Notes));
+        c.Notes.Any(n => n.StartsWith("gui_x.cfg:2:") && n.Contains("nope.cfg"))
+            .Should()
+            .BeTrue(string.Join("|", c.Notes));
     }
 
     [TestMethod]
     public void UnrecognizedLinesAreNotesWithFileAndLineAndTheRestLoads()
     {
         var c = Read("a = 1\nthis is junk\nb = 1 x\nc = \"open\nd = 2\n");
-        CollectionAssert.AreEqual(new[] { "a", "d" }, c.Entries.Select(e => e.Key).ToArray());
-        Assert.AreEqual(3, c.Notes.Count);
-        StringAssert.StartsWith(c.Notes[0], "gui_x.cfg:2:");
-        StringAssert.StartsWith(c.Notes[1], "gui_x.cfg:3:");
-        StringAssert.StartsWith(c.Notes[2], "gui_x.cfg:4:");
+        c.Entries.Select(e => e.Key).ToArray().Should().Equal(new[] { "a", "d" });
+        c.Notes.Count.Should().Be(3);
+        c.Notes[0].Should().StartWith("gui_x.cfg:2:");
+        c.Notes[1].Should().StartWith("gui_x.cfg:3:");
+        c.Notes[2].Should().StartWith("gui_x.cfg:4:");
     }
 
     [TestMethod]
@@ -77,14 +77,14 @@ public class InterfaceConfigTests
             """
         );
         var panel = c.Elements.Single(e => e.Name == "speedPanelArea");
-        Assert.AreEqual((146f, 327f, 247f, 40f), (panel.X, panel.Y, panel.Width, panel.Height));
-        Assert.IsTrue(panel.IsPanel);
+        ((panel.X, panel.Y, panel.Width, panel.Height)).Should().Be((146f, 327f, 247f, 40f));
+        panel.IsPanel.Should().BeTrue();
         var sep = c.Elements.Single(e => e.Name == "speedSeparatorArea");
-        Assert.AreEqual((161f, 331f, 8f, 33f), (sep.X, sep.Y, sep.Width, sep.Height));
-        Assert.AreEqual("speed_separator", sep.Sprite);
+        ((sep.X, sep.Y, sep.Width, sep.Height)).Should().Be((161f, 331f, 8f, 33f));
+        sep.Sprite.Should().Be("speed_separator");
         var other = c.Elements.Single(e => e.Name == "otherPanelArea");
-        Assert.AreEqual((5f, 6f), (other.X, other.Y));
-        Assert.IsFalse(other.IsPanel);
+        ((other.X, other.Y)).Should().Be((5f, 6f));
+        other.IsPanel.Should().BeFalse();
     }
 
     [TestMethod]
@@ -104,19 +104,19 @@ public class InterfaceConfigTests
             .Elements.Where(e => e.Sprite != null && e.Sprite.StartsWith("speed_panel."))
             .OrderBy(e => e.Sprite)
             .ToList();
-        Assert.AreEqual(2, pieces.Count);
-        Assert.AreEqual("speed_panel.1", pieces[1].Sprite);
-        Assert.AreEqual((228f, 200f, 119f, 40f), (pieces[1].X, pieces[1].Y, pieces[1].Width, pieces[1].Height));
+        pieces.Count.Should().Be(2);
+        pieces[1].Sprite.Should().Be("speed_panel.1");
+        ((pieces[1].X, pieces[1].Y, pieces[1].Width, pieces[1].Height)).Should().Be((228f, 200f, 119f, 40f));
     }
 
     [TestMethod]
     public void IncludeOfAFileAlreadyReadIsANoteNotACycle()
     {
         var c = Read("#include \"g.cfg\"\n#include \"g.cfg\"\n", ("g.cfg", "b = 2\n"));
-        Assert.AreEqual(1, c.Entries.Count);
+        c.Entries.Count.Should().Be(1);
         var note = c.Notes.Single();
-        StringAssert.StartsWith(note, "gui_x.cfg:2:");
-        StringAssert.Contains(note, "already read");
+        note.Should().StartWith("gui_x.cfg:2:");
+        note.Should().Contain("already read");
     }
 
     [TestMethod]
@@ -125,23 +125,23 @@ public class InterfaceConfigTests
         var c = Read(
             "speedDefaultCursor = \"c\"\nspeedPanelArea = 1 2 3 4\nspeedBackgroundPanel = \"p\"\nspeedBackgroundPanel_0 = 0 0 5\n"
         );
-        Assert.IsFalse(c.Elements.Any(e => e.Sprite == "p.0"));
-        StringAssert.StartsWith(c.Notes.Single(), "gui_x.cfg:4:");
+        c.Elements.Any(e => e.Sprite == "p.0").Should().BeFalse();
+        c.Notes.Single().Should().StartWith("gui_x.cfg:4:");
     }
 
     [TestMethod]
     public void NonFiniteNumbersAreNotNumbers()
     {
         var c = Read("a = NaN\nb = Infinity 1\nc = 2\n");
-        CollectionAssert.AreEqual(new[] { "c" }, c.Entries.Select(e => e.Key).ToArray());
-        Assert.AreEqual(2, c.Notes.Count);
+        c.Entries.Select(e => e.Key).ToArray().Should().Equal(new[] { "c" });
+        c.Notes.Count.Should().Be(2);
     }
 
     [TestMethod]
     public void AnAreaWithoutFourNumbersIsANote()
     {
         var c = Read("aArea = 1 2 3\n");
-        Assert.AreEqual(0, c.Elements.Count);
-        Assert.IsTrue(c.Notes.Single().StartsWith("gui_x.cfg:1:"));
+        c.Elements.Count.Should().Be(0);
+        c.Notes.Single().StartsWith("gui_x.cfg:1:").Should().BeTrue();
     }
 }

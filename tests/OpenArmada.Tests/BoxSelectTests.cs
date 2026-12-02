@@ -1,5 +1,6 @@
 using System.Linq;
 using System.Numerics;
+using AwesomeAssertions;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using OpenArmada.Sandbox;
 
@@ -21,69 +22,68 @@ public class BoxSelectTests
 
     [TestMethod]
     public void TheBoxTakesTheUnitsInsideItInFrontOfTheCamera() =>
-        CollectionAssert.AreEqual(new[] { "in", "edge" }, Select(new Vector2(0, 0), new Vector2(100, 100)));
+        Select(new Vector2(0, 0), new Vector2(100, 100)).Should().Equal(new[] { "in", "edge" });
 
     [TestMethod]
     public void EveryDragDirectionSelectsTheSameUnits()
     {
         var expected = Select(new Vector2(0, 0), new Vector2(100, 100));
-        CollectionAssert.AreEqual(expected, Select(new Vector2(100, 100), new Vector2(0, 0)));
-        CollectionAssert.AreEqual(expected, Select(new Vector2(100, 0), new Vector2(0, 100)));
-        CollectionAssert.AreEqual(expected, Select(new Vector2(0, 100), new Vector2(100, 0)));
+        Select(new Vector2(100, 100), new Vector2(0, 0)).Should().Equal(expected);
+        Select(new Vector2(100, 0), new Vector2(0, 100)).Should().Equal(expected);
+        Select(new Vector2(0, 100), new Vector2(100, 0)).Should().Equal(expected);
     }
 
     [TestMethod]
     public void ADragOfTwoPixelsIsAClickAndOneOfTwentyIsNot()
     {
-        Assert.IsTrue(BoxSelect.IsClick(new Vector2(10, 10), new Vector2(12, 10)));
-        Assert.IsFalse(BoxSelect.IsClick(new Vector2(10, 10), new Vector2(30, 10)));
+        BoxSelect.IsClick(new Vector2(10, 10), new Vector2(12, 10)).Should().BeTrue();
+        BoxSelect.IsClick(new Vector2(10, 10), new Vector2(30, 10)).Should().BeFalse();
     }
 
     static string? Nearest(params (string, float?, bool, bool, float?)[] entries) => BoxSelect.Nearest(entries);
 
     [TestMethod]
     public void TheNearestBoxTheRayEntersIsTheHit() =>
-        Assert.AreEqual(
-            "near",
-            Nearest(("far", 9f, true, false, null), ("near", 3f, false, false, null), ("miss", null, true, false, null))
-        );
+        Nearest(("far", 9f, true, false, null), ("near", 3f, false, false, null), ("miss", null, true, false, null))
+            .Should()
+            .Be("near");
 
     [TestMethod]
     public void AUnitWhoseBoxHoldsTheCameraTakesNoClick() =>
-        Assert.AreEqual("behind", Nearest(("unit", 0f, true, true, 1f), ("behind", 5f, true, false, null)));
+        Nearest(("unit", 0f, true, true, 1f), ("behind", 5f, true, false, null)).Should().Be("behind");
 
     [TestMethod]
     public void APlanetWhoseBoxHoldsTheCameraAndWhoseSphereTheRayEntersBlocksTheUnitBehindIt() =>
-        Assert.AreEqual("planet", Nearest(("planet", 0f, false, true, 2f), ("behind", 5f, true, false, null)));
+        Nearest(("planet", 0f, false, true, 2f), ("behind", 5f, true, false, null)).Should().Be("planet");
 
     [TestMethod]
     public void AUnitBetweenTheCameraAndThePlanetSurfaceIsPicked() =>
-        Assert.AreEqual("unit", Nearest(("planet", 0f, false, true, 8f), ("unit", 3f, true, false, null)));
+        Nearest(("planet", 0f, false, true, 8f), ("unit", 3f, true, false, null)).Should().Be("unit");
 
     [TestMethod]
     public void APlanetWhoseBoxHoldsTheCameraAndWhoseSphereTheRayMissesBlocksNothing() =>
-        Assert.AreEqual("behind", Nearest(("planet", 0f, false, true, null), ("behind", 5f, true, false, null)));
+        Nearest(("planet", 0f, false, true, null), ("behind", 5f, true, false, null)).Should().Be("behind");
 
     [TestMethod]
     public void ASphereHoldingTheCameraHasNoEntryDistanceSoItBlocksNothing() =>
-        Assert.IsNull(BoxSelect.SphereEntry(Vector3.Zero, 10f, new Vector3(1, 0, 0), Vector3.UnitX));
+        BoxSelect.SphereEntry(Vector3.Zero, 10f, new Vector3(1, 0, 0), Vector3.UnitX).Should().BeNull();
 
     [TestMethod]
     public void ASphereAheadOfTheCameraIsEnteredAtItsNearSurface() =>
-        Assert.AreEqual(8f, BoxSelect.SphereEntry(new Vector3(10, 0, 0), 2f, Vector3.Zero, Vector3.UnitX));
+        BoxSelect.SphereEntry(new Vector3(10, 0, 0), 2f, Vector3.Zero, Vector3.UnitX).Should().Be(8f);
 
     [TestMethod]
     public void ASphereBehindTheCameraOrOffTheRayIsNotEntered()
     {
-        Assert.IsNull(BoxSelect.SphereEntry(new Vector3(-10, 0, 0), 2f, Vector3.Zero, Vector3.UnitX));
-        Assert.IsNull(BoxSelect.SphereEntry(new Vector3(10, 5, 0), 2f, Vector3.Zero, Vector3.UnitX));
+        BoxSelect.SphereEntry(new Vector3(-10, 0, 0), 2f, Vector3.Zero, Vector3.UnitX).Should().BeNull();
+        BoxSelect.SphereEntry(new Vector3(10, 5, 0), 2f, Vector3.Zero, Vector3.UnitX).Should().BeNull();
     }
 
     [TestMethod]
     public void ADragOfThreePixelsIsAClickAndOneOfFourIsABox()
     {
-        Assert.IsTrue(BoxSelect.IsClick(new Vector2(10, 10), new Vector2(13, 13)));
-        Assert.IsFalse(BoxSelect.IsClick(new Vector2(10, 10), new Vector2(14, 10)));
-        Assert.IsFalse(BoxSelect.IsClick(new Vector2(10, 10), new Vector2(10, 6)));
+        BoxSelect.IsClick(new Vector2(10, 10), new Vector2(13, 13)).Should().BeTrue();
+        BoxSelect.IsClick(new Vector2(10, 10), new Vector2(14, 10)).Should().BeFalse();
+        BoxSelect.IsClick(new Vector2(10, 10), new Vector2(10, 6)).Should().BeFalse();
     }
 }

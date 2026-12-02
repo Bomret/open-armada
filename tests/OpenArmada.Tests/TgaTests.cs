@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using AwesomeAssertions;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using OpenArmada.Formats;
 
@@ -40,26 +41,29 @@ public class TgaTests
     public void ReadsTrueColorHeader()
     {
         var info = Tga.Read(Make(4, 2, 24));
-        Assert.AreEqual((4, 2, 24, false), (info.Width, info.Height, info.BitsPerPixel, info.Indexed));
+        ((info.Width, info.Height, info.BitsPerPixel, info.Indexed)).Should().Be((4, 2, 24, false));
     }
 
     [TestMethod]
     public void ReadsColorMappedHeader()
     {
         var info = Tga.Read(Make(4, 4, 8, type: 1));
-        Assert.AreEqual((4, 4, 8, true), (info.Width, info.Height, info.BitsPerPixel, info.Indexed));
+        ((info.Width, info.Height, info.BitsPerPixel, info.Indexed)).Should().Be((4, 4, 8, true));
     }
 
     [TestMethod]
     public void TruncatedPixelDataIsCorrupt()
     {
-        Assert.ThrowsExactly<InvalidDataException>(() => Tga.Read(Make(4, 4, 24, pixelBytes: 10)));
+        FluentActions
+            .Invoking(() => Tga.Read(Make(4, 4, 24, pixelBytes: 10)))
+            .Should()
+            .ThrowExactly<InvalidDataException>();
     }
 
     [TestMethod]
     public void ShortHeaderIsCorrupt()
     {
-        Assert.ThrowsExactly<InvalidDataException>(() => Tga.Read(new byte[5]));
+        FluentActions.Invoking(() => Tga.Read(new byte[5])).Should().ThrowExactly<InvalidDataException>();
     }
 
     [TestMethod]
@@ -67,13 +71,13 @@ public class TgaTests
     {
         var bytes = Make(4, 4, 24);
         bytes[2] = 10; // run-length true color
-        Assert.ThrowsExactly<UnsupportedFormatException>(() => Tga.Read(bytes));
+        FluentActions.Invoking(() => Tga.Read(bytes)).Should().ThrowExactly<UnsupportedFormatException>();
     }
 
     [TestMethod]
     public void ZeroSizeIsCorrupt()
     {
-        Assert.ThrowsExactly<InvalidDataException>(() => Tga.Read(Make(0, 4, 24)));
+        FluentActions.Invoking(() => Tga.Read(Make(0, 4, 24))).Should().ThrowExactly<InvalidDataException>();
     }
 
     [TestMethod]
@@ -81,7 +85,7 @@ public class TgaTests
     {
         var bytes = Make(4, 4, 8, type: 1);
         bytes[1] = 0;
-        Assert.ThrowsExactly<InvalidDataException>(() => Tga.Read(bytes));
+        FluentActions.Invoking(() => Tga.Read(bytes)).Should().ThrowExactly<InvalidDataException>();
     }
 
     [TestMethod]
@@ -89,47 +93,54 @@ public class TgaTests
     {
         var bytes = Make(4, 4, 8, type: 1);
         bytes[7] = 16;
-        Assert.ThrowsExactly<UnsupportedFormatException>(() => Tga.Read(bytes));
+        FluentActions.Invoking(() => Tga.Read(bytes)).Should().ThrowExactly<UnsupportedFormatException>();
     }
 
     [TestMethod]
     public void CutOffColorMapIsCorrupt()
     {
-        Assert.ThrowsExactly<InvalidDataException>(() => Tga.Read(Make(4, 4, 8, type: 1)[..100]));
+        FluentActions
+            .Invoking(() => Tga.Read(Make(4, 4, 8, type: 1)[..100]))
+            .Should()
+            .ThrowExactly<InvalidDataException>();
     }
 
     [TestMethod]
     public void UnknownPixelDepthIsUnsupported()
     {
-        Assert.ThrowsExactly<UnsupportedFormatException>(() => Tga.Read(Make(2, 2, 12)));
+        FluentActions.Invoking(() => Tga.Read(Make(2, 2, 12))).Should().ThrowExactly<UnsupportedFormatException>();
     }
 
     [TestMethod]
     public void ColorMappedImageOtherThan8BitIsUnsupported()
     {
-        var e = Assert.ThrowsExactly<UnsupportedFormatException>(() => Tga.Read(Make(4, 4, 16, type: 1)));
-        StringAssert.Contains(e.Message, "16 bits per pixel");
+        var e = FluentActions
+            .Invoking(() => Tga.Read(Make(4, 4, 16, type: 1)))
+            .Should()
+            .ThrowExactly<UnsupportedFormatException>()
+            .Which;
+        e.Message.Should().Contain("16 bits per pixel");
     }
 
     [TestMethod]
     public void ReadsTrueColor32BitHeader()
     {
         var info = Tga.Read(Make(4, 2, 32));
-        Assert.AreEqual((4, 2, 32, false), (info.Width, info.Height, info.BitsPerPixel, info.Indexed));
+        ((info.Width, info.Height, info.BitsPerPixel, info.Indexed)).Should().Be((4, 2, 32, false));
     }
 
     [TestMethod]
     public void ImageIdCountsInTheSizeTheFileNeeds()
     {
         var info = Tga.Read(Make(4, 2, 24, idLength: 7));
-        Assert.AreEqual((4, 2), (info.Width, info.Height));
+        ((info.Width, info.Height)).Should().Be((4, 2));
     }
 
     [TestMethod]
     public void FileOneByteShortOfHeaderIdAndPixelsIsCutOff()
     {
         var bytes = Make(4, 2, 24, idLength: 7)[..^1];
-        var e = Assert.ThrowsExactly<InvalidDataException>(() => Tga.Read(bytes));
-        StringAssert.Contains(e.Message, "cut off");
+        var e = FluentActions.Invoking(() => Tga.Read(bytes)).Should().ThrowExactly<InvalidDataException>().Which;
+        e.Message.Should().Contain("cut off");
     }
 }

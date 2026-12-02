@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
+using AwesomeAssertions;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using OpenArmada.Formats;
 using OpenArmada.Sandbox;
@@ -119,9 +120,9 @@ public class BlackHoleTests
         // F = 0.5 x 100^2 / 50^2 = 2; the change of one tick is 2 x 0.02 toward the center
         var rig = Build(new Vector3(0, 0, 50), NoEngines, Hole(Vector3.Zero));
         rig.Tick();
-        Assert.AreEqual(0f, rig.State.Velocity.X, 1e-6);
-        Assert.AreEqual(0f, rig.State.Velocity.Y, 1e-6);
-        Assert.AreEqual(-0.04f, rig.State.Velocity.Z, 1e-6);
+        rig.State.Velocity.X.Should().BeApproximately(0f, 1e-6f);
+        rig.State.Velocity.Y.Should().BeApproximately(0f, 1e-6f);
+        rig.State.Velocity.Z.Should().BeApproximately(-0.04f, 1e-6f);
     }
 
     [TestMethod]
@@ -130,8 +131,8 @@ public class BlackHoleTests
         // the ship is 30 beside and 40 above the center: d = 50, F = 2, the direction (-0.6, -0.8, 0)
         var rig = Build(new Vector3(30, 40, 0), NoEngines, Hole(Vector3.Zero));
         rig.Tick();
-        Assert.AreEqual(-0.024f, rig.State.Velocity.X, 1e-6);
-        Assert.AreEqual(-0.032f, rig.State.Velocity.Y, 1e-6);
+        rig.State.Velocity.X.Should().BeApproximately(-0.024f, 1e-6f);
+        rig.State.Velocity.Y.Should().BeApproximately(-0.032f, 1e-6f);
     }
 
     [TestMethod]
@@ -139,7 +140,7 @@ public class BlackHoleTests
     {
         var rig = Build(new Vector3(0, 0, 100.5f), NoEngines, Hole(Vector3.Zero));
         rig.Tick(5);
-        Assert.AreEqual(Vector3.Zero, rig.State.Velocity);
+        rig.State.Velocity.Should().Be(Vector3.Zero);
     }
 
     [TestMethod]
@@ -147,7 +148,7 @@ public class BlackHoleTests
     {
         var rig = Build(new Vector3(0, 0, 50), NoCrew, Hole(Vector3.Zero));
         rig.Tick();
-        Assert.AreEqual(-0.04f, rig.State.Velocity.Z, 1e-6);
+        rig.State.Velocity.Z.Should().BeApproximately(-0.04f, 1e-6f);
     }
 
     [TestMethod]
@@ -155,8 +156,8 @@ public class BlackHoleTests
     {
         var rig = Build(new Vector3(0, 0, 50), null, Hole(Vector3.Zero));
         rig.Tick(50);
-        Assert.AreEqual(new Vector3(0, 0, 50), rig.At);
-        Assert.AreEqual(Vector3.Zero, rig.State.Velocity);
+        rig.At.Should().Be(new Vector3(0, 0, 50));
+        rig.State.Velocity.Should().Be(Vector3.Zero);
     }
 
     [TestMethod]
@@ -171,8 +172,8 @@ public class BlackHoleTests
             fastest = Math.Max(fastest, rig.State.Speed);
         }
 
-        Assert.AreEqual(10.0, fastest, 1e-4);
-        Assert.IsTrue(rig.At.Z < 60, $"the ship is at {rig.At.Z}");
+        fastest.Should().BeApproximately(10.0, 1e-4);
+        (rig.At.Z < 60).Should().BeTrue($"the ship is at {rig.At.Z}");
     }
 
     [TestMethod]
@@ -185,8 +186,8 @@ public class BlackHoleTests
             Hole(new Vector3(0, 0, 0), eventRadius: 0)
         );
         rig.Tick(25);
-        Assert.IsTrue(rig.State.Velocity.Z < 0, $"velocity {rig.State.Velocity}");
-        Assert.IsTrue(rig.At.Z < 40, $"at {rig.At}");
+        (rig.State.Velocity.Z < 0).Should().BeTrue($"velocity {rig.State.Velocity}");
+        (rig.At.Z < 40).Should().BeTrue($"at {rig.At}");
     }
 
     [TestMethod]
@@ -200,8 +201,8 @@ public class BlackHoleTests
             Hole(new Vector3(0, 0, 50), eventRadius: 0)
         );
         rig.Tick();
-        Assert.AreEqual(0.04f, rig.State.Velocity.X, 1e-6);
-        Assert.AreEqual(0.04f, rig.State.Velocity.Z, 1e-6);
+        rig.State.Velocity.X.Should().BeApproximately(0.04f, 1e-6f);
+        rig.State.Velocity.Z.Should().BeApproximately(0.04f, 1e-6f);
     }
 
     [TestMethod]
@@ -211,9 +212,9 @@ public class BlackHoleTests
         rig.State.Dying = true;
         rig.State.DyingRemaining = 1000;
         rig.Tick(3);
-        Assert.IsTrue(rig.State.Velocity.Z < 0, $"velocity {rig.State.Velocity}");
-        Assert.IsTrue(rig.State.Dying);
-        Assert.AreEqual(0, rig.Events.OfType<UnitDestroyed>().Count());
+        (rig.State.Velocity.Z < 0).Should().BeTrue($"velocity {rig.State.Velocity}");
+        rig.State.Dying.Should().BeTrue();
+        rig.Events.OfType<UnitDestroyed>().Count().Should().Be(0);
     }
 
     [TestMethod]
@@ -224,7 +225,7 @@ public class BlackHoleTests
         rig.State.Dying = true;
         rig.State.DyingRemaining = 1000;
         rig.Tick(5);
-        Assert.AreEqual(Vector3.Zero, rig.State.Velocity);
+        rig.State.Velocity.Should().Be(Vector3.Zero);
     }
 
     [TestMethod]
@@ -234,7 +235,7 @@ public class BlackHoleTests
         rig.State.Dying = true;
         rig.State.DyingRemaining = 1000;
         rig.Tick();
-        Assert.AreEqual(-0.04f, rig.State.Velocity.Z, 1e-6);
+        rig.State.Velocity.Z.Should().BeApproximately(-0.04f, 1e-6f);
     }
 
     [TestMethod]
@@ -242,8 +243,8 @@ public class BlackHoleTests
     {
         var rig = Build(Vector3.Zero, null, Hole(Vector3.Zero, eventRadius: 0, force: 0));
         rig.Tick(3);
-        Assert.IsFalse(rig.State.Dying);
-        Assert.AreEqual(0, rig.Events.OfType<UnitDestroyed>().Count());
+        rig.State.Dying.Should().BeFalse();
+        rig.Events.OfType<UnitDestroyed>().Count().Should().Be(0);
     }
 
     [TestMethod]
@@ -254,8 +255,8 @@ public class BlackHoleTests
             var rig = Build(new Vector3(0, 0, 50), NoEngines, hole);
             rig.Tick(3);
             var v = rig.State.Velocity;
-            Assert.IsTrue(float.IsFinite(v.X) && float.IsFinite(v.Y) && float.IsFinite(v.Z), $"velocity {v}");
-            Assert.AreEqual(10f, rig.State.Speed, 1e-3);
+            (float.IsFinite(v.X) && float.IsFinite(v.Y) && float.IsFinite(v.Z)).Should().BeTrue($"velocity {v}");
+            rig.State.Speed.Should().BeApproximately(10f, 1e-3);
         }
     }
 
@@ -271,8 +272,8 @@ public class BlackHoleTests
             rig.State.DyingRemaining = 1000;
             rig.Tick(3);
             var v = rig.State.Velocity;
-            Assert.IsTrue(float.IsFinite(v.X) && float.IsFinite(v.Y) && float.IsFinite(v.Z), $"velocity {v}");
-            Assert.IsTrue(float.IsFinite(rig.At.X + rig.At.Y + rig.At.Z), $"at {rig.At}");
+            (float.IsFinite(v.X) && float.IsFinite(v.Y) && float.IsFinite(v.Z)).Should().BeTrue($"velocity {v}");
+            float.IsFinite(rig.At.X + rig.At.Y + rig.At.Z).Should().BeTrue($"at {rig.At}");
         }
     }
 
@@ -288,12 +289,12 @@ public class BlackHoleTests
         for (var i = 0; i < 2000; i++)
         {
             rig.Tick();
-            Assert.IsNotNull(rig.World.State(rig.Unit), $"swallowed at tick {i}");
-            Assert.IsFalse(rig.State.Dying);
+            rig.World.State(rig.Unit).Should().NotBeNull($"swallowed at tick {i}");
+            rig.State.Dying.Should().BeFalse();
         }
 
-        Assert.AreEqual(260f, rig.At.Z, 1e-3);
-        Assert.AreEqual(0, rig.Events.OfType<UnitDestroyed>().Count());
+        rig.At.Z.Should().BeApproximately(260f, 1e-3f);
+        rig.Events.OfType<UnitDestroyed>().Count().Should().Be(0);
     }
 
     [TestMethod]
@@ -301,9 +302,9 @@ public class BlackHoleTests
     {
         var rig = Build(new Vector3(35, 7, 300), null, Ring()); // 35 from the center, inside 40
         rig.Tick();
-        Assert.AreEqual(40f, rig.At.X, 1e-3);
-        Assert.AreEqual(7f, rig.At.Y, 1e-4);
-        Assert.AreEqual(300f, rig.At.Z, 1e-3);
+        rig.At.X.Should().BeApproximately(40f, 1e-3f);
+        rig.At.Y.Should().BeApproximately(7f, 1e-4f);
+        rig.At.Z.Should().BeApproximately(300f, 1e-3f);
     }
 
     [TestMethod]
@@ -313,7 +314,7 @@ public class BlackHoleTests
         {
             var rig = Build(new Vector3(35, 0, 300), start, Ring()); // between the event radius 20 and the ring 40
             rig.Tick(5);
-            Assert.AreEqual(new Vector3(35, 0, 300), rig.At);
+            rig.At.Should().Be(new Vector3(35, 0, 300));
         }
     }
 
@@ -322,7 +323,7 @@ public class BlackHoleTests
     {
         var rig = Build(new Vector3(60, 0, 300), null, Ring());
         rig.Tick(5);
-        Assert.AreEqual(new Vector3(60, 0, 300), rig.At);
+        rig.At.Should().Be(new Vector3(60, 0, 300));
     }
 
     // A hole at the origin with an event radius of 20 and no pull.
@@ -342,16 +343,16 @@ public class BlackHoleTests
         );
         rig.World.State(rig.Units[1])!.Begin(NoEngines);
         rig.Tick();
-        Assert.IsTrue(rig.Units.All(u => rig.World.State(u)!.Dying));
-        Assert.IsTrue(rig.Units.All(u => rig.World.State(u)!.DyingRemaining <= 0));
-        Assert.AreEqual(0, rig.Events.OfType<UnitDestroyed>().Count());
+        rig.Units.All(u => rig.World.State(u)!.Dying).Should().BeTrue();
+        rig.Units.All(u => rig.World.State(u)!.DyingRemaining <= 0).Should().BeTrue();
+        rig.Events.OfType<UnitDestroyed>().Count().Should().Be(0);
         rig.Tick();
-        Assert.IsTrue(rig.Units.All(u => rig.World.State(u) == null));
+        rig.Units.All(u => rig.World.State(u) == null).Should().BeTrue();
         rig.Tick(50);
         var gone = rig.Events.OfType<UnitDestroyed>().ToList();
-        Assert.AreEqual(3, gone.Count);
-        Assert.IsTrue(gone.All(e => e.Cause == DestroyCause.BlackHole));
-        CollectionAssert.AreEquivalent(rig.Units.ToList(), gone.Select(e => e.Unit).ToList());
+        gone.Count.Should().Be(3);
+        gone.All(e => e.Cause == DestroyCause.BlackHole).Should().BeTrue();
+        gone.Select(e => e.Unit).ToList().Should().BeEquivalentTo(rig.Units.ToList());
     }
 
     [TestMethod]
@@ -359,16 +360,16 @@ public class BlackHoleTests
     {
         var rig = Build(new Vector3(5, 0, 0), null, Horizon());
         rig.Tick(3);
-        Assert.AreEqual(1, rig.Events.OfType<UnitDestroyed>().Count()); // it did leave
-        Assert.AreEqual(0, rig.Events.OfType<SmallExplosion>().Count());
+        rig.Events.OfType<UnitDestroyed>().Count().Should().Be(1); // it did leave
+        rig.Events.OfType<SmallExplosion>().Count().Should().Be(0);
 
         // the same ship doomed by a hit instead, far from the hole, dies with small explosions and a fireball cause
         var doomed = Build(new Vector3(500, 0, 0), null, Horizon());
         doomed.State.Dying = true;
         doomed.State.DyingRemaining = 1;
         doomed.Tick(60);
-        Assert.IsTrue(doomed.Events.OfType<SmallExplosion>().Any());
-        Assert.AreEqual(DestroyCause.Fireball, doomed.Events.OfType<UnitDestroyed>().Single().Cause);
+        doomed.Events.OfType<SmallExplosion>().Any().Should().BeTrue();
+        doomed.Events.OfType<UnitDestroyed>().Single().Cause.Should().Be(DestroyCause.Fireball);
     }
 
     [TestMethod]
@@ -377,8 +378,8 @@ public class BlackHoleTests
         // 1000 above the plane still counts; exactly 20 away counts; 20.5 away does not
         var rig = Build(new Vector3(0, 1000, 20), null, [Horizon()], null, (new Vector3(20.5f, 0, 0), true));
         rig.Tick();
-        Assert.IsTrue(rig.World.State(rig.Units[0])!.Dying);
-        Assert.IsFalse(rig.World.State(rig.Units[1])!.Dying);
+        rig.World.State(rig.Units[0])!.Dying.Should().BeTrue();
+        rig.World.State(rig.Units[1])!.Dying.Should().BeFalse();
     }
 
     [TestMethod]
@@ -388,12 +389,12 @@ public class BlackHoleTests
         rig.State.Dying = true;
         rig.State.DyingRemaining = 1000;
         rig.Tick(5);
-        Assert.AreEqual(0, rig.Events.OfType<UnitDestroyed>().Count());
-        Assert.IsTrue(rig.State.DyingRemaining > 900);
+        rig.Events.OfType<UnitDestroyed>().Count().Should().Be(0);
+        (rig.State.DyingRemaining > 900).Should().BeTrue();
 
         var free = Build(new Vector3(5, 0, 0), null);
         free.Tick(5);
-        Assert.IsFalse(free.State.Dying);
+        free.State.Dying.Should().BeFalse();
     }
 
     [TestMethod]
@@ -402,9 +403,9 @@ public class BlackHoleTests
         var model = DebrisTests.Model(DebrisTests.MeshNode("hull", "", 4));
         var rig = Build(new Vector3(5, 0, 0), null, [Horizon()], model);
         rig.Tick();
-        Assert.AreEqual(0, rig.World.Debris.Count);
+        rig.World.Debris.Count.Should().Be(0);
         rig.Tick();
-        Assert.IsTrue(rig.World.Debris.Count > 0);
+        (rig.World.Debris.Count > 0).Should().BeTrue();
     }
 
     [TestMethod]
@@ -418,10 +419,11 @@ public class BlackHoleTests
             rig.Tick(10);
         }
 
-        CollectionAssert.AreEqual(
-            idle.World.Debris.Select(p => p.Position).ToList(),
-            pulling.World.Debris.Select(p => p.Position).ToList()
-        );
+        pulling
+            .World.Debris.Select(p => p.Position)
+            .ToList()
+            .Should()
+            .Equal(idle.World.Debris.Select(p => p.Position).ToList());
     }
 
     [TestMethod]
@@ -429,13 +431,13 @@ public class BlackHoleTests
     {
         var hole = Hole(Vector3.Zero, rotation: 0.5f);
         var turned = Vector3.Transform(Vector3.UnitX, hole.Turn(2)); // one radian
-        Assert.AreEqual(MathF.Cos(1), turned.X, 1e-5);
-        Assert.AreEqual(-MathF.Sin(1), turned.Z, 1e-5);
-        Assert.AreEqual(0f, turned.Y, 1e-6);
-        Assert.AreEqual(Quaternion.Identity, hole.Turn(0));
+        turned.X.Should().BeApproximately(MathF.Cos(1), 1e-5f);
+        turned.Z.Should().BeApproximately(-MathF.Sin(1), 1e-5f);
+        turned.Y.Should().BeApproximately(0f, 1e-6f);
+        hole.Turn(0).Should().Be(Quaternion.Identity);
         // the same time gives the same turn, however it was reached
-        Assert.AreEqual(hole.Turn(3.7), hole.Turn(3.7));
-        Assert.AreEqual(1f, Vector3.Transform(Vector3.UnitY, hole.Turn(123.4)).Y, 1e-5);
+        hole.Turn(3.7).Should().Be(hole.Turn(3.7));
+        Vector3.Transform(Vector3.UnitY, hole.Turn(123.4)).Y.Should().BeApproximately(1f, 1e-5f);
     }
 
     [TestMethod]
@@ -444,6 +446,6 @@ public class BlackHoleTests
         // d = 0.5 < 1: F = 1e-5 x 100^2 = 0.1, so one tick changes the velocity by 0.002 (the formula with d^2 gives 0.008)
         var rig = Build(new Vector3(0, 0, 0.5f), NoEngines, Hole(Vector3.Zero, eventRadius: 0, force: 1e-5f));
         rig.Tick();
-        Assert.AreEqual(-0.002f, rig.State.Velocity.Z, 1e-6);
+        rig.State.Velocity.Z.Should().BeApproximately(-0.002f, 1e-6f);
     }
 }

@@ -1,5 +1,6 @@
 using System.IO;
 using System.Linq;
+using AwesomeAssertions;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using OpenArmada.Formats;
 
@@ -16,27 +17,27 @@ public class ZixIndexTests
     public void ParsesDirsInOrderAndEntriesAgainstThem()
     {
         var zix = ZixIndex.Parse(Text);
-        CollectionAssert.AreEqual(new[] { "assets.zfs", "sounds\\music" }, zix.Dirs.ToArray());
-        Assert.AreEqual(1, zix.Entries["a.odf"]);
-        Assert.AreEqual(2, zix.Entries["SONG.WAV"]);
-        Assert.AreEqual(0, zix.Faults.Count);
+        zix.Dirs.ToArray().Should().Equal(new[] { "assets.zfs", "sounds\\music" });
+        zix.Entries["a.odf"].Should().Be(1);
+        zix.Entries["SONG.WAV"].Should().Be(2);
+        zix.Faults.Count.Should().Be(0);
     }
 
     [TestMethod]
     public void CommentsAndBlankLinesAreIgnored()
     {
         var zix = ZixIndex.Parse("1\n-\n-\n\n# note\n  1 a.odf # trailing\n".Replace("-\n-", "-\nDIR: d\n-"));
-        Assert.AreEqual(1, zix.Entries["a.odf"]);
+        zix.Entries["a.odf"].Should().Be(1);
     }
 
     [TestMethod]
     public void EntryWithUnknownDirIsReportedAndOthersLoad()
     {
         var zix = ZixIndex.Parse(Text + "7 lost.odf\n3 zero.odf\n0 z.odf\nx y\n");
-        Assert.IsFalse(zix.Entries.ContainsKey("lost.odf"));
-        Assert.AreEqual(4, zix.Faults.Count);
-        StringAssert.Contains(zix.Faults[0], "lost.odf");
-        Assert.AreEqual(2, zix.Entries["song.wav"]);
+        zix.Entries.ContainsKey("lost.odf").Should().BeFalse();
+        zix.Faults.Count.Should().Be(4);
+        zix.Faults[0].Should().Contain("lost.odf");
+        zix.Entries["song.wav"].Should().Be(2);
     }
 
     [TestMethod]
@@ -44,43 +45,50 @@ public class ZixIndexTests
     {
         // The stock index has a line whose name runs on past the 16 characters of an archive entry.
         var zix = ZixIndex.Parse(Text + "1 testobjectives.tôJ\n");
-        Assert.AreEqual(1, zix.Entries["testobjectives.tôJ"]);
-        Assert.AreEqual("testobjectives.t", ZixIndex.MemberKey("testobjectives.tôJ"));
+        zix.Entries["testobjectives.tôJ"].Should().Be(1);
+        ZixIndex.MemberKey("testobjectives.tôJ").Should().Be("testobjectives.t");
     }
 
     [TestMethod]
     public void HeaderWithoutCountLineIsUnreadable() =>
-        Assert.ThrowsExactly<InvalidDataException>(() => ZixIndex.Parse("-\nDIR: d\n-\n1 a.odf\n"));
+        FluentActions
+            .Invoking(() => ZixIndex.Parse("-\nDIR: d\n-\n1 a.odf\n"))
+            .Should()
+            .ThrowExactly<InvalidDataException>();
 
     [TestMethod]
     public void NonDirPathLineIsReportedAndKeepsItsSlot()
     {
         var zix = ZixIndex.Parse("1\n-\nCD0 \\disc\nDIR: d\n-\n2 a.odf\n");
-        Assert.AreEqual(1, zix.Faults.Count);
-        Assert.AreEqual(2, zix.Entries["a.odf"]);
-        Assert.IsNull(zix.Dirs[0]);
+        zix.Faults.Count.Should().Be(1);
+        zix.Entries["a.odf"].Should().Be(2);
+        zix.Dirs[0].Should().BeNull();
     }
 
     [TestMethod]
     public void MissingSectionsAreUnreadable() =>
-        Assert.ThrowsExactly<InvalidDataException>(() => ZixIndex.Parse("1\n0 d:\\x x\n"));
+        FluentActions.Invoking(() => ZixIndex.Parse("1\n0 d:\\x x\n")).Should().ThrowExactly<InvalidDataException>();
 
     [TestMethod]
     public void AnUnclosedDirSectionIsUnreadableAndNamesTheSection()
     {
-        var e = Assert.ThrowsExactly<InvalidDataException>(() => ZixIndex.Parse("1\n-\nDIR: d\n"));
-        Assert.AreEqual("index section 2 is not closed by a '-' line", e.Message);
+        var e = FluentActions
+            .Invoking(() => ZixIndex.Parse("1\n-\nDIR: d\n"))
+            .Should()
+            .ThrowExactly<InvalidDataException>()
+            .Which;
+        e.Message.Should().Be("index section 2 is not closed by a '-' line");
     }
 
     [TestMethod]
     public void ANameListedTwiceResolvesToTheFirstLinesDir()
     {
         var zix = ZixIndex.Parse(Text + "2 a.odf\n2 B.ODF\n1 b.odf\n");
-        Assert.AreEqual(1, zix.Entries["a.odf"]);
-        Assert.IsTrue(zix.TryGetDir("A.ODF", out var a));
-        Assert.AreEqual(1, a);
-        Assert.IsTrue(zix.TryGetDir("b.odf", out var b));
-        Assert.AreEqual(2, b);
-        Assert.AreEqual(0, zix.Faults.Count);
+        zix.Entries["a.odf"].Should().Be(1);
+        zix.TryGetDir("A.ODF", out var a).Should().BeTrue();
+        a.Should().Be(1);
+        zix.TryGetDir("b.odf", out var b).Should().BeTrue();
+        b.Should().Be(2);
+        zix.Faults.Count.Should().Be(0);
     }
 }

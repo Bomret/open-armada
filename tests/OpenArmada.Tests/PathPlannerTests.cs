@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
+using AwesomeAssertions;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using OpenArmada.Formats;
 using OpenArmada.Sandbox;
@@ -86,7 +87,7 @@ public class PathPlannerTests
 
         var route = new PathSearch(0).Run(s, g);
 
-        CollectionAssert.AreEqual(new[] { s, a, g }, route);
+        route.Should().Equal(new[] { s, a, g });
     }
 
     [TestMethod]
@@ -105,7 +106,7 @@ public class PathPlannerTests
 
         var route = new PathSearch(1).Run(s, g);
 
-        CollectionAssert.AreEqual(new[] { s, b, a, g }, route);
+        route.Should().Equal(new[] { s, b, a, g });
     }
 
     [TestMethod]
@@ -115,7 +116,7 @@ public class PathPlannerTests
             g = Node(10, 0);
         s.Link(Node(5, 5), 1);
 
-        Assert.IsNull(new PathSearch(1).Run(s, g));
+        new PathSearch(1).Run(s, g).Should().BeNull();
     }
 
     // ---- the quadtree ----
@@ -131,12 +132,12 @@ public class PathPlannerTests
         var tree = Tree();
 
         // the strip is the cell plus 500 wide (550); the cell that touches its edge is written too (600)
-        Assert.AreEqual(-1, ValueAt(tree, 599, 1500));
-        Assert.AreEqual(100, ValueAt(tree, 601, 1500));
-        Assert.AreEqual(-1, ValueAt(tree, 2401, 1500));
-        Assert.AreEqual(100, ValueAt(tree, 2399, 1500));
-        Assert.AreEqual(-1, ValueAt(tree, 1500, 599));
-        Assert.AreEqual(-1, ValueAt(tree, 1500, 2401));
+        ValueAt(tree, 599, 1500).Should().Be(-1);
+        ValueAt(tree, 601, 1500).Should().Be(100);
+        ValueAt(tree, 2401, 1500).Should().Be(-1);
+        ValueAt(tree, 2399, 1500).Should().Be(100);
+        ValueAt(tree, 1500, 599).Should().Be(-1);
+        ValueAt(tree, 1500, 2401).Should().Be(-1);
     }
 
     [TestMethod]
@@ -146,11 +147,11 @@ public class PathPlannerTests
         tree.Write(1000, 1000, 1000, 1000, 300);
 
         // the point is the corner of four finest cells; each takes the value
-        Assert.AreEqual(300, ValueAt(tree, 975, 975));
-        Assert.AreEqual(300, ValueAt(tree, 1025, 975));
-        Assert.AreEqual(300, ValueAt(tree, 975, 1025));
-        Assert.AreEqual(300, ValueAt(tree, 1025, 1025));
-        Assert.AreEqual(100, ValueAt(tree, 925, 975));
+        ValueAt(tree, 975, 975).Should().Be(300);
+        ValueAt(tree, 1025, 975).Should().Be(300);
+        ValueAt(tree, 975, 1025).Should().Be(300);
+        ValueAt(tree, 1025, 1025).Should().Be(300);
+        ValueAt(tree, 925, 975).Should().Be(100);
     }
 
     [TestMethod]
@@ -159,13 +160,13 @@ public class PathPlannerTests
         var tree = Tree();
         tree.Write(1000, 1000, 1000, 1000, 300);
         tree.Write(1000, 1000, 1000, 1000, 198);
-        Assert.AreEqual(300, ValueAt(tree, 975, 975), "a lower value does not overwrite");
+        ValueAt(tree, 975, 975).Should().Be(300, "a lower value does not overwrite");
         tree.Write(1000, 1000, 1000, 1000, 400);
-        Assert.AreEqual(400, ValueAt(tree, 975, 975), "a higher one does");
+        ValueAt(tree, 975, 975).Should().Be(400, "a higher one does");
         tree.Write(1000, 1000, 1000, 1000, -1);
-        Assert.AreEqual(-1, ValueAt(tree, 975, 975), "impassable wins");
+        ValueAt(tree, 975, 975).Should().Be(-1, "impassable wins");
         tree.Write(1000, 1000, 1000, 1000, 5000);
-        Assert.AreEqual(-1, ValueAt(tree, 975, 975), "and nothing replaces it");
+        ValueAt(tree, 975, 975).Should().Be(-1, "and nothing replaces it");
     }
 
     [TestMethod]
@@ -173,26 +174,26 @@ public class PathPlannerTests
     {
         var tree = Tree();
         tree.Write(1000, 1000, 1000, 1000, 2);
-        Assert.AreEqual(2, ValueAt(tree, 975, 975));
+        ValueAt(tree, 975, 975).Should().Be(2);
         tree.Write(1000, 1000, 1000, 1000, 198);
-        Assert.AreEqual(198, ValueAt(tree, 975, 975));
+        ValueAt(tree, 975, 975).Should().Be(198);
     }
 
     [TestMethod]
     public void AWriteSetsTheDirtyFlagAndARebuildClearsIt()
     {
         var tree = Tree();
-        Assert.IsTrue(tree.Dirty);
+        tree.Dirty.Should().BeTrue();
         tree.Rebuild();
-        Assert.IsFalse(tree.Dirty);
+        tree.Dirty.Should().BeFalse();
         tree.Write(1000, 1000, 1000, 1000, 300);
-        Assert.IsTrue(tree.Dirty);
+        tree.Dirty.Should().BeTrue();
     }
 
     [TestMethod]
     public void AFinestCellCountBeyondWhatIsAllocatedGivesNoPlanner()
     {
-        Assert.IsNull(PathPlanner.Create(Map, Shipped with { QuadtreeResolution = 0.5f }, []));
+        PathPlanner.Create(Map, Shipped with { QuadtreeResolution = 0.5f }, []).Should().BeNull();
     }
 
     [TestMethod]
@@ -201,15 +202,11 @@ public class PathPlannerTests
         // 0x408e30 stores the extents as floats: 500 + 500 + 2000.5 is 3000.5, not 3000
         var tree = PathQuadtree.Create(2000.5f, 1000.25f, Shipped)!;
 
-        Assert.AreEqual(3000.5f, tree.ExtentX);
-        Assert.AreEqual(2000.25f, tree.ExtentZ);
-        Assert.AreEqual(3000.25f, tree.ClampX(3000.25f), "a point under the extent stays where it is");
-        Assert.AreEqual(2000.1f, tree.ClampZ(2000.1f));
-        Assert.AreEqual(
-            3000f,
-            tree.ClampX(3000.75f),
-            "beyond the extent it goes to the extent cut to whole finest cells"
-        );
+        tree.ExtentX.Should().Be(3000.5f);
+        tree.ExtentZ.Should().Be(2000.25f);
+        tree.ClampX(3000.25f).Should().Be(3000.25f, "a point under the extent stays where it is");
+        tree.ClampZ(2000.1f).Should().Be(2000.1f);
+        tree.ClampX(3000.75f).Should().Be(3000f, "beyond the extent it goes to the extent cut to whole finest cells");
     }
 
     // ---- the plans ----
@@ -219,7 +216,7 @@ public class PathPlannerTests
     {
         var route = Planner().Plan(At(900, 1300), At(1100, 1500), Height)!;
 
-        CollectionAssert.AreEqual(new[] { At(900, 1300), At(1100, 1500) }, route.ToArray());
+        route.ToArray().Should().Equal(new[] { At(900, 1300), At(1100, 1500) });
     }
 
     [TestMethod]
@@ -229,12 +226,12 @@ public class PathPlannerTests
         var goal = At(1500, 1000);
         var route = Planner().Plan(start, goal, Height)!;
 
-        Assert.AreEqual(start, route[0]);
-        Assert.AreEqual(goal, route[^1]);
+        route[0].Should().Be(start);
+        route[^1].Should().Be(goal);
         foreach (var p in route)
         {
-            Assert.AreEqual(Height, p.Y, 1e-3, "the points are at the middle of the band");
-            Assert.AreEqual(-1000, p.Z, 1e-3, "and on the straight line");
+            p.Y.Should().BeApproximately(Height, 1e-3f, "the points are at the middle of the band");
+            p.Z.Should().BeApproximately(-1000f, 1e-3f, "and on the straight line");
         }
     }
 
@@ -257,12 +254,11 @@ public class PathPlannerTests
         //   from (500, 1000) to the wall's corner, which crosses x = 700 at z 1325, at its upper end (700, 1100). The corners
         //   of the 50-cells over the wall are the wall's top corners (900 and 1100, 1650: the touching cells widen the wall
         //   by one finest cell each way); from the second one the straight line to the goal is free.
-        CollectionAssert.AreEqual(
-            new[] { (500f, 1000f), (700f, 1100f), (900f, 1650f), (1100f, 1650f), (1500f, 1000f) },
-            Route(route)
-        );
-        Assert.IsTrue(route.Skip(1).Take(route.Count - 2).All(p => p.Y == Height));
-        Assert.IsFalse(Along(route).Any(p => Inside(p, 900, 0, 1100, 1650)), "no point of the route is in the wall");
+        Route(route)
+            .Should()
+            .Equal(new[] { (500f, 1000f), (700f, 1100f), (900f, 1650f), (1100f, 1650f), (1500f, 1000f) });
+        route.Skip(1).Take(route.Count - 2).All(p => p.Y == Height).Should().BeTrue();
+        Along(route).Any(p => Inside(p, 900, 0, 1100, 1650)).Should().BeFalse("no point of the route is in the wall");
     }
 
     [TestMethod]
@@ -271,23 +267,24 @@ public class PathPlannerTests
         var route = Planner(Shipped with { PerformRubberBanding = false }, Wall)
             .Plan(At(500, 1000), At(1500, 1000), Height)!;
 
-        CollectionAssert.AreEqual(
-            new[]
-            {
-                (500f, 1000f),
-                (800f, 1000f),
-                (800f, 1200f),
-                (800f, 1400f),
-                (800f, 1600f),
-                (925f, 1675f),
-                (975f, 1675f),
-                (1025f, 1675f),
-                (1075f, 1675f),
-                (1500f, 1500f),
-                (1500f, 1000f),
-            },
-            Route(route)
-        );
+        Route(route)
+            .Should()
+            .Equal(
+                new[]
+                {
+                    (500f, 1000f),
+                    (800f, 1000f),
+                    (800f, 1200f),
+                    (800f, 1400f),
+                    (800f, 1600f),
+                    (925f, 1675f),
+                    (975f, 1675f),
+                    (1025f, 1675f),
+                    (1075f, 1675f),
+                    (1500f, 1500f),
+                    (1500f, 1000f),
+                }
+            );
     }
 
     [TestMethod]
@@ -296,22 +293,23 @@ public class PathPlannerTests
         var route = Planner(Shipped with { UsePathPlanning = false }, Wall)
             .Plan(At(500, 1000), At(1500, 1000), Height)!;
 
-        CollectionAssert.AreEqual(new[] { At(500, 1000), At(1500, 1000) }, route.ToArray());
+        route.ToArray().Should().Equal(new[] { At(500, 1000), At(1500, 1000) });
     }
 
     [TestMethod]
     public void AGoalInAnImpassableCellHasNoPathEvenWithoutPathPlanning()
     {
-        Assert.IsNull(Planner(null, Wall).Plan(At(500, 1000), At(1000, 800), Height));
-        Assert.IsNull(
-            Planner(Shipped with { UsePathPlanning = false }, Wall).Plan(At(500, 1000), At(1000, 800), Height)
-        );
+        Planner(null, Wall).Plan(At(500, 1000), At(1000, 800), Height).Should().BeNull();
+        Planner(Shipped with { UsePathPlanning = false }, Wall)
+            .Plan(At(500, 1000), At(1000, 800), Height)
+            .Should()
+            .BeNull();
     }
 
     [TestMethod]
     public void AGoalThatIsNotANumberIsOffTheGridAndHasNoPath()
     {
-        Assert.IsNull(Planner().Plan(At(500, 1000), new Vector3(float.NaN, Height, float.NaN), Height));
+        Planner().Plan(At(500, 1000), new Vector3(float.NaN, Height, float.NaN), Height).Should().BeNull();
     }
 
     [TestMethod]
@@ -326,7 +324,7 @@ public class PathPlannerTests
             new PathWrite(1150, 850, 1150, 1150, 0, -1),
         };
 
-        Assert.IsNull(Planner(null, ring).Plan(At(300, 1000), At(1000, 1000), Height));
+        Planner(null, ring).Plan(At(300, 1000), At(1000, 1000), Height).Should().BeNull();
     }
 
     [TestMethod]
@@ -334,7 +332,7 @@ public class PathPlannerTests
     {
         var route = Planner(null, Wall).Plan(At(1000, 800), At(1500, 1000), Height);
 
-        Assert.IsNotNull(route, "an impassable cell has edges out of it");
+        route.Should().NotBeNull("an impassable cell has edges out of it");
     }
 
     [TestMethod]
@@ -344,8 +342,8 @@ public class PathPlannerTests
         var goal = At(30, 1000);
         var route = Planner().Plan(At(500, 1000), goal, Height)!;
 
-        Assert.AreEqual(goal, route[^1]);
-        Assert.IsTrue(route.Count >= 2);
+        route[^1].Should().Be(goal);
+        (route.Count >= 2).Should().BeTrue();
     }
 
     [TestMethod]
@@ -353,11 +351,11 @@ public class PathPlannerTests
     {
         var planner = Planner();
 
-        Assert.AreEqual(new Vector2(100, 100), planner.ClampToMapEdge(new Vector2(-50, 20)));
-        Assert.AreEqual(new Vector2(1000, 1000), planner.ClampToMapEdge(new Vector2(1000, 1000)));
+        planner.ClampToMapEdge(new Vector2(-50, 20)).Should().Be(new Vector2(100, 100));
+        planner.ClampToMapEdge(new Vector2(1000, 1000)).Should().Be(new Vector2(1000, 1000));
         var high = planner.ClampToMapEdge(new Vector2(2500, 1999));
-        Assert.AreEqual(1900f - 0.1f, high.X, 1e-3);
-        Assert.AreEqual(1900f - 0.1f, high.Y, 1e-3);
+        high.X.Should().BeApproximately(1900f - 0.1f, 1e-3f);
+        high.Y.Should().BeApproximately(1900f - 0.1f, 1e-3f);
     }
 
     [TestMethod]
@@ -365,8 +363,8 @@ public class PathPlannerTests
     {
         var planner = Planner(Shipped with { MapEdgeBuffer = 40, MapEdgeEpsilon = 1 });
 
-        Assert.AreEqual(new Vector2(40, 40), planner.ClampToMapEdge(new Vector2(0, 0)));
-        Assert.AreEqual(1959f, planner.ClampToMapEdge(new Vector2(5000, 0)).X, 1e-3);
+        planner.ClampToMapEdge(new Vector2(0, 0)).Should().Be(new Vector2(40, 40));
+        planner.ClampToMapEdge(new Vector2(5000, 0)).X.Should().BeApproximately(1959f, 1e-3f);
     }
 
     [TestMethod]
@@ -374,13 +372,13 @@ public class PathPlannerTests
     {
         var planner = Planner();
         var before = planner.Plan(At(500, 1000), At(1500, 1000), Height)!;
-        Assert.IsTrue(before.All(p => Math.Abs(p.Z + 1000) < 1e-3), "straight before the wall");
+        before.All(p => Math.Abs(p.Z + 1000) < 1e-3).Should().BeTrue("straight before the wall");
 
         planner.Write(Wall);
         var after = planner.Plan(At(500, 1000), At(1500, 1000), Height)!;
 
-        Assert.IsFalse(Along(after).Any(p => Inside(p, 900, 0, 1100, 1650)));
-        Assert.IsTrue(after.Count > before.Count);
+        Along(after).Any(p => Inside(p, 900, 0, 1100, 1650)).Should().BeFalse();
+        (after.Count > before.Count).Should().BeTrue();
     }
 
     [TestMethod]
@@ -390,7 +388,7 @@ public class PathPlannerTests
         var cost = new PathWrite(1000, 1000, 1000, 1000, 250, 2000);
         var route = Planner(null, cost).Plan(At(500, 1000), At(1500, 1000), Height)!;
 
-        Assert.IsFalse(Along(route).Any(p => Inside(p, 760, 760, 1240, 1240)), "the route stays out of the square");
+        Along(route).Any(p => Inside(p, 760, 760, 1240, 1240)).Should().BeFalse("the route stays out of the square");
     }
 
     [TestMethod]
@@ -401,7 +399,7 @@ public class PathPlannerTests
         var cheap = new PathWrite(1000, 1000, 1000, 1000, 250, 198);
         var route = Planner(null, cheap).Plan(At(500, 1000), At(1500, 1000), Height)!;
 
-        Assert.IsTrue(Along(route).Any(p => Inside(p, 760, 760, 1240, 1240)));
+        Along(route).Any(p => Inside(p, 760, 760, 1240, 1240)).Should().BeTrue();
     }
 
     // ---- the plans around each kind of obstacle the map writes ----
@@ -451,8 +449,8 @@ public class PathPlannerTests
 
         var route = AroundObject(PathObstacles.Writes(Shipped, [site], [], [], []));
 
-        CollectionAssert.AreEqual(BelowTheObstacle, Route(route));
-        Assert.IsFalse(Along(route).Any(p => Inside(p, 925, 925, 1075, 1075)), "the core is impassable");
+        Route(route).Should().Equal(BelowTheObstacle);
+        Along(route).Any(p => Inside(p, 925, 925, 1075, 1075)).Should().BeFalse("the core is impassable");
     }
 
     [TestMethod]
@@ -468,8 +466,8 @@ public class PathPlannerTests
 
         var route = AroundObject(PathObstacles.Writes(Shipped, [], [], [hole], []));
 
-        CollectionAssert.AreEqual(BelowTheObstacle, Route(route));
-        Assert.IsFalse(Along(route).Any(p => Inside(p, 850, 850, 1150, 1150)), "1.5 x 100 on each side is impassable");
+        Route(route).Should().Equal(BelowTheObstacle);
+        Along(route).Any(p => Inside(p, 850, 850, 1150, 1150)).Should().BeFalse("1.5 x 100 on each side is impassable");
     }
 
     [TestMethod]
@@ -490,11 +488,11 @@ public class PathPlannerTests
         {
             var route = AroundObject(PathObstacles.Writes(Shipped, [], [Of(cost)], [], []));
 
-            CollectionAssert.AreEqual(BelowTheObstacle, Route(route), $"cost {cost}");
-            Assert.IsFalse(
-                Along(route).Any(p => Inside(p, 830, 830, 1170, 1170)),
-                $"cost {cost}: the pad is 1.8 x 100"
-            );
+            Route(route).Should().Equal(BelowTheObstacle, $"cost {cost}");
+            Along(route)
+                .Any(p => Inside(p, 830, 830, 1170, 1170))
+                .Should()
+                .BeFalse($"cost {cost}: the pad is 1.8 x 100");
         }
     }
 
@@ -505,8 +503,8 @@ public class PathPlannerTests
 
         var route = AroundObject(PathObstacles.Writes(Shipped, [], [], [], [station]));
 
-        CollectionAssert.AreEqual(new[] { (300f, 1000f), (700f, 900f), (1100f, 900f), (1700f, 1000f) }, Route(route));
-        Assert.IsFalse(Along(route).Any(p => Inside(p, 940, 940, 1060, 1060)));
+        Route(route).Should().Equal(new[] { (300f, 1000f), (700f, 900f), (1100f, 900f), (1700f, 1000f) });
+        Along(route).Any(p => Inside(p, 940, 940, 1060, 1060)).Should().BeFalse();
     }
 
     [TestMethod]
@@ -516,7 +514,7 @@ public class PathPlannerTests
         var goal = new Vector3(1500, 12f, -1000);
         var route = Planner(null, Wall).Plan(start, goal, Height)!;
 
-        Assert.AreEqual(start, route[0]);
-        Assert.AreEqual(goal, route[^1]);
+        route[0].Should().Be(start);
+        route[^1].Should().Be(goal);
     }
 }

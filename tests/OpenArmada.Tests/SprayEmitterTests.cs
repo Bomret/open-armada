@@ -1,6 +1,7 @@
 using System;
 using System.Linq;
 using System.Numerics;
+using AwesomeAssertions;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using OpenArmada.Formats;
 using OpenArmada.Sandbox;
@@ -69,7 +70,7 @@ public class SprayEmitterTests
     {
         var spray = Spray(Definition(period: 0.11));
         Run(spray, 1, framesPerSecond);
-        Assert.AreEqual(8, spray.Particles.Count);
+        spray.Particles.Count.Should().Be(8);
     }
 
     [TestMethod]
@@ -77,7 +78,7 @@ public class SprayEmitterTests
     {
         var spray = Spray(Definition(period: 0.11));
         spray.Step(1, true, Origin);
-        Assert.AreEqual(8, spray.Particles.Count);
+        spray.Particles.Count.Should().Be(8);
     }
 
     [TestMethod]
@@ -85,7 +86,7 @@ public class SprayEmitterTests
     {
         var spray = Spray(Definition(period: 0.01));
         spray.Step(1, true, Origin);
-        Assert.AreEqual(50, spray.Particles.Count);
+        spray.Particles.Count.Should().Be(50);
     }
 
     [TestMethod]
@@ -93,7 +94,7 @@ public class SprayEmitterTests
     {
         var spray = Spray(Definition(period: 0));
         Run(spray, 1, 10);
-        Assert.AreEqual(50, spray.Particles.Count);
+        spray.Particles.Count.Should().Be(50);
     }
 
     // A period of 0 spawns on every tick, so the live count is bounded by the ticks of one lifespan, however long the
@@ -111,7 +112,7 @@ public class SprayEmitterTests
             most = Math.Max(most, spray.Particles.Count);
         }
 
-        Assert.IsTrue(most <= bound, $"{most} live particles, more than {bound}");
+        (most <= bound).Should().BeTrue($"{most} live particles, more than {bound}");
     }
 
     [TestMethod]
@@ -121,7 +122,7 @@ public class SprayEmitterTests
         // tick: with no carry that is one particle per 0.12 s (about 8.3 per second), 8 in the 50 ticks of a second.
         var spray = Spray(Definition(period: 0.1));
         Run(spray, 1, 50);
-        Assert.AreEqual(8, spray.Particles.Count);
+        spray.Particles.Count.Should().Be(8);
     }
 
     [TestMethod]
@@ -130,11 +131,11 @@ public class SprayEmitterTests
         var spray = Spray(Definition(period: 100, velocity: 8));
         var frame = new EmitterFrame(new Vector3(5, 1, 2), Vector3.UnitX, Vector3.UnitY, Vector3.UnitZ);
         First(spray, frame);
-        Assert.AreEqual(new Vector3(5, 1, 2), spray.Particles.Single().Position);
+        spray.Particles.Single().Position.Should().Be(new Vector3(5, 1, 2));
         Run(spray, 0.5, 10, frame: frame);
-        Assert.AreEqual(5, spray.Particles.Single().Position.X, 1e-4);
-        Assert.AreEqual(1, spray.Particles.Single().Position.Y, 1e-4);
-        Assert.AreEqual(6, spray.Particles.Single().Position.Z, 1e-4);
+        spray.Particles.Single().Position.X.Should().BeApproximately(5f, 1e-4f);
+        spray.Particles.Single().Position.Y.Should().BeApproximately(1f, 1e-4f);
+        spray.Particles.Single().Position.Z.Should().BeApproximately(6f, 1e-4f);
     }
 
     [TestMethod]
@@ -145,10 +146,9 @@ public class SprayEmitterTests
         First(spray, turned);
         Run(spray, 0.5, 10, frame: turned);
         var position = spray.Particles.Single().Position;
-        Assert.AreEqual(
-            (9f, 1f, 2f),
-            (MathF.Round(position.X, 3), MathF.Round(position.Y, 3), MathF.Round(position.Z, 3))
-        );
+        ((MathF.Round(position.X, 3), MathF.Round(position.Y, 3), MathF.Round(position.Z, 3)))
+            .Should()
+            .Be((9f, 1f, 2f));
     }
 
     [TestMethod]
@@ -158,7 +158,7 @@ public class SprayEmitterTests
         var turned = new EmitterFrame(Vector3.Zero, -Vector3.UnitZ, Vector3.UnitY, Vector3.UnitX);
         First(spray, turned);
         Run(spray, 1, 10, frame: turned);
-        Assert.AreEqual(new Vector3(10, 0, 0).X, spray.Particles.Single().Position.X, 1e-4);
+        spray.Particles.Single().Position.X.Should().BeApproximately(new Vector3(10, 0, 0).X, 1e-4f);
     }
 
     [TestMethod]
@@ -179,20 +179,23 @@ public class SprayEmitterTests
         Run(spray, 0.16, 50); // 8 ticks, one particle each
         var directions = spray.Particles.Select(p => Vector3.Normalize(p.Velocity)).ToList();
         var spread = 5 * Math.PI / 180;
-        Assert.AreEqual(8, directions.Count);
-        Assert.AreEqual(
-            (
-                Math.Round(Math.Cos(spread) * Math.Sin(spread), 4),
-                Math.Round(Math.Sin(spread), 4),
-                Math.Round(Math.Acos(Math.Cos(spread) * Math.Cos(spread)), 4)
-            ),
+        directions.Count.Should().Be(8);
+        (
             (
                 Math.Round(directions.Max(d => Math.Abs(d.X)), 4),
                 Math.Round(directions.Max(d => Math.Abs(d.Y)), 4),
                 Math.Round(directions.Max(d => Math.Acos(d.Z)), 4)
-            ),
-            "largest x, y, and tilt"
-        );
+            )
+        )
+            .Should()
+            .Be(
+                (
+                    Math.Round(Math.Cos(spread) * Math.Sin(spread), 4),
+                    Math.Round(Math.Sin(spread), 4),
+                    Math.Round(Math.Acos(Math.Cos(spread) * Math.Cos(spread)), 4)
+                ),
+                "largest x, y, and tilt"
+            );
     }
 
     [TestMethod]
@@ -202,10 +205,7 @@ public class SprayEmitterTests
         var b = Spray(Definition(spread: 5), seed: 7);
         Run(a, 1, 10);
         Run(b, 1, 10);
-        CollectionAssert.AreEqual(
-            a.Particles.Select(p => p.Position).ToArray(),
-            b.Particles.Select(p => p.Position).ToArray()
-        );
+        b.Particles.Select(p => p.Position).ToArray().Should().Equal(a.Particles.Select(p => p.Position).ToArray());
     }
 
     [TestMethod]
@@ -214,9 +214,9 @@ public class SprayEmitterTests
         var spray = Spray(Definition(period: 100, lifespan: 1));
         First(spray);
         Run(spray, 0.9, 10);
-        Assert.AreEqual(1, spray.Particles.Count);
+        spray.Particles.Count.Should().Be(1);
         Run(spray, 0.1, 10);
-        Assert.AreEqual(0, spray.Particles.Count);
+        spray.Particles.Count.Should().Be(0);
     }
 
     [TestMethod]
@@ -225,7 +225,7 @@ public class SprayEmitterTests
         var spray = Spray(Definition(period: 100, expansion: 1.1));
         First(spray);
         Run(spray, 0.5, 10);
-        Assert.AreEqual(2 + 1.1 * 0.5, spray.Size(2, spray.Particles.Single()), 1e-6);
+        spray.Size(2, spray.Particles.Single()).Should().BeApproximately(2 + 1.1 * 0.5, 1e-6);
     }
 
     [TestMethod]
@@ -234,13 +234,15 @@ public class SprayEmitterTests
         var spray = Spray(Definition(period: 100, expansion: -1));
         First(spray);
         Run(spray, 1.5, 10);
-        Assert.IsTrue(
-            SprayEmitter.Drawn(spray.Size(2, spray.Particles.Single()), spray.Size(2, spray.Particles.Single()))
-        );
+        SprayEmitter
+            .Drawn(spray.Size(2, spray.Particles.Single()), spray.Size(2, spray.Particles.Single()))
+            .Should()
+            .BeTrue();
         Run(spray, 0.5, 10);
-        Assert.IsFalse(
-            SprayEmitter.Drawn(spray.Size(2, spray.Particles.Single()), spray.Size(2, spray.Particles.Single()))
-        );
+        SprayEmitter
+            .Drawn(spray.Size(2, spray.Particles.Single()), spray.Size(2, spray.Particles.Single()))
+            .Should()
+            .BeFalse();
     }
 
     [TestMethod]
@@ -248,7 +250,7 @@ public class SprayEmitterTests
     {
         var spray = Spray(Definition());
         Run(spray, 2, 10, showing: false);
-        Assert.AreEqual(0, spray.Particles.Count);
+        spray.Particles.Count.Should().Be(0);
     }
 
     [TestMethod]
@@ -256,9 +258,9 @@ public class SprayEmitterTests
     {
         var spray = Spray(Definition(period: 0.11));
         Run(spray, 0.1, 50);
-        Assert.AreEqual(0, spray.Particles.Count);
+        spray.Particles.Count.Should().Be(0);
         Run(spray, 0.02, 50);
-        Assert.AreEqual(1, spray.Particles.Count);
+        spray.Particles.Count.Should().Be(1);
     }
 
     // The instance's particle list moves and ages every particle each frame (0x58cb60, 0x58b4f0), whatever the
@@ -269,10 +271,10 @@ public class SprayEmitterTests
         var spray = Spray(Definition(period: 100, lifespan: 2, velocity: 8));
         First(spray);
         Run(spray, 0.5, 10, showing: false);
-        Assert.AreEqual(0.5, spray.Particles.Single().Age, 1e-6);
-        Assert.AreEqual(4, spray.Particles.Single().Position.Z, 1e-4);
+        spray.Particles.Single().Age.Should().BeApproximately(0.5, 1e-6);
+        spray.Particles.Single().Position.Z.Should().BeApproximately(4f, 1e-4f);
         Run(spray, 1.5, 10, showing: false);
-        Assert.AreEqual(0, spray.Particles.Count);
+        spray.Particles.Count.Should().Be(0);
     }
 
     [TestMethod]
@@ -282,9 +284,9 @@ public class SprayEmitterTests
         Run(spray, 0.06, 50);
         Run(spray, 1, 10, showing: false);
         Run(spray, 0.04, 50);
-        Assert.AreEqual(0, spray.Particles.Count);
+        spray.Particles.Count.Should().Be(0);
         Run(spray, 0.02, 50);
-        Assert.AreEqual(1, spray.Particles.Count);
+        spray.Particles.Count.Should().Be(1);
     }
 
     [TestMethod]
@@ -293,6 +295,6 @@ public class SprayEmitterTests
         var spray = Spray(Definition(period: 0.11));
         Run(spray, 1, 10, showing: false);
         Run(spray, 1, 10);
-        Assert.AreEqual(8, spray.Particles.Count);
+        spray.Particles.Count.Should().Be(8);
     }
 }

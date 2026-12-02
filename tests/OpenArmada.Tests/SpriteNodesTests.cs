@@ -1,6 +1,7 @@
 using System.IO;
 using System.Linq;
 using System.Numerics;
+using AwesomeAssertions;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using OpenArmada.Assets;
 using OpenArmada.Formats;
@@ -68,24 +69,23 @@ public class SpriteNodesTests
         var files = Install();
         var model = Model(Enumerable.Range(1, 8).Select(i => $"critical{i}").ToArray());
         var resolved = SpriteNodes.For(files, model);
-        Assert.AreEqual(8, resolved.Nodes.Count);
-        Assert.AreEqual(0, resolved.Reports.Count);
+        resolved.Nodes.Count.Should().Be(8);
+        resolved.Reports.Count.Should().Be(0);
         var first = resolved.Nodes.Single(n => n.Node.Name == "critical1");
-        Assert.AreSame(model.Nodes[1], first.Node);
-        Assert.AreEqual(("bigorange", "additive"), (first.Sprite.Sprite.Name, first.Sprite.Sprite.Material));
-        Assert.AreEqual(4, first.Sprite.Frames.Count); // its own flipbook, as a shot sprite's
-        Assert.AreEqual(0.1, first.Sprite.FrameSeconds, 1e-9);
-        Assert.AreEqual(
-            (40f, 40f, new Vector3(1, 1, 1), true),
-            (first.Width, first.Height, first.Colour, first.Billboard)
-        );
-        Assert.IsTrue(first.At(1.0, loop: true).Draw);
-        Assert.IsFalse(first.At(1.2, loop: true).Draw); // explode1.1 hides at 1.099
+        first.Node.Should().BeSameAs(model.Nodes[1]);
+        ((first.Sprite.Sprite.Name, first.Sprite.Sprite.Material)).Should().Be(("bigorange", "additive"));
+        first.Sprite.Frames.Count.Should().Be(4); // its own flipbook, as a shot sprite's
+        first.Sprite.FrameSeconds.Should().BeApproximately(0.1, 1e-9);
+        ((first.Width, first.Height, first.Colour, first.Billboard))
+            .Should()
+            .Be((40f, 40f, new Vector3(1, 1, 1), true));
+        first.At(1.0, loop: true).Draw.Should().BeTrue();
+        first.At(1.2, loop: true).Draw.Should().BeFalse(); // explode1.1 hides at 1.099
         var sixth = resolved.Nodes.Single(n => n.Node.Name == "critical6");
-        Assert.AreEqual((15f, new Vector3(1, .5f, 1)), (sixth.Width, sixth.Colour));
-        Assert.IsTrue(sixth.At(1.2, loop: true).Draw); // explode1.3 hides at 1.299
-        Assert.IsFalse(resolved.Nodes.Single(n => n.Node.Name == "critical8").Billboard);
-        Assert.AreEqual(0, SpriteNodes.For(files, Model("hull")).Nodes.Count); // a node without a sprite node carries none
+        ((sixth.Width, sixth.Colour)).Should().Be((15f, new Vector3(1, .5f, 1)));
+        sixth.At(1.2, loop: true).Draw.Should().BeTrue(); // explode1.3 hides at 1.299
+        resolved.Nodes.Single(n => n.Node.Name == "critical8").Billboard.Should().BeFalse();
+        SpriteNodes.For(files, Model("hull")).Nodes.Count.Should().Be(0); // a node without a sprite node carries none
     }
 
     [TestMethod]
@@ -96,7 +96,7 @@ public class SpriteNodesTests
         );
         var crew = SpriteNodes.For(files, Model("crew1")).Nodes.Single();
         var at = crew.At(0.375, loop: true);
-        Assert.IsTrue(Vector3.Distance(new Vector3(.5f, .75f, 0), at.Colour) < 1e-4f, at.Colour.ToString());
+        (Vector3.Distance(new Vector3(.5f, .75f, 0), at.Colour) < 1e-4f).Should().BeTrue(at.Colour.ToString());
     }
 
     [TestMethod]
@@ -110,12 +110,12 @@ public class SpriteNodesTests
             )
         );
         var resolved = SpriteNodes.For(files, Model("a", "b", "c"));
-        CollectionAssert.AreEquivalent(new[] { "b", "c" }, resolved.Nodes.Select(n => n.Node.Name).ToArray());
-        Assert.IsTrue(resolved.Nodes.All(n => n.Animation == null));
-        Assert.AreEqual(2, resolved.Reports.Count);
-        CollectionAssert.AreEqual(new[] { "nosuch" }, resolved.Reports[0].Names.ToArray());
-        CollectionAssert.AreEqual(new[] { "nosuchanim" }, resolved.Reports[1].Names.ToArray());
-        Assert.AreEqual(1, resolved.Reports[1].Count);
+        resolved.Nodes.Select(n => n.Node.Name).ToArray().Should().BeEquivalentTo(new[] { "b", "c" });
+        resolved.Nodes.All(n => n.Animation == null).Should().BeTrue();
+        resolved.Reports.Count.Should().Be(2);
+        resolved.Reports[0].Names.ToArray().Should().Equal(new[] { "nosuch" });
+        resolved.Reports[1].Names.ToArray().Should().Equal(new[] { "nosuchanim" });
+        resolved.Reports[1].Count.Should().Be(1);
     }
 
     [TestMethod]
@@ -129,9 +129,9 @@ public class SpriteNodesTests
             )
         );
         var resolved = SpriteNodes.For(files, Model("CRITICAL1", "fx.a", "Dup"));
-        Assert.AreEqual(40f, resolved.Nodes.Single(n => n.Node.Name == "CRITICAL1").Width);
-        Assert.AreEqual(3f, resolved.Nodes.Single(n => n.Node.Name == "fx.a").Width);
-        Assert.AreEqual(1f, resolved.Nodes.Single(n => n.Node.Name == "Dup").Width);
+        resolved.Nodes.Single(n => n.Node.Name == "CRITICAL1").Width.Should().Be(40f);
+        resolved.Nodes.Single(n => n.Node.Name == "fx.a").Width.Should().Be(3f);
+        resolved.Nodes.Single(n => n.Node.Name == "Dup").Width.Should().Be(1f);
     }
 
     // Ship models carry several instances of one light as "greenconst", "greenconst_2", "greenconst_3".
@@ -142,9 +142,9 @@ public class SpriteNodesTests
             ("Sprites/lights.spr", "sprite_table\n@sprite_node critical1_2 sparkball1 const (5,5) (1,1,1)\n")
         );
         var resolved = SpriteNodes.For(files, Model("critical1_3", "critical1_2", "critical1_x"));
-        Assert.AreEqual(40f, resolved.Nodes.Single(n => n.Node.Name == "critical1_3").Width);
-        Assert.AreEqual(5f, resolved.Nodes.Single(n => n.Node.Name == "critical1_2").Width); // an exact name wins
-        Assert.IsFalse(resolved.Nodes.Any(n => n.Node.Name == "critical1_x"));
+        resolved.Nodes.Single(n => n.Node.Name == "critical1_3").Width.Should().Be(40f);
+        resolved.Nodes.Single(n => n.Node.Name == "critical1_2").Width.Should().Be(5f); // an exact name wins
+        resolved.Nodes.Any(n => n.Node.Name == "critical1_x").Should().BeFalse();
     }
 
     // An unreadable line is reported for a model that has the node it names; one naming no node of the model is silent.
@@ -159,8 +159,8 @@ public class SpriteNodesTests
             )
         );
         var resolved = SpriteNodes.For(files, Model("a", "b"));
-        Assert.AreEqual("b", resolved.Nodes.Single().Node.Name);
-        StringAssert.Contains(resolved.Reports.Single().Names.Single(), "lights.spr:2");
+        resolved.Nodes.Single().Node.Name.Should().Be("b");
+        resolved.Reports.Single().Names.Single().Should().Contain("lights.spr:2");
     }
 
     // An unreadable line reaches a numbered instance of its node as a readable line does.
@@ -169,7 +169,7 @@ public class SpriteNodesTests
     {
         var files = Install(("Sprites/lights.spr", "sprite_table\n@sprite_node x sparkball1 const (1,x) (1,1,1)\n"));
         var resolved = SpriteNodes.For(files, Model("x_2"));
-        StringAssert.Contains(resolved.Reports.Single().Names.Single(), "lights.spr:2");
+        resolved.Reports.Single().Names.Single().Should().Contain("lights.spr:2");
     }
 
     // A node a readable line draws is not reported for an unreadable line of its name in another table.
@@ -181,8 +181,8 @@ public class SpriteNodesTests
             ("Sprites/b.spr", "sprite_table\n@sprite_node y sparkball1 const (1,x) (1,1,1)\n")
         );
         var resolved = SpriteNodes.For(files, Model("y"));
-        Assert.AreEqual("y", resolved.Nodes.Single().Node.Name);
-        Assert.AreEqual(0, resolved.Reports.Count);
+        resolved.Nodes.Single().Node.Name.Should().Be("y");
+        resolved.Reports.Count.Should().Be(0);
     }
 
     [TestMethod]
@@ -190,19 +190,19 @@ public class SpriteNodesTests
     {
         var nodes = SpriteNodes.For(Install(), Model("critical1", "critical2")).Nodes;
         var flip = nodes.Single(n => n.Node.Name == "critical1").Sprite; // four frames of 0.1 s
-        Assert.AreEqual(flip.Frames[0], flip.FrameAt(0.05));
-        Assert.AreEqual(flip.Frames[2], flip.FrameAt(0.25));
-        Assert.AreEqual(flip.Frames[1], flip.FrameAt(0.55)); // the flipbook loops
+        flip.FrameAt(0.05).Should().Be(flip.Frames[0]);
+        flip.FrameAt(0.25).Should().Be(flip.Frames[2]);
+        flip.FrameAt(0.55).Should().Be(flip.Frames[1]); // the flipbook loops
         var still = nodes.Single(n => n.Node.Name == "critical2").Sprite;
-        Assert.AreEqual(still.Frames[0], still.FrameAt(7.3));
+        still.FrameAt(7.3).Should().Be(still.Frames[0]);
     }
 
     [TestMethod]
     public void ResolvingSeveralModelsReadsEachSpriteTableOnce()
     {
         var files = Install();
-        Assert.AreEqual(40f, SpriteNodes.For(files, Model("critical1")).Nodes.Single().Width);
+        SpriteNodes.For(files, Model("critical1")).Nodes.Single().Width.Should().Be(40f);
         File.WriteAllText(Path.Combine(root, "Sprites", "explosion.spr"), "sprite_table\n");
-        Assert.AreEqual(40f, SpriteNodes.For(files, Model("critical1")).Nodes.Single().Width);
+        SpriteNodes.For(files, Model("critical1")).Nodes.Single().Width.Should().Be(40f);
     }
 }

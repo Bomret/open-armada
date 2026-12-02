@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
+using AwesomeAssertions;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using OpenArmada.Sandbox;
 using static OpenArmada.Tests.CombatFixtures;
@@ -98,8 +99,8 @@ public class DogfightTests
         var rig = Build(V(0, 0), V(300, 0), [Weapon(range: 1000, targetLocation: true)], heading: 0);
         var start = rig.Pose.Position;
         rig.Tick(400);
-        Assert.IsTrue(Vector3.Distance(start, rig.Pose.Position) < 1, "it stays where it is");
-        Assert.AreEqual(MathF.PI / 2, rig.Pose.Heading, 0.1f, "it faces the target at +X");
+        (Vector3.Distance(start, rig.Pose.Position) < 1).Should().BeTrue("it stays where it is");
+        rig.Pose.Heading.Should().BeApproximately(MathF.PI / 2, 0.1f, "it faces the target at +X");
     }
 
     [TestMethod]
@@ -107,10 +108,9 @@ public class DogfightTests
     {
         var rig = Build(V(0, 0), V(3000, 0), [Weapon(range: 1000, targetLocation: true)], heading: MathF.PI / 2);
         rig.Tick(600);
-        Assert.IsTrue(
-            rig.Distance < 3000 - 30,
-            $"it closes while the gap exceeds the range less 50, at {rig.Distance}"
-        );
+        (rig.Distance < 3000 - 30)
+            .Should()
+            .BeTrue($"it closes while the gap exceeds the range less 50, at {rig.Distance}");
     }
 
     [TestMethod]
@@ -125,10 +125,10 @@ public class DogfightTests
             heading: MathF.PI / 2
         );
         rig.Tick(2);
-        Assert.AreEqual(MoveKind.MoveTo, rig.World.State(rig.A)!.Intent.Kind);
+        rig.World.State(rig.A)!.Intent.Kind.Should().Be(MoveKind.MoveTo);
         var plain = Build(V(0, 0), V(80, 0), [Weapon(range: 1000)], heading: MathF.PI / 2);
         plain.Tick(2);
-        Assert.AreEqual(MoveKind.Dogfight, plain.World.State(plain.A)!.Intent.Kind);
+        plain.World.State(plain.A)!.Intent.Kind.Should().Be(MoveKind.Dogfight);
     }
 
     [TestMethod]
@@ -136,7 +136,7 @@ public class DogfightTests
     {
         var rig = Build(V(0, 0), V(40, 0), borg: true, heading: 0);
         rig.Tick(600);
-        Assert.AreEqual(0f, rig.Pose.Heading, 0.01f);
+        rig.Pose.Heading.Should().BeApproximately(0f, 0.01f);
     }
 
     [TestMethod]
@@ -144,8 +144,8 @@ public class DogfightTests
     {
         var rig = Build(V(0, 0), V(40, 0), heading: 0); // the gap of 40 is within the range 100 less 50
         rig.Tick(600);
-        Assert.AreEqual(MathF.PI / 2, rig.Pose.Heading, 0.1f);
-        Assert.IsTrue(rig.Flight.Speed < 0.5f, "nearly still");
+        rig.Pose.Heading.Should().BeApproximately(MathF.PI / 2, 0.1f);
+        (rig.Flight.Speed < 0.5f).Should().BeTrue("nearly still");
     }
 
     [TestMethod]
@@ -154,10 +154,10 @@ public class DogfightTests
         // the attacker's radius of 100 puts the dogfight's start at a distance of range + 50
         var far = Build(V(0, 0), V(140, 0), radius: 100, heading: MathF.PI / 2);
         far.Tick(2);
-        Assert.AreEqual(1f, far.Flight.Controls.Throttle, 1e-4f, "140 is beyond the range of 100");
+        far.Flight.Controls.Throttle.Should().BeApproximately(1f, 1e-4f, "140 is beyond the range of 100");
         var near = Build(V(0, 0), V(90, 0), radius: 100, heading: MathF.PI / 2);
         near.Tick(2);
-        Assert.AreEqual(0.001f, near.Flight.Controls.Throttle, 1e-4f, "90 is inside the range");
+        near.Flight.Controls.Throttle.Should().BeApproximately(0.001f, 1e-4f, "90 is inside the range");
     }
 
     // The attacker's throttle after the target has drifted along +X by `perTick` each tick, in the direct move (the gap
@@ -172,7 +172,7 @@ public class DogfightTests
             rig.Tick();
         }
 
-        Assert.AreEqual(MoveKind.MoveTo, rig.World.State(rig.A)!.Intent.Kind);
+        rig.World.State(rig.A)!.Intent.Kind.Should().Be(MoveKind.MoveTo);
 
         return rig.Flight.Controls.Throttle;
     }
@@ -185,8 +185,8 @@ public class DogfightTests
         var away = ThrottleWhileTheTargetDrifts(0.005f);
         var still = ThrottleWhileTheTargetDrifts(0);
         var closing = ThrottleWhileTheTargetDrifts(-0.005f);
-        Assert.IsTrue(away - still > 0.02f, $"away {away}, still {still}");
-        Assert.IsTrue(still - closing > 0.02f, $"still {still}, closing {closing}");
+        (away - still > 0.02f).Should().BeTrue($"away {away}, still {still}");
+        (still - closing > 0.02f).Should().BeTrue($"still {still}, closing {closing}");
     }
 
     [TestMethod]
@@ -194,9 +194,9 @@ public class DogfightTests
     {
         var rig = Build(V(0, 0), V(0, 700), heading: 0);
         rig.Tick(10);
-        Assert.IsNotNull(rig.Flight.Order, "it closes by path first");
+        rig.Flight.Order.Should().NotBeNull("it closes by path first");
         rig.Tick(3500);
-        Assert.IsNull(rig.Flight.Order);
+        rig.Flight.Order.Should().BeNull();
     }
 
     [TestMethod]
@@ -212,13 +212,13 @@ public class DogfightTests
             if (rig.World.State(rig.A)!.Intent.Kind == MoveKind.Dogfight && rig.Distance > 100)
             {
                 drove = true;
-                Assert.IsNull(rig.Flight.Order, "the dogfight drives it, not a path");
+                rig.Flight.Order.Should().BeNull("the dogfight drives it, not a path");
             }
         }
 
-        Assert.IsTrue(drove, "the dogfight drove it beyond the range");
-        Assert.IsTrue(rig.Distance <= 100, $"within the range, at {rig.Distance}");
-        Assert.IsTrue(rig.Flight.Speed < 0.5f, "nearly still");
-        Assert.AreEqual(0f, rig.Pose.Heading, 0.1f);
+        drove.Should().BeTrue("the dogfight drove it beyond the range");
+        (rig.Distance <= 100).Should().BeTrue($"within the range, at {rig.Distance}");
+        (rig.Flight.Speed < 0.5f).Should().BeTrue("nearly still");
+        rig.Pose.Heading.Should().BeApproximately(0f, 0.1f);
     }
 }

@@ -1,6 +1,7 @@
 using System;
 using System.IO;
 using System.Linq;
+using AwesomeAssertions;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using OpenArmada.Formats;
 using static OpenArmada.Tests.SodBytes;
@@ -45,19 +46,16 @@ public class SodV12AndChannelTests
     public void V12QuadGivesSixCorners()
     {
         var group = OnlyMesh(Sod.Read(V12(Polygon(4)).End())).Groups.Single();
-        CollectionAssert.AreEqual(
-            new (ushort, ushort)[] { (0, 0), (1, 1), (2, 2), (0, 0), (2, 2), (3, 3) },
-            group.Corners
-        );
+        group.Corners.Should().Equal(new (ushort, ushort)[] { (0, 0), (1, 1), (2, 2), (0, 0), (2, 2), (3, 3) });
     }
 
     [TestMethod]
     public void V12PentagonGivesNineCorners()
     {
-        CollectionAssert.AreEqual(
-            new (ushort, ushort)[] { (0, 0), (1, 1), (2, 2), (0, 0), (2, 2), (3, 3), (0, 0), (3, 3), (4, 4) },
-            OnlyMesh(Sod.Read(V12(Polygon(5)).End())).Groups.Single().Corners
-        );
+        OnlyMesh(Sod.Read(V12(Polygon(5)).End()))
+            .Groups.Single()
+            .Corners.Should()
+            .Equal(new (ushort, ushort)[] { (0, 0), (1, 1), (2, 2), (0, 0), (2, 2), (3, 3), (0, 0), (3, 3), (4, 4) });
     }
 
     [TestMethod]
@@ -72,7 +70,7 @@ public class SodV12AndChannelTests
                 [],
             ],
         };
-        Assert.AreEqual(0, OnlyMesh(Sod.Read(V12(mesh).End())).Groups.Single().Corners.Length);
+        OnlyMesh(Sod.Read(V12(mesh).End())).Groups.Single().Corners.Length.Should().Be(0);
     }
 
     [TestMethod]
@@ -87,9 +85,9 @@ public class SodV12AndChannelTests
             ],
         };
         var m = OnlyMesh(Sod.Read(V12(mesh).End()));
-        Assert.AreEqual(1, m.Groups.Count);
-        Assert.AreEqual(3 + 6, m.Groups[0].Corners.Length);
-        Assert.AreEqual("lit", m.Groups[0].Material);
+        m.Groups.Count.Should().Be(1);
+        m.Groups[0].Corners.Length.Should().Be(3 + 6);
+        m.Groups[0].Material.Should().Be("lit");
     }
 
     [TestMethod]
@@ -97,30 +95,30 @@ public class SodV12AndChannelTests
     {
         var sod = Sod.Read(V12(Polygon(3)).End());
         var m = sod.LightingMaterials.Single();
-        Assert.AreEqual((byte)3, m.StoredModel);
-        Assert.AreEqual((byte)2, m.Model);
+        m.StoredModel.Should().Be((byte)3);
+        m.Model.Should().Be((byte)2);
     }
 
     [TestMethod]
     public void V12FileHasNoChannelsAndNoReferences()
     {
         var sod = Sod.Read(V12(Polygon(3)).End());
-        Assert.AreEqual(0, sod.Channels.Count);
-        Assert.AreEqual(0, sod.References.Count);
+        sod.Channels.Count.Should().Be(0);
+        sod.References.Count.Should().Be(0);
     }
 
     [TestMethod]
     public void CutOffV12FileIsInvalidData()
     {
         var bytes = V12(Polygon(4)).End();
-        Assert.ThrowsExactly<InvalidDataException>(() => Sod.Read(bytes[..^3]));
+        FluentActions.Invoking(() => Sod.Read(bytes[..^3])).Should().ThrowExactly<InvalidDataException>();
     }
 
     [TestMethod]
     public void V12FileWithTrailingBytesIsInvalidData()
     {
         var bytes = V12(Polygon(4)).End().Append((byte)0).ToArray();
-        Assert.ThrowsExactly<InvalidDataException>(() => Sod.Read(bytes));
+        FluentActions.Invoking(() => Sod.Read(bytes)).Should().ThrowExactly<InvalidDataException>();
     }
 
     static float[] Key(float seed) => Enumerable.Range(0, 12).Select(i => seed + i).ToArray();
@@ -171,16 +169,16 @@ public class SodV12AndChannelTests
             file.TextureMaterials();
         var sod = Sod.Read(file.Lighting().Nodes().Channels(Channels).End());
 
-        Assert.AreEqual(3, sod.Channels.Count);
+        sod.Channels.Count.Should().Be(3);
         for (var i = 0; i < Channels.Length; i++)
         {
             var got = sod.Channels[i];
-            Assert.AreEqual(Channels[i].Node, got.Node);
-            Assert.AreEqual(Channels[i].Period, got.Period);
-            Assert.AreEqual(Channels[i].Keys.Length, got.Keyframes.Length);
+            got.Node.Should().Be(Channels[i].Node);
+            got.Period.Should().Be(Channels[i].Period);
+            got.Keyframes.Length.Should().Be(Channels[i].Keys.Length);
             for (var k = 0; k < got.Keyframes.Length; k++)
             {
-                CollectionAssert.AreEqual(Channels[i].Keys[k], Flat(got.Keyframes[k]));
+                Flat(got.Keyframes[k]).Should().Equal(Channels[i].Keys[k]);
             }
         }
     }
@@ -195,7 +193,7 @@ public class SodV12AndChannelTests
         var bytes = version < 1.65f ? new SodBytes(version).TextureMaterials() : new SodBytes(version);
         var sod = Sod.Read(bytes.Lighting().Nodes().Channels(Channels).End((2, "a", "walk", 0.25f)));
         var r = sod.References.Single();
-        Assert.AreEqual(("a", "walk", offset), (r.Node, r.Animation, r.Offset));
-        Assert.AreEqual(3, sod.Channels.Count);
+        ((r.Node, r.Animation, r.Offset)).Should().Be(("a", "walk", offset));
+        sod.Channels.Count.Should().Be(3);
     }
 }

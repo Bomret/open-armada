@@ -1,4 +1,5 @@
 using System.Linq;
+using AwesomeAssertions;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using OpenArmada.Formats;
 using OpenArmada.Sandbox;
@@ -60,14 +61,14 @@ public class FastForwardTests
 
         run.Advance(0);
 
-        Assert.AreEqual(50, scene.Ticks);
-        Assert.AreEqual(50 * CombatWorld.Tick, scene.Seconds, 1e-9);
-        Assert.IsFalse(run.Finished, "the wait after the step counts drawn time from where the step ran");
+        scene.Ticks.Should().Be(50);
+        scene.Seconds.Should().BeApproximately(50 * CombatWorld.Tick, 1e-9);
+        run.Finished.Should().BeFalse("the wait after the step counts drawn time from where the step ran");
 
         run.Advance(1);
 
-        Assert.IsTrue(run.Finished);
-        Assert.AreEqual(0, run.Problems.Count);
+        run.Finished.Should().BeTrue();
+        run.Problems.Count.Should().Be(0);
     }
 
     [TestMethod]
@@ -78,9 +79,9 @@ public class FastForwardTests
 
         run.Advance(0);
 
-        Assert.AreEqual(0, scene.Ticks);
-        Assert.IsTrue(run.Finished);
-        Assert.AreEqual(0, run.Problems.Count);
+        scene.Ticks.Should().Be(0);
+        run.Finished.Should().BeTrue();
+        run.Problems.Count.Should().Be(0);
     }
 
     [TestMethod]
@@ -91,14 +92,15 @@ public class FastForwardTests
 
         run.Advance(0);
 
-        Assert.AreEqual(50, scene.Ticks);
-        CollectionAssert.AreEqual(
-            new[]
-            {
-                "x.play line 1: fast-forward not reached after 1 s: expectation failed: a move: expected = none, actual open",
-            },
-            run.Problems.ToArray()
-        );
+        scene.Ticks.Should().Be(50);
+        run.Problems.ToArray()
+            .Should()
+            .Equal(
+                new[]
+                {
+                    "x.play line 1: fast-forward not reached after 1 s: expectation failed: a move: expected = none, actual open",
+                }
+            );
     }
 
     [TestMethod]
@@ -109,7 +111,7 @@ public class FastForwardTests
 
         run.Advance(0);
 
-        Assert.AreEqual(0, run.Problems.Count);
+        run.Problems.Count.Should().Be(0);
     }
 
     [TestMethod]
@@ -120,8 +122,8 @@ public class FastForwardTests
 
         run.Advance(0);
 
-        Assert.AreEqual(0, scene.Ticks);
-        CollectionAssert.AreEqual(new[] { "x.play line 1: unknown unit 'nobody'" }, run.Problems.ToArray());
+        scene.Ticks.Should().Be(0);
+        run.Problems.ToArray().Should().Equal(new[] { "x.play line 1: unknown unit 'nobody'" });
     }
 
     [TestMethod]
@@ -132,8 +134,8 @@ public class FastForwardTests
 
         run.Advance(0);
 
-        Assert.AreEqual(3, scene.Ticks);
-        CollectionAssert.AreEqual(new[] { "x.play line 1: combat step failed: boom" }, run.Problems.ToArray());
+        scene.Ticks.Should().Be(3);
+        run.Problems.ToArray().Should().Equal(new[] { "x.play line 1: combat step failed: boom" });
     }
 
     [TestMethod]
@@ -143,9 +145,6 @@ public class FastForwardTests
 
         run.Advance(0);
 
-        CollectionAssert.AreEqual(
-            new[] { "x.play line 1: step 'fast-forward' cannot run here" },
-            run.Problems.ToArray()
-        );
+        run.Problems.ToArray().Should().Equal(new[] { "x.play line 1: step 'fast-forward' cannot run here" });
     }
 }

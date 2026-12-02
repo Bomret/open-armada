@@ -1,5 +1,6 @@
 using System.IO;
 using System.Linq;
+using AwesomeAssertions;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using OpenArmada.Formats;
 using static OpenArmada.Tests.SodBytes;
@@ -35,10 +36,7 @@ public class SodHeaderAndTruncationTests
                 .End()
         );
         var node = sod.Nodes.Single();
-        Assert.AreEqual(
-            (Sod.NodeType.Emitter, "fx", "root", "sparks"),
-            (node.Type, node.Name, node.Parent, node.Emitter)
-        );
+        ((node.Type, node.Name, node.Parent, node.Emitter)).Should().Be((Sod.NodeType.Emitter, "fx", "root", "sparks"));
     }
 
     [TestMethod]
@@ -48,10 +46,9 @@ public class SodHeaderAndTruncationTests
             Start(1.8f, magic).Lighting(("lit", 1f, 1)).Nodes(new NodeSpec { Name = "n", Parent = "" }).End();
         var alt = Sod.Read(Build("StarTrekDB"));
         var std = Sod.Read(Build("Storm3D_SW"));
-        Assert.AreEqual(
-            (std.Version, std.LightingMaterials.Single().Name, std.Nodes.Single().Name),
-            (alt.Version, alt.LightingMaterials.Single().Name, alt.Nodes.Single().Name)
-        );
+        ((alt.Version, alt.LightingMaterials.Single().Name, alt.Nodes.Single().Name))
+            .Should()
+            .Be((std.Version, std.LightingMaterials.Single().Name, std.Nodes.Single().Name));
     }
 
     [TestMethod]
@@ -68,8 +65,8 @@ public class SodHeaderAndTruncationTests
                 }
             )
             .End();
-        var e = Assert.ThrowsExactly<InvalidDataException>(() => Sod.Read(data));
-        StringAssert.Contains(e.Message, "unknown node type 99");
+        var e = FluentActions.Invoking(() => Sod.Read(data)).Should().ThrowExactly<InvalidDataException>().Which;
+        e.Message.Should().Contain("unknown node type 99");
     }
 
     [TestMethod]
@@ -81,8 +78,12 @@ public class SodHeaderAndTruncationTests
     public void TrailingBytesAreMalformedAndCounted(float version)
     {
         var whole = Start(version).Lighting().Nodes().End();
-        var e = Assert.ThrowsExactly<InvalidDataException>(() => Sod.Read([.. whole, 0, 0, 0]));
-        StringAssert.Contains(e.Message, "3 trailing bytes");
+        var e = FluentActions
+            .Invoking(() => Sod.Read([.. whole, 0, 0, 0]))
+            .Should()
+            .ThrowExactly<InvalidDataException>()
+            .Which;
+        e.Message.Should().Contain("3 trailing bytes");
     }
 
     [TestMethod]
@@ -94,8 +95,8 @@ public class SodHeaderAndTruncationTests
         var whole = Start(version).Lighting().Nodes().End();
         // 10 header bytes, 4 version bytes, 2 count bytes: the cut lands inside the first entry's name.
         var cut = whole[..19];
-        var e = Assert.ThrowsExactly<InvalidDataException>(() => Sod.Read(cut));
-        StringAssert.Contains(e.Message, "SOD is cut off (19 bytes)");
+        var e = FluentActions.Invoking(() => Sod.Read(cut)).Should().ThrowExactly<InvalidDataException>().Which;
+        e.Message.Should().Contain("SOD is cut off (19 bytes)");
     }
 
     [TestMethod]
@@ -109,7 +110,7 @@ public class SodHeaderAndTruncationTests
         var whole = Start(version).Lighting().Nodes().Channels(Channel()).End();
         // From 1.6 on a 2-byte reference count follows the channels; the cut lands inside the keyframe.
         var cut = whole[..(whole.Length - (version >= 1.55f ? 2 : 0) - 10)];
-        var e = Assert.ThrowsExactly<InvalidDataException>(() => Sod.Read(cut));
-        StringAssert.Contains(e.Message, $"SOD is cut off ({cut.Length} bytes)");
+        var e = FluentActions.Invoking(() => Sod.Read(cut)).Should().ThrowExactly<InvalidDataException>().Which;
+        e.Message.Should().Contain($"SOD is cut off ({cut.Length} bytes)");
     }
 }

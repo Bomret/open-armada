@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
+using AwesomeAssertions;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
 namespace OpenArmada.Tests;
@@ -62,7 +63,7 @@ public class CheckedInPlayRunTests
 
         var (status, output) = Run("sh", ["tools/play-run.sh", stem, .. Runs[stem]], 600_000);
 
-        Assert.AreEqual(0, status, $"play-run.sh {stem} exited {status}:\n{output}");
+        status.Should().Be(0, $"play-run.sh {stem} exited {status}:\n{output}");
     }
 
     static (int Status, string Output) Run(string file, string[] args, int timeout)

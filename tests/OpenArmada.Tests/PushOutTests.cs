@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
+using AwesomeAssertions;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using OpenArmada.Formats;
 using OpenArmada.Sandbox;
@@ -72,10 +73,10 @@ public class PushOutTests
         var rig = Build(Vector3.Zero, null, 25, Field);
         rig.World.Move(rig.Unit, 0, 100); // 10 inside the edge at z = 90
         rig.Tick(600);
-        Assert.IsNull(rig.State.PlayerMove);
-        Assert.AreEqual(90f, rig.At.Z, 1e-3);
-        Assert.AreEqual(0f, rig.At.X, 1e-3);
-        Assert.IsTrue(rig.State.Speed < 10, "slower than half the impulse speed, as the arrival test asks");
+        rig.State.PlayerMove.Should().BeNull();
+        rig.At.Z.Should().BeApproximately(90f, 1e-3f);
+        rig.At.X.Should().BeApproximately(0f, 1e-3f);
+        (rig.State.Speed < 10).Should().BeTrue("slower than half the impulse speed, as the arrival test asks");
     }
 
     [TestMethod]
@@ -91,8 +92,8 @@ public class PushOutTests
             rests.Add(rig.At.Z);
         }
 
-        Assert.IsNotNull(rig.State.PlayerMove);
-        Assert.IsTrue(rests.All(z => System.Math.Abs(z - 90) < 1e-3), $"z ranged {rests.Min()}..{rests.Max()}");
+        rig.State.PlayerMove.Should().NotBeNull();
+        rests.All(z => System.Math.Abs(z - 90) < 1e-3).Should().BeTrue($"z ranged {rests.Min()}..{rests.Max()}");
     }
 
     [TestMethod]
@@ -102,14 +103,14 @@ public class PushOutTests
         var near = Build(planet);
         near.World.Move(near.Unit, 0, 110); // 10 inside
         near.Tick(700);
-        Assert.IsNull(near.State.PlayerMove);
-        Assert.AreEqual(100f, near.At.Z, 1e-3);
+        near.State.PlayerMove.Should().BeNull();
+        near.At.Z.Should().BeApproximately(100f, 1e-3f);
 
         var deep = Build(planet);
         deep.World.Move(deep.Unit, 0, 150); // at the center, 50 inside
         deep.Tick(700);
-        Assert.IsNotNull(deep.State.PlayerMove);
-        Assert.AreEqual(100f, deep.At.Z, 1e-3);
+        deep.State.PlayerMove.Should().NotBeNull();
+        deep.At.Z.Should().BeApproximately(100f, 1e-3f);
     }
 
     [TestMethod]
@@ -117,9 +118,9 @@ public class PushOutTests
     {
         var rig = Build(new Vector3(60, 7, 0), null, 25, new Obstacle(new Vector3(0, 0, 0), 100)); // 60 from the center, ring 110
         rig.Tick();
-        Assert.AreEqual(7f, rig.At.Y, 1e-4);
-        Assert.AreEqual(110f, System.MathF.Sqrt(rig.At.X * rig.At.X + rig.At.Z * rig.At.Z), 0.01); // on the ring...
-        Assert.AreEqual(0f, rig.At.Z, 0.01); // ...straight out along +X from the center
+        rig.At.Y.Should().BeApproximately(7f, 1e-4f);
+        System.MathF.Sqrt(rig.At.X * rig.At.X + rig.At.Z * rig.At.Z).Should().BeApproximately(110f, 0.01f); // on the ring...
+        rig.At.Z.Should().BeApproximately(0f, 0.01f); // ...straight out along +X from the center
     }
 
     [TestMethod]
@@ -132,7 +133,7 @@ public class PushOutTests
             // long enough to reach the ring and settle there (travel at the speed of 20 with a margin, and 8 s more), and
             // short of 12 s without progress at the ring, which would plan the ship's path again
             rig.Tick((int)(50 * ((400 - radius - 10) / 20 * 1.3 + 8)));
-            Assert.AreEqual(400 - radius - 10, rig.At.Z, 1e-3, $"radius {radius}");
+            rig.At.Z.Should().BeApproximately(400 - radius - 10, 1e-3f, $"radius {radius}");
         }
     }
 
@@ -146,8 +147,8 @@ public class PushOutTests
             new Obstacle(new Vector3(0, 0, 30), 10) // edge at z = 10; the coast would reach 25
         );
         coasting.Tick(500);
-        Assert.IsTrue(coasting.At.Z <= 10 + 1e-3, $"coasting ship rests at {coasting.At.Z}");
-        Assert.IsTrue(coasting.At.Z > 5, $"coasting ship rests at {coasting.At.Z}");
+        (coasting.At.Z <= 10 + 1e-3).Should().BeTrue($"coasting ship rests at {coasting.At.Z}");
+        (coasting.At.Z > 5).Should().BeTrue($"coasting ship rests at {coasting.At.Z}");
     }
 
     [TestMethod]
@@ -157,7 +158,7 @@ public class PushOutTests
         dying.State.Dying = true;
         dying.State.DyingRemaining = 1000;
         dying.Tick(3);
-        Assert.AreEqual(25f, dying.At.Z, 1e-4);
+        dying.At.Z.Should().BeApproximately(25f, 1e-4f);
     }
 
     [TestMethod]
@@ -170,7 +171,7 @@ public class PushOutTests
             new Obstacle(new Vector3(0, 0, 30), 10)
         );
         derelict.Tick(500);
-        Assert.IsTrue(derelict.At.Z > 20, $"derelict ship rests at {derelict.At.Z}");
+        (derelict.At.Z > 20).Should().BeTrue($"derelict ship rests at {derelict.At.Z}");
     }
 
     [TestMethod]
@@ -192,11 +193,11 @@ public class PushOutTests
             pushed.Tick();
         }
 
-        Assert.IsTrue(tick < 2000, "the field's edge pushed the ship");
-        Assert.AreEqual(90f, pushed.At.Z, 1e-3);
-        Assert.AreEqual(free.State.Velocity, pushed.State.Velocity);
-        Assert.AreEqual(free.State.Speed, pushed.State.Speed);
-        Assert.IsTrue(pushed.State.Speed > 9);
+        (tick < 2000).Should().BeTrue("the field's edge pushed the ship");
+        pushed.At.Z.Should().BeApproximately(90f, 1e-3f);
+        pushed.State.Velocity.Should().Be(free.State.Velocity);
+        pushed.State.Speed.Should().Be(free.State.Speed);
+        (pushed.State.Speed > 9).Should().BeTrue();
     }
 
     [TestMethod]
@@ -205,8 +206,8 @@ public class PushOutTests
         var rig = Build(new Vector3(0, 5, 200), null, 25, Field);
         using var log = new CapturedLog();
         rig.Tick(3);
-        Assert.AreEqual(new Vector3(0, 5, 200), rig.At);
-        Assert.AreEqual(0, log.Lines.Count, log.Text);
+        rig.At.Should().Be(new Vector3(0, 5, 200));
+        log.Lines.Count.Should().Be(0, log.Text);
     }
 
     [TestMethod]
@@ -215,8 +216,8 @@ public class PushOutTests
         var rig = Build(new Obstacle(new Vector3(500, 0, 500), 30));
         rig.World.Move(rig.Unit, 0, 100);
         rig.Tick(100);
-        Assert.IsTrue(rig.At.Z > 5 && rig.At.Z < 50, $"z {rig.At.Z}");
-        Assert.IsNotNull(rig.State.PlayerMove);
+        (rig.At.Z > 5 && rig.At.Z < 50).Should().BeTrue($"z {rig.At.Z}");
+        rig.State.PlayerMove.Should().NotBeNull();
     }
 
     // Two fields of radius 100 that overlap: their centers 100 apart on X, so each one's edge for a ship of radius 10
@@ -251,11 +252,11 @@ public class PushOutTests
         // edges to the point where they meet (0, 101.98) and stays there
         var rig = Build(new Vector3(5, 0, 190), null, 25, Overlapping);
         rig.Tick();
-        Assert.IsTrue(Overlapping.All(o => Outside(rig.At, o)), $"the ship is at {rig.At}");
+        Overlapping.All(o => Outside(rig.At, o)).Should().BeTrue($"the ship is at {rig.At}");
         rig.Tick(1500);
         var at = Track(rig, 250);
-        Assert.IsTrue(Overlapping.All(o => Outside(at[0], o)), $"the ship rests at {at[0]}");
-        Assert.IsTrue(Rests(at), $"the ship moved: {string.Join(" ", at.Distinct().Take(4))}");
+        Overlapping.All(o => Outside(at[0], o)).Should().BeTrue($"the ship rests at {at[0]}");
+        Rests(at).Should().BeTrue($"the ship moved: {string.Join(" ", at.Distinct().Take(4))}");
     }
 
     [TestMethod]
@@ -265,8 +266,8 @@ public class PushOutTests
         rig.World.Move(rig.Unit, 0, 200); // the middle of the overlap
         rig.Tick(1000); // 20 s: it has reached the fields
         var at = Track(rig, 250);
-        Assert.IsNotNull(rig.State.PlayerMove);
-        Assert.IsTrue(Overlapping.All(o => Outside(at[0], o)), $"the ship rests at {at[0]}");
-        Assert.IsTrue(Rests(at), $"the ship moved: {string.Join(" ", at.Distinct().Take(4))}");
+        rig.State.PlayerMove.Should().NotBeNull();
+        Overlapping.All(o => Outside(at[0], o)).Should().BeTrue($"the ship rests at {at[0]}");
+        Rests(at).Should().BeTrue($"the ship moved: {string.Join(" ", at.Distinct().Take(4))}");
     }
 }

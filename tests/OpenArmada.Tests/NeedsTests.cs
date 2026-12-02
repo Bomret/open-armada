@@ -1,6 +1,7 @@
 using System.IO;
 using System.Linq;
 using System.Text.RegularExpressions;
+using AwesomeAssertions;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
 namespace OpenArmada.Tests;
@@ -27,20 +28,17 @@ public sealed class NeedsTests
     [DataRow("test")]
     [DataRow("check")]
     public void AUnitTestTaskFiltersOutExactlyTheCategoriesOfNeeds(string task) =>
-        CollectionAssert.AreEqual(Categories("TestCategory!="), Filter(task).Split('&').Order().ToArray());
+        Filter(task).Split('&').Order().ToArray().Should().Equal(Categories("TestCategory!="));
 
     [TestMethod]
     public void TheFocusedCommandFiltersOutExactlyTheCategoriesOfNeeds()
     {
         var unit = Regex.Match(Read("tools/focused-tests.sh"), "unit='([^']*)'").Groups[1].Value;
 
-        CollectionAssert.AreEqual(Categories("TestCategory!="), unit.Split('&').Order().ToArray());
+        unit.Split('&').Order().ToArray().Should().Equal(Categories("TestCategory!="));
     }
 
     [TestMethod]
     public void TheIntegrationTaskSelectsExactlyTheCategoriesOfNeeds() =>
-        CollectionAssert.AreEqual(
-            Categories("TestCategory="),
-            Filter("\"test:integration\"").Split('|').Order().ToArray()
-        );
+        Filter("\"test:integration\"").Split('|').Order().ToArray().Should().Equal(Categories("TestCategory="));
 }

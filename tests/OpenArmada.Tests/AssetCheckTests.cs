@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text;
+using AwesomeAssertions;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using OpenArmada.Assets;
 using OpenArmada.Diagnostics;
@@ -100,8 +101,8 @@ public class AssetCheckTests
         foreach (var (marker, level) in expected)
         {
             var hits = levels.Where(l => l.Text.StartsWith(marker, StringComparison.Ordinal)).ToList();
-            Assert.IsTrue(hits.Count > 0, $"no line starts with {marker}: {log.Text}");
-            Assert.IsTrue(hits.All(h => h.Level == level), $"{marker} is not {level}: {log.Text}");
+            (hits.Count > 0).Should().BeTrue($"no line starts with {marker}: {log.Text}");
+            hits.All(h => h.Level == level).Should().BeTrue($"{marker} is not {level}: {log.Text}");
         }
     }
 
@@ -111,8 +112,8 @@ public class AssetCheckTests
         using var log = new CapturedLog();
         AssetCheck.Run(null, [new ModelKind()]);
         AssetCheck.Run(temp.MakeDir(), [new ModelKind()]);
-        Assert.AreEqual(2, log.Lines.Count(l => l.Contains(" ERROR check: ")), log.Text);
-        Assert.AreEqual(2, log.Lines.Count, log.Text);
+        log.Lines.Count(l => l.Contains(" ERROR check: ")).Should().Be(2, log.Text);
+        log.Lines.Count.Should().Be(2, log.Text);
     }
 
     [TestMethod]
@@ -123,8 +124,8 @@ public class AssetCheckTests
         var game = Install(("SOD/a.sod", broken ? "garbage!!!!" : Sod(1.8f)));
         using var log = new CapturedLog();
         var code = AssetCheck.Run(game, [new ModelKind()]);
-        Assert.AreEqual(log.Lines.Any(l => l.Contains(" ERROR check: ")) ? 1 : 0, code);
-        Assert.AreEqual(broken ? 1 : 0, code);
+        code.Should().Be(log.Lines.Any(l => l.Contains(" ERROR check: ")) ? 1 : 0);
+        code.Should().Be(broken ? 1 : 0);
     }
 
     [TestMethod]
@@ -138,7 +139,7 @@ public class AssetCheckTests
         }
 
         using var _ = Log.Redirect(_ => throw new InvalidOperationException("sink broke"));
-        Assert.AreEqual(plain, AssetCheck.Run(game, [new ModelKind()]));
+        AssetCheck.Run(game, [new ModelKind()]).Should().Be(plain);
     }
 
     [TestMethod]
@@ -148,7 +149,7 @@ public class AssetCheckTests
         using var log = new CapturedLog();
         Log.Error(Area.Run, "earlier error");
         Log.Error(Area.Run, "another");
-        Assert.AreEqual(0, AssetCheck.Run(game, [new ModelKind()]));
+        AssetCheck.Run(game, [new ModelKind()]).Should().Be(0);
     }
 
     [TestMethod]
@@ -157,7 +158,7 @@ public class AssetCheckTests
         var game = Install(("SOD/a.sod", Sod(1.8f)));
         using var _ = Log.Redirect(_ => throw new InvalidOperationException("sink broke"));
         Log.Error(Area.Run, "earlier error");
-        Assert.AreEqual(0, AssetCheck.Run(game, [new ModelKind()]));
+        AssetCheck.Run(game, [new ModelKind()]).Should().Be(0);
     }
 
     // Per-test temp folders, deleted by CleanUp; one instance per test, so nothing is shared.
@@ -169,29 +170,29 @@ public class AssetCheckTests
     public void ValidModelsPassAndExitZero()
     {
         var (code, output) = Run(Install(("SOD/a.sod", Sod(1.8f))), new ModelKind());
-        Assert.AreEqual(0, code);
-        StringAssert.Contains(output, "1 loaded");
+        code.Should().Be(0);
+        output.Should().Contain("1 loaded");
     }
 
     [TestMethod]
     public void CorruptModelIsReportedByNameAndReasonAndExitsNonZero()
     {
         var (code, output) = Run(Install(("SOD/bad.sod", "garbage!!!!"), ("SOD/ok.sod", Sod(1.8f))), new ModelKind());
-        Assert.AreEqual(1, code);
-        StringAssert.Contains(output, "bad.sod");
-        StringAssert.Contains(output, "not a SOD file");
-        StringAssert.Contains(output, "1 failed");
-        StringAssert.Contains(output, "1 loaded");
+        code.Should().Be(1);
+        output.Should().Contain("bad.sod");
+        output.Should().Contain("not a SOD file");
+        output.Should().Contain("1 failed");
+        output.Should().Contain("1 loaded");
     }
 
     [TestMethod]
     public void UnsupportedModelIsListedSeparatelyAndDoesNotFailTheCheck()
     {
         var (code, output) = Run(Install(("SOD/Wviracod.SOD", Sod(1.0f))), new ModelKind());
-        Assert.AreEqual(0, code);
-        StringAssert.Contains(output, "unsupported");
-        StringAssert.Contains(output, "Wviracod.SOD");
-        StringAssert.Contains(output, "0 failed");
+        code.Should().Be(0);
+        output.Should().Contain("unsupported");
+        output.Should().Contain("Wviracod.SOD");
+        output.Should().Contain("0 failed");
     }
 
     // A software-renderer copy that shares its name with a main model is a different file: it is listed
@@ -200,7 +201,7 @@ public class AssetCheckTests
     public void SoftwareModelWithTheNameOfAMainModelIsCheckedToo()
     {
         var (_, output) = Run(Install(("SOD/a.sod", Sod(1.8f)), ("SOD/Software/a.sod", Sod(1.8f))), new ModelKind());
-        StringAssert.Contains(output, "models: 2 loaded, 0 unsupported, 0 failed");
+        output.Should().Contain("models: 2 loaded, 0 unsupported, 0 failed");
     }
 
     // A model that only the override layer holds is a model too; the game loads it by its bare name.
@@ -208,7 +209,7 @@ public class AssetCheckTests
     public void ModelOnlyTheOverrideLayerHoldsIsChecked()
     {
         var (_, output) = Run(Install(("addon/o.sod", Sod(1.8f))), new ModelKind());
-        StringAssert.Contains(output, "models: 1 loaded, 0 unsupported, 0 failed");
+        output.Should().Contain("models: 1 loaded, 0 unsupported, 0 failed");
     }
 
     [TestMethod]
@@ -222,9 +223,9 @@ public class AssetCheckTests
     public void ModelWithUnrecognisedVersionIsCorruptAndFailsTheCheck(float version)
     {
         var (code, output) = Run(Install(("SOD/v.sod", Sod(version))), new ModelKind());
-        Assert.AreEqual(1, code);
-        StringAssert.Contains(output, "FAIL models/v.sod: unrecognised SOD version");
-        StringAssert.Contains(output, "1 failed");
+        code.Should().Be(1);
+        output.Should().Contain("FAIL models/v.sod: unrecognised SOD version");
+        output.Should().Contain("1 failed");
     }
 
     [TestCleanup]
@@ -245,9 +246,9 @@ public class AssetCheckTests
             }
         );
         var (code, output) = Run(Install(), kind);
-        Assert.AreEqual(1, code);
-        CollectionAssert.AreEqual(new[] { "a", "c" }, loaded);
-        StringAssert.Contains(output, "FAIL fake/b: reader blew up");
+        code.Should().Be(1);
+        loaded.Should().Equal(new[] { "a", "c" });
+        output.Should().Contain("FAIL fake/b: reader blew up");
     }
 
     sealed class StackOverflowGuardException() : Exception("reader blew up");
@@ -270,11 +271,11 @@ public class AssetCheckTests
     {
         var (code, output) = Run(Install(("b.bmp", "")), new UnreadableFirstKind());
         var lines = output.Split('\n');
-        Assert.AreEqual(1, code);
-        Assert.AreEqual(1, lines.Count(l => l.Contains("fussy/a") && l.Contains("cannot tell")));
-        StringAssert.Contains(lines.Single(l => l.Contains("fussy/a")), " ERROR check: ");
-        Assert.IsFalse(output.Contains("UNCLASSIFIED b.bmp"), output);
-        StringAssert.Contains(output, "files: 1 loaded, 0 out of scope, 0 known but not loaded, 0 unclassified");
+        code.Should().Be(1);
+        lines.Count(l => l.Contains("fussy/a") && l.Contains("cannot tell")).Should().Be(1);
+        lines.Single(l => l.Contains("fussy/a")).Should().Contain(" ERROR check: ");
+        output.Contains("UNCLASSIFIED b.bmp").Should().BeFalse(output);
+        output.Should().Contain("files: 1 loaded, 0 out of scope, 0 known but not loaded, 0 unclassified");
     }
 
     [TestMethod]
@@ -282,7 +283,7 @@ public class AssetCheckTests
     {
         var kind = new FakeKind("fake", _ => throw new IOException("disk gone"), _ => { });
         var (_, output) = Run(Install(), kind);
-        Assert.AreEqual(1, output.Split('\n').Count(l => l.Contains("disk gone")));
+        output.Split('\n').Count(l => l.Contains("disk gone")).Should().Be(1);
     }
 
     [TestMethod]
@@ -290,8 +291,8 @@ public class AssetCheckTests
     {
         var kind = new FakeKind("fake", _ => throw new IOException("disk gone"), _ => { });
         var (code, output) = Run(Install(), kind);
-        Assert.AreEqual(1, code);
-        StringAssert.Contains(output, "disk gone");
+        code.Should().Be(1);
+        output.Should().Contain("disk gone");
     }
 
     // A folder the check cannot list fails the check with its name and the reason; the check still ends.
@@ -318,7 +319,7 @@ public class AssetCheckTests
             catch (UnauthorizedAccessException) { }
 
             var (code, output) = Run(game, new ModelKind());
-            Assert.AreEqual((1, true), (code, output.Contains("locked")));
+            ((code, output.Contains("locked"))).Should().Be((1, true));
         }
         finally
         {
@@ -330,17 +331,17 @@ public class AssetCheckTests
     public void EmptyKindIsReportedAsEmpty()
     {
         var (code, output) = Run(Install(), new ModelKind());
-        Assert.AreEqual(0, code);
-        StringAssert.Contains(output, "models: empty");
+        code.Should().Be(0);
+        output.Should().Contain("models: empty");
     }
 
     [TestMethod]
     public void MissingGamePathNamesWhatIsMissingAndExitsNonZero()
     {
         var (code, output) = Run(null, new ModelKind());
-        Assert.AreEqual(1, code);
-        StringAssert.Contains(output, "--game");
-        StringAssert.Contains(output, "ARMADA_DIR");
+        code.Should().Be(1);
+        output.Should().Contain("--game");
+        output.Should().Contain("ARMADA_DIR");
     }
 
     [TestMethod]
@@ -348,14 +349,14 @@ public class AssetCheckTests
     {
         var dir = temp.MakeDir();
         var (code, output) = Run(dir, new ModelKind());
-        Assert.AreEqual(1, code);
-        StringAssert.Contains(output, dir);
-        StringAssert.Contains(output, "SOD");
+        code.Should().Be(1);
+        output.Should().Contain(dir);
+        output.Should().Contain("SOD");
     }
 
     [TestMethod]
     public void DiscoverFindsTheModelKind()
     {
-        Assert.IsTrue(AssetKind.Discover().Any(k => k is ModelKind));
+        AssetKind.Discover().Any(k => k is ModelKind).Should().BeTrue();
     }
 }

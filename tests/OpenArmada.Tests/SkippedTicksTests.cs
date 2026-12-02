@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using AwesomeAssertions;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using OpenArmada.Sandbox;
 using static OpenArmada.Tests.CombatFixtures;
@@ -25,11 +26,11 @@ public class SkippedTicksTests
     {
         var skipped = new SkippedTicks();
 
-        Assert.IsNull(skipped.Run(() => [First]));
-        Assert.IsNull(skipped.Run(() => [Second]));
+        skipped.Run(() => [First]).Should().BeNull();
+        skipped.Run(() => [Second]).Should().BeNull();
 
-        CollectionAssert.AreEqual(new[] { First, Second }, (System.Collections.ICollection)skipped.Take());
-        Assert.AreEqual(0, skipped.Take().Count);
+        skipped.Take().Should().Equal(new[] { First, Second });
+        skipped.Take().Count.Should().Be(0);
     }
 
     [TestMethod]
@@ -40,7 +41,7 @@ public class SkippedTicksTests
 
         var problem = skipped.Run(() => throw new InvalidOperationException("boom"));
 
-        Assert.AreEqual("combat step failed: boom", problem);
-        CollectionAssert.AreEqual(new[] { First }, (System.Collections.ICollection)skipped.Take());
+        problem.Should().Be("combat step failed: boom");
+        skipped.Take().Should().Equal(new[] { First });
     }
 }

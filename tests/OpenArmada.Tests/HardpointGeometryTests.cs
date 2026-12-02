@@ -1,5 +1,6 @@
 using System;
 using System.Numerics;
+using AwesomeAssertions;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using OpenArmada.Formats;
 using OpenArmada.Sandbox;
@@ -32,8 +33,8 @@ public class HardpointGeometryTests
 
     static void AreClose(Vector3 expected, Vector3? actual)
     {
-        Assert.IsNotNull(actual);
-        Assert.IsTrue(Vector3.Distance(expected, actual.Value) < 1e-4f, $"expected {expected}, got {actual}");
+        actual.Should().NotBeNull();
+        (Vector3.Distance(expected, actual.Value) < 1e-4f).Should().BeTrue($"expected {expected}, got {actual}");
     }
 
     static readonly Sod.Node Root = Node("root", "", Vector3.Zero);
@@ -74,7 +75,7 @@ public class HardpointGeometryTests
         AreClose(new Vector3(1, 0, 0), Offset(Model(Root, Node("hp01", "root", new Vector3(1, 0, 0))), "HP01"));
 
     [TestMethod]
-    public void HardpointTheModelLacksHasNoOffset() => Assert.IsNull(Offset(Model(Root), "hp99"));
+    public void HardpointTheModelLacksHasNoOffset() => Offset(Model(Root), "hp99").Should().BeNull();
 
     [TestMethod]
     public void ParentTheModelLacksEndsTheChainAtTheNode() =>

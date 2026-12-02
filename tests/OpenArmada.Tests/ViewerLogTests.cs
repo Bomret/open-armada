@@ -1,6 +1,7 @@
 using System;
 using System.IO;
 using System.Text.RegularExpressions;
+using AwesomeAssertions;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using OpenArmada.Assets;
 using OpenArmada.Diagnostics;
@@ -15,9 +16,9 @@ public class ViewerLogTests
     {
         using var log = new CapturedLog();
         ViewerLog.CategorySelected("models");
-        Assert.AreEqual(1, log.Lines.Count);
-        StringAssert.Contains(log.Text, " INFO browser: ");
-        StringAssert.Contains(log.Text, "models");
+        log.Lines.Count.Should().Be(1);
+        log.Text.Should().Contain(" INFO browser: ");
+        log.Text.Should().Contain("models");
     }
 
     [TestMethod]
@@ -25,10 +26,10 @@ public class ViewerLogTests
     {
         using var log = new CapturedLog();
         ViewerLog.AssetSelected("models", "Fente.sod");
-        Assert.AreEqual(1, log.Lines.Count);
-        StringAssert.Contains(log.Text, " INFO browser: ");
-        StringAssert.Contains(log.Text, "models");
-        StringAssert.Contains(log.Text, "Fente.sod");
+        log.Lines.Count.Should().Be(1);
+        log.Text.Should().Contain(" INFO browser: ");
+        log.Text.Should().Contain("models");
+        log.Text.Should().Contain("Fente.sod");
     }
 
     [TestMethod]
@@ -36,8 +37,8 @@ public class ViewerLogTests
     {
         using var log = new CapturedLog();
         ViewerLog.Failed("no install given");
-        StringAssert.Contains(log.Text, " ERROR browser: no install given");
-        Assert.AreEqual(1, Log.ErrorCount);
+        log.Text.Should().Contain(" ERROR browser: no install given");
+        Log.ErrorCount.Should().Be(1);
     }
 
     [TestMethod]
@@ -45,7 +46,7 @@ public class ViewerLogTests
     {
         using var log = new CapturedLog();
         ViewerLog.Failed(null);
-        Assert.AreEqual(0, log.Lines.Count);
+        log.Lines.Count.Should().Be(0);
     }
 
     [TestMethod]
@@ -53,8 +54,8 @@ public class ViewerLogTests
     {
         using var log = new CapturedLog();
         ViewerLog.Failed(AssetBrowser.FailureMessage("Wviracod", new InvalidDataException("bad magic")));
-        Assert.AreEqual(1, log.Lines.Count);
-        StringAssert.Contains(log.Text, " ERROR browser: Wviracod: bad magic");
+        log.Lines.Count.Should().Be(1);
+        log.Text.Should().Contain(" ERROR browser: Wviracod: bad magic");
     }
 
     [TestMethod]
@@ -62,9 +63,9 @@ public class ViewerLogTests
     {
         using var log = new CapturedLog();
         ViewerLog.StartProblems(["first", "second"]);
-        Assert.AreEqual(2, log.Lines.Count);
-        StringAssert.Contains(log.Lines[0], " WARN browser: first");
-        StringAssert.Contains(log.Lines[1], " WARN browser: second");
+        log.Lines.Count.Should().Be(2);
+        log.Lines[0].Should().Contain(" WARN browser: first");
+        log.Lines[1].Should().Contain(" WARN browser: second");
     }
 
     [TestMethod]
@@ -72,8 +73,8 @@ public class ViewerLogTests
     {
         using var log = new CapturedLog();
         ViewerLog.NoPreview("sounds");
-        StringAssert.Contains(log.Text, " WARN browser: no preview for sounds");
-        Assert.AreEqual(1, log.Lines.Count);
+        log.Text.Should().Contain(" WARN browser: no preview for sounds");
+        log.Lines.Count.Should().Be(1);
     }
 
     [TestMethod]
@@ -81,9 +82,9 @@ public class ViewerLogTests
     {
         using var log = new CapturedLog();
         ViewerLog.Notes("keys.odf", ["line 3 skipped", "line 9 skipped"]);
-        Assert.AreEqual(2, log.Lines.Count);
-        StringAssert.Contains(log.Lines[0], " WARN browser: keys.odf: line 3 skipped");
-        StringAssert.Contains(log.Lines[1], " WARN browser: keys.odf: line 9 skipped");
+        log.Lines.Count.Should().Be(2);
+        log.Lines[0].Should().Contain(" WARN browser: keys.odf: line 3 skipped");
+        log.Lines[1].Should().Contain(" WARN browser: keys.odf: line 9 skipped");
     }
 
     [TestMethod]
@@ -91,7 +92,7 @@ public class ViewerLogTests
     {
         using var log = new CapturedLog();
         ViewerLog.Notes("keys.odf", []);
-        Assert.AreEqual(0, log.Lines.Count);
+        log.Lines.Count.Should().Be(0);
     }
 
     [TestMethod]
@@ -103,11 +104,11 @@ public class ViewerLogTests
             "missing01",
             new FileNotFoundException("'missing01.tga' is not in the install")
         );
-        var line = Assert.ContainsSingle(log.Lines);
-        StringAssert.Matches(
-            line,
-            new Regex(" WARN render: texture \"missing01\" missing: 'missing01.tga' is not in the install$")
-        );
+        var line = log.Lines.Should().ContainSingle().Which;
+        line.Should()
+            .MatchRegex(
+                new Regex(" WARN render: texture \"missing01\" missing: 'missing01.tga' is not in the install$")
+            );
     }
 
     [TestMethod]
@@ -115,8 +116,8 @@ public class ViewerLogTests
     {
         using var log = new CapturedLog();
         ViewerLog.TextureFailed(Area.Combat, "corrupt01", new InvalidDataException("bad magic"));
-        var line = Assert.ContainsSingle(log.Lines);
-        StringAssert.Matches(line, new Regex(" ERROR combat: texture \"corrupt01\" cannot be read: bad magic$"));
+        var line = log.Lines.Should().ContainSingle().Which;
+        line.Should().MatchRegex(new Regex(" ERROR combat: texture \"corrupt01\" cannot be read: bad magic$"));
     }
 
     [TestMethod]
@@ -125,7 +126,7 @@ public class ViewerLogTests
         using var log = new CapturedLog();
         ViewerLog.TextureFailed(Area.Render, "twice01", new InvalidDataException("bad magic"));
         ViewerLog.TextureFailed(Area.Combat, "TWICE01", new InvalidDataException("bad magic"));
-        Assert.ContainsSingle(log.Lines);
+        log.Lines.Should().ContainSingle();
     }
 
     [TestMethod]
@@ -134,11 +135,12 @@ public class ViewerLogTests
         using var log = new CapturedLog();
         ViewerLog.TextureFailed(Area.Render, "shared01", new InvalidDataException("bad magic"), "a.sod");
         ViewerLog.TextureFailed(Area.Render, "SHARED01", new InvalidDataException("bad magic"), "b.sod");
-        Assert.AreEqual(2, log.Lines.Count);
-        StringAssert.Matches(
-            log.Lines[1],
-            new Regex(" INFO render: b.sod: texture \"SHARED01\" did not load \\(see its first entry above\\)$")
-        );
+        log.Lines.Count.Should().Be(2);
+        log.Lines[1]
+            .Should()
+            .MatchRegex(
+                new Regex(" INFO render: b.sod: texture \"SHARED01\" did not load \\(see its first entry above\\)$")
+            );
     }
 
     [TestMethod]
@@ -149,7 +151,7 @@ public class ViewerLogTests
         ViewerLog.TextureFailed(Area.Render, "shared02", new InvalidDataException("bad magic"), "b.sod");
         ViewerLog.TextureFailed(Area.Render, "shared02", new InvalidDataException("bad magic"), "B.SOD");
         ViewerLog.TextureFailed(Area.Render, "shared02", new InvalidDataException("bad magic"), "a.sod");
-        Assert.AreEqual(2, log.Lines.Count);
+        log.Lines.Count.Should().Be(2);
     }
 
     [TestMethod]
@@ -158,7 +160,7 @@ public class ViewerLogTests
         using var log = new CapturedLog();
         ViewerLog.TextureFailed(Area.Render, "shared03", new InvalidDataException("bad magic"), "a.sod");
         ViewerLog.TextureFailed(Area.Render, "shared03", new InvalidDataException("bad magic"), "b.sod");
-        Assert.AreEqual(1, Log.ErrorCount);
+        Log.ErrorCount.Should().Be(1);
     }
 
     [TestMethod]
@@ -166,11 +168,8 @@ public class ViewerLogTests
     {
         using var log = new CapturedLog();
         ViewerLog.TextureFailed(Area.Browser, "missing02", new FileNotFoundException("not in the install"), "x.spr");
-        var line = Assert.ContainsSingle(log.Lines);
-        StringAssert.Matches(
-            line,
-            new Regex(" WARN browser: x.spr: texture \"missing02\" missing: not in the install$")
-        );
+        var line = log.Lines.Should().ContainSingle().Which;
+        line.Should().MatchRegex(new Regex(" WARN browser: x.spr: texture \"missing02\" missing: not in the install$"));
     }
 
     [TestMethod]
@@ -179,11 +178,12 @@ public class ViewerLogTests
         using var log = new CapturedLog();
         ViewerLog.TextureFailed(Area.Render, "mixed01", new InvalidDataException("bad magic"));
         ViewerLog.TextureFailed(Area.Browser, "mixed01", new InvalidDataException("bad magic"), "a.spr");
-        Assert.AreEqual(2, log.Lines.Count);
-        StringAssert.Matches(
-            log.Lines[1],
-            new Regex(" INFO browser: a.spr: texture \"mixed01\" did not load \\(see its first entry above\\)$")
-        );
+        log.Lines.Count.Should().Be(2);
+        log.Lines[1]
+            .Should()
+            .MatchRegex(
+                new Regex(" INFO browser: a.spr: texture \"mixed01\" did not load \\(see its first entry above\\)$")
+            );
     }
 
     [TestMethod]
@@ -192,7 +192,7 @@ public class ViewerLogTests
         using var log = new CapturedLog();
         ViewerLog.TextureFailed(Area.Render, "mixed02", new InvalidDataException("bad magic"), "a.sod");
         ViewerLog.TextureFailed(Area.Render, "mixed02", new InvalidDataException("bad magic"));
-        Assert.ContainsSingle(log.Lines);
+        log.Lines.Should().ContainSingle();
     }
 
     [TestMethod]
@@ -205,7 +205,7 @@ public class ViewerLogTests
 
         using var log = new CapturedLog();
         ViewerLog.TextureFailed(Area.Render, "again01", new InvalidDataException("bad magic"));
-        Assert.ContainsSingle(log.Lines);
+        log.Lines.Should().ContainSingle();
     }
 
     [TestMethod]
@@ -213,22 +213,22 @@ public class ViewerLogTests
     {
         using var log = new CapturedLog();
         ViewerLog.Screenshot(Area.Browser, "out.png", null);
-        Assert.AreEqual(1, log.Lines.Count);
-        StringAssert.Contains(log.Text, " INFO browser: ");
-        StringAssert.Contains(log.Text, Log.Quote(Path.GetFullPath("out.png")));
+        log.Lines.Count.Should().Be(1);
+        log.Text.Should().Contain(" INFO browser: ");
+        log.Text.Should().Contain(Log.Quote(Path.GetFullPath("out.png")));
     }
 
     [TestMethod]
     public void A_viewport_with_no_image_is_a_failed_capture_naming_the_cause()
     {
-        StringAssert.Contains(ViewerLog.CaptureFailure(false, null), "no viewport image");
+        ViewerLog.CaptureFailure(false, null).Should().Contain("no viewport image");
     }
 
     [TestMethod]
     public void A_captured_image_fails_only_with_the_save_error()
     {
-        Assert.IsNull(ViewerLog.CaptureFailure(true, null));
-        Assert.AreEqual("Cannot open file", ViewerLog.CaptureFailure(true, "Cannot open file"));
+        ViewerLog.CaptureFailure(true, null).Should().BeNull();
+        ViewerLog.CaptureFailure(true, "Cannot open file").Should().Be("Cannot open file");
     }
 
     [TestMethod]
@@ -236,9 +236,9 @@ public class ViewerLogTests
     {
         using var log = new CapturedLog();
         ViewerLog.Screenshot(Area.Browser, "out.png", "Cannot open file");
-        Assert.AreEqual(1, log.Lines.Count);
-        StringAssert.Contains(log.Text, " ERROR browser: ");
-        StringAssert.Contains(log.Text, Log.Quote(Path.GetFullPath("out.png")));
-        StringAssert.Contains(log.Text, "Cannot open file");
+        log.Lines.Count.Should().Be(1);
+        log.Text.Should().Contain(" ERROR browser: ");
+        log.Text.Should().Contain(Log.Quote(Path.GetFullPath("out.png")));
+        log.Text.Should().Contain("Cannot open file");
     }
 }

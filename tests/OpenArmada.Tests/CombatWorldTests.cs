@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
+using AwesomeAssertions;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using OpenArmada.Assets;
 using OpenArmada.Formats;
@@ -75,7 +76,7 @@ public class CombatWorldTests
     {
         var a = Fighter("a", 1, 0, Weapon());
         var b = Fighter("b", 2, 50);
-        Assert.IsTrue(World(null, a, b).Attack(a.Object, b.Object));
+        World(null, a, b).Attack(a.Object, b.Object).Should().BeTrue();
     }
 
     [TestMethod]
@@ -85,8 +86,8 @@ public class CombatWorldTests
         var friend = Fighter("f", 1, 50);
         var neutral = Fighter("n", 0, 60);
         var world = World(null, a, friend, neutral);
-        Assert.IsFalse(world.Attack(a.Object, friend.Object));
-        Assert.IsFalse(world.Attack(a.Object, neutral.Object));
+        world.Attack(a.Object, friend.Object).Should().BeFalse();
+        world.Attack(a.Object, neutral.Object).Should().BeFalse();
     }
 
     [TestMethod]
@@ -94,7 +95,7 @@ public class CombatWorldTests
     {
         var a = Fighter("a", 1, 0);
         var b = Fighter("b", 2, 50);
-        Assert.IsFalse(World(null, a, b).Attack(a.Object, b.Object));
+        World(null, a, b).Attack(a.Object, b.Object).Should().BeFalse();
     }
 
     [TestMethod]
@@ -105,29 +106,33 @@ public class CombatWorldTests
         var world = World(out var poses, null, a, b);
         world.Attack(a.Object, b.Object);
         world.Step(0.02);
-        Assert.AreEqual(
-            new MoveIntent
-            {
-                Kind = MoveKind.MoveTo, // 400 is not beyond the replan distance: straight at the target's origin
-                X = 400,
-                Y = 0,
-                Z = 0,
-            },
-            world.State(a.Object)!.Intent
-        );
+        world
+            .State(a.Object)!
+            .Intent.Should()
+            .Be(
+                new MoveIntent
+                {
+                    Kind = MoveKind.MoveTo, // 400 is not beyond the replan distance: straight at the target's origin
+                    X = 400,
+                    Y = 0,
+                    Z = 0,
+                }
+            );
         // the gap of 150 is within 200 - 50
         Teleport(poses, a.Object, 250, 0);
         world.Step(0.02);
-        Assert.AreEqual(
-            new MoveIntent
-            {
-                Kind = MoveKind.Dogfight,
-                X = 400,
-                Y = 0,
-                Z = 0,
-            },
-            world.State(a.Object)!.Intent
-        );
+        world
+            .State(a.Object)!
+            .Intent.Should()
+            .Be(
+                new MoveIntent
+                {
+                    Kind = MoveKind.Dogfight,
+                    X = 400,
+                    Y = 0,
+                    Z = 0,
+                }
+            );
     }
 
     [TestMethod]
@@ -138,7 +143,7 @@ public class CombatWorldTests
         var world = World(null, a, b);
         world.Attack(a.Object, b.Object);
         world.Step(0.02);
-        Assert.AreEqual(MoveKind.Path, world.State(a.Object)!.Intent.Kind);
+        world.State(a.Object)!.Intent.Kind.Should().Be(MoveKind.Path);
     }
 
     [TestMethod]
@@ -154,11 +159,11 @@ public class CombatWorldTests
         var world = World(out var poses, null, a, b);
         world.Attack(a.Object, b.Object);
         // the gap of 200 (250 less the target's half radius) is beyond 200 - 50, and the hardpoint is 250 from the center
-        Assert.AreEqual(0, Fired(world.Step(0.02), "a"));
-        Assert.AreEqual(MoveKind.MoveTo, world.State(a.Object)!.Intent.Kind);
+        Fired(world.Step(0.02), "a").Should().Be(0);
+        world.State(a.Object)!.Intent.Kind.Should().Be(MoveKind.MoveTo);
         Teleport(poses, a.Object, 60, 0);
-        Assert.AreEqual(1, Fired(world.Step(0.02), "a"));
-        Assert.AreEqual(MoveKind.Dogfight, world.State(a.Object)!.Intent.Kind);
+        Fired(world.Step(0.02), "a").Should().Be(1);
+        world.State(a.Object)!.Intent.Kind.Should().Be(MoveKind.Dogfight);
     }
 
     [TestMethod]
@@ -174,11 +179,11 @@ public class CombatWorldTests
         var world = World(out var poses, null, a, b);
         world.State(a.Object)!.Alert = AlertStance.Red;
         // an idle ship fights the dogfight at its pick at once; the hardpoint is 250 from the center, out of range
-        Assert.AreEqual(0, Fired(world.Step(0.02), "a"));
-        Assert.AreEqual(MoveKind.Dogfight, world.State(a.Object)!.Intent.Kind);
+        Fired(world.Step(0.02), "a").Should().Be(0);
+        world.State(a.Object)!.Intent.Kind.Should().Be(MoveKind.Dogfight);
         Teleport(poses, a.Object, 60, 0);
-        Assert.AreEqual(1, Fired(world.Step(0.02), "a"));
-        Assert.AreEqual(MoveKind.Dogfight, world.State(a.Object)!.Intent.Kind);
+        Fired(world.Step(0.02), "a").Should().Be(1);
+        world.State(a.Object)!.Intent.Kind.Should().Be(MoveKind.Dogfight);
     }
 
     [TestMethod]
@@ -202,9 +207,9 @@ public class CombatWorldTests
             var world = World(null, a, b);
             world.State(a.Object)!.Alert = alert;
             // surface distance 150 is within the search radius 200 - 25; the hardpoint is 250 from the center
-            Assert.AreEqual(0, Fired(world.Step(2), "a"), name);
-            Assert.AreEqual("b", world.State(a.Object)!.Target!.Unit.Label, name);
-            Assert.AreEqual(MoveKind.None, world.State(a.Object)!.Intent.Kind, name);
+            Fired(world.Step(2), "a").Should().Be(0, name);
+            world.State(a.Object)!.Target!.Unit.Label.Should().Be("b", name);
+            world.State(a.Object)!.Intent.Kind.Should().Be(MoveKind.None, name);
         }
     }
 
@@ -246,8 +251,8 @@ public class CombatWorldTests
     public void AShipThatLosesThrustMidFrameCoastsFromTheWorldTickAtAnyFrameRate()
     {
         var thirty = CoastingShipZ(30);
-        Assert.AreEqual(thirty, CoastingShipZ(60), 1e-3);
-        Assert.IsTrue(thirty > 3 && thirty < 19.9, $"z {thirty}");
+        CoastingShipZ(60).Should().BeApproximately(thirty, 1e-3f);
+        (thirty > 3 && thirty < 19.9).Should().BeTrue($"z {thirty}");
     }
 
     [TestMethod]
@@ -270,7 +275,7 @@ public class CombatWorldTests
         var world = World(null, a, b);
         world.Attack(a.Object, b.Object);
         world.Step(0.02); // the gap 300 - 10 - 30 = 260 is beyond 200 - 50
-        Assert.AreEqual(MoveKind.MoveTo, world.State(a.Object)!.Intent.Kind);
+        world.State(a.Object)!.Intent.Kind.Should().Be(MoveKind.MoveTo);
         var near = new Spec
         {
             Object = Placed("a", 1, 0),
@@ -288,7 +293,7 @@ public class CombatWorldTests
         var world2 = World(null, near, other);
         world2.Attack(near.Object, other.Object);
         world2.Step(0.02);
-        Assert.AreEqual(MoveKind.Dogfight, world2.State(near.Object)!.Intent.Kind);
+        world2.State(near.Object)!.Intent.Kind.Should().Be(MoveKind.Dogfight);
     }
 
     [TestMethod]
@@ -304,8 +309,8 @@ public class CombatWorldTests
         var world = World(null, station, b);
         world.Attack(station.Object, b.Object);
         var events = world.Step(0.1);
-        Assert.AreEqual(MoveKind.None, world.State(station.Object)!.Intent.Kind);
-        Assert.IsTrue(Fired(events, "s") > 0);
+        world.State(station.Object)!.Intent.Kind.Should().Be(MoveKind.None);
+        (Fired(events, "s") > 0).Should().BeTrue();
     }
 
     [TestMethod]
@@ -315,7 +320,7 @@ public class CombatWorldTests
         var b = Fighter("b", 2, 100);
         var world = World(null, a, b);
         world.Attack(a.Object, b.Object);
-        Assert.AreEqual(4, Fired(world.Step(3.5), "a")); // at 0, 1, 2, and 3 seconds
+        Fired(world.Step(3.5), "a").Should().Be(4); // at 0, 1, 2, and 3 seconds
     }
 
     [TestMethod]
@@ -325,7 +330,7 @@ public class CombatWorldTests
         var b = Fighter("b", 2, 100);
         var world = World(null, a, b);
         world.Attack(a.Object, b.Object);
-        Assert.AreEqual(1, Fired(world.Step(0.02), "a"));
+        Fired(world.Step(0.02), "a").Should().Be(1);
     }
 
     // A world whose hardpoints stand at the given x offsets from their unit's center, by name.
@@ -365,7 +370,7 @@ public class CombatWorldTests
         var b = Fighter("b", 2, 40);
         var world = WorldWithHardpoints(new() { ["far"] = -5, ["near"] = 20 }, a, b);
         world.Attack(a.Object, b.Object);
-        CollectionAssert.AreEqual(new[] { "near" }, Origins(world, 0.02));
+        Origins(world, 0.02).Should().Equal(new[] { "near" });
     }
 
     [TestMethod]
@@ -376,7 +381,7 @@ public class CombatWorldTests
         var world = WorldWithHardpoints(new() { ["far"] = -5, ["near"] = 20 }, a, b);
         world.Attack(a.Object, b.Object);
         var shot = world.Step(0.02).OfType<ShotFired>().Single().Shot;
-        Assert.AreEqual(new System.Numerics.Vector3(20, 0, 0), shot.Position);
+        shot.Position.Should().Be(new System.Numerics.Vector3(20, 0, 0));
     }
 
     [TestMethod]
@@ -386,7 +391,7 @@ public class CombatWorldTests
         var b = Fighter("b", 2, 40);
         var world = WorldWithHardpoints(new() { ["listedFirst"] = 10, ["listedSecond"] = 70 }, a, b);
         world.Attack(a.Object, b.Object);
-        CollectionAssert.AreEqual(new[] { "listedFirst" }, Origins(world, 0.02));
+        Origins(world, 0.02).Should().Equal(new[] { "listedFirst" });
     }
 
     [TestMethod]
@@ -396,7 +401,7 @@ public class CombatWorldTests
         var b = Fighter("b", 2, 40);
         var world = WorldWithHardpoints(new() { ["hp"] = -10.1f }, a, b);
         world.Attack(a.Object, b.Object);
-        Assert.AreEqual(0, Origins(world, 1).Length);
+        Origins(world, 1).Length.Should().Be(0);
     }
 
     [TestMethod]
@@ -413,7 +418,7 @@ public class CombatWorldTests
         var world = World(null, a, b);
         world.Attack(a.Object, b.Object);
         var fired = world.Step(0.02).OfType<ShotFired>().Select(e => e.Shot.Weapon.Slot).ToArray();
-        CollectionAssert.AreEqual(new[] { 2 }, fired);
+        fired.Should().Equal(new[] { 2 });
     }
 
     [TestMethod]
@@ -428,7 +433,7 @@ public class CombatWorldTests
         };
         var world = World(null, a, b);
         world.Attack(a.Object, b.Object);
-        Assert.AreEqual(0, Fired(world.Step(1), "a"));
+        Fired(world.Step(1), "a").Should().Be(0);
     }
 
     [TestMethod]
@@ -438,9 +443,9 @@ public class CombatWorldTests
         var b = Fighter("b", 2, 100);
         var world = World(out var poses, null, a, b);
         world.Attack(a.Object, b.Object);
-        Assert.AreEqual(0, Fired(world.Step(1), "a"));
+        Fired(world.Step(1), "a").Should().Be(0);
         Teleport(poses, b.Object, 40, 0);
-        Assert.AreEqual(1, Fired(world.Step(0.02), "a"));
+        Fired(world.Step(0.02), "a").Should().Be(1);
     }
 
     [TestMethod]
@@ -450,7 +455,7 @@ public class CombatWorldTests
         var b = Fighter("b", 2, 100);
         var world = World(null, a, b);
         world.Attack(a.Object, b.Object);
-        Assert.AreEqual(0, Fired(world.Step(0.02), "a"));
+        Fired(world.Step(0.02), "a").Should().Be(0);
     }
 
     [TestMethod]
@@ -460,7 +465,7 @@ public class CombatWorldTests
         var b = Fighter("b", 2, 100);
         var world = World(null, a, b);
         world.Attack(a.Object, b.Object);
-        Assert.AreEqual(0, Fired(world.Step(1), "a"));
+        Fired(world.Step(1), "a").Should().Be(0);
     }
 
     [TestMethod]
@@ -471,7 +476,7 @@ public class CombatWorldTests
         var b = Fighter("b", 2, 100);
         var world = World(null, a, b); // both hardpoints at the center: a tie, the first listed fires
         world.Attack(a.Object, b.Object);
-        CollectionAssert.AreEqual(new[] { "hp01" }, Origins(world, 0.02));
+        Origins(world, 0.02).Should().Equal(new[] { "hp01" });
     }
 
     [TestMethod]
@@ -486,7 +491,7 @@ public class CombatWorldTests
         var b = Fighter("b", 2, 100);
         var world = World(null, a, b);
         world.Attack(a.Object, b.Object);
-        Assert.AreEqual(2, Fired(world.Step(3.5), "a")); // crew ratio 0.1 is red: delay 3 s, shots at 0 and 3
+        Fired(world.Step(3.5), "a").Should().Be(2); // crew ratio 0.1 is red: delay 3 s, shots at 0 and 3
     }
 
     // A world of one attacker with a weapon of the given delay and a target in range; the shots of its first tick.
@@ -501,10 +506,10 @@ public class CombatWorldTests
     }
 
     [TestMethod]
-    public void AWeaponWithATinyShotDelayFiresAtMostTwentyRoundsPerTick() => Assert.AreEqual(20, ShotsInOneTick(1e-7f));
+    public void AWeaponWithATinyShotDelayFiresAtMostTwentyRoundsPerTick() => ShotsInOneTick(1e-7f).Should().Be(20);
 
     [TestMethod]
-    public void AWeaponWithAZeroShotDelayFiresOneRoundPerTick() => Assert.AreEqual(1, ShotsInOneTick(0));
+    public void AWeaponWithAZeroShotDelayFiresOneRoundPerTick() => ShotsInOneTick(0).Should().Be(1);
 
     [TestMethod]
     public void AnAttackingShipFiresAtTheNearestHostileUnitInRangeWhileItsTargetIsFar()
@@ -516,8 +521,8 @@ public class CombatWorldTests
         var world = World(null, a, target, far, near);
         world.Attack(a.Object, target.Object);
         var shots = world.Step(0.02).OfType<ShotFired>().ToList();
-        Assert.AreEqual(1, shots.Count);
-        Assert.AreEqual("near", shots[0].Shot.Target.Unit.Label);
+        shots.Count.Should().Be(1);
+        shots[0].Shot.Target.Unit.Label.Should().Be("near");
     }
 
     [TestMethod]
@@ -529,7 +534,7 @@ public class CombatWorldTests
         var neutral = Fighter("n", 0, 20);
         var world = World(null, a, target, friend, neutral);
         world.Attack(a.Object, target.Object);
-        Assert.AreEqual(0, Fired(world.Step(2), "a"));
+        Fired(world.Step(2), "a").Should().Be(0);
     }
 
     [TestMethod]
@@ -538,7 +543,7 @@ public class CombatWorldTests
         var a = Fighter("a", 1, 0);
         var b = Fighter("b", 2, 10, Weapon());
         var world = World(null, a, b);
-        Assert.AreEqual(0, Fired(world.Step(2), "a"));
+        Fired(world.Step(2), "a").Should().Be(0);
     }
 
     [TestMethod]
@@ -549,9 +554,9 @@ public class CombatWorldTests
         var world = World(() => 0.9, a, b);
         world.Attack(a.Object, b.Object);
         var events = world.Step(2);
-        Assert.IsFalse(events.OfType<ShotFired>().First().Shot.Hits);
-        Assert.AreEqual(0, events.OfType<ShotLanded>().Count());
-        Assert.AreEqual(100, world.State(b.Object)!.Shields, 1e-6);
+        events.OfType<ShotFired>().First().Shot.Hits.Should().BeFalse();
+        events.OfType<ShotLanded>().Count().Should().Be(0);
+        world.State(b.Object)!.Shields.Should().BeApproximately(100, 1e-6);
     }
 
     [TestMethod]
@@ -561,7 +566,7 @@ public class CombatWorldTests
         var b = Fighter("b", 2, 100);
         var world = World(() => 0.6, a, b);
         world.Attack(a.Object, b.Object);
-        Assert.IsTrue(world.Step(0.02).OfType<ShotFired>().First().Shot.Hits);
+        world.Step(0.02).OfType<ShotFired>().First().Shot.Hits.Should().BeTrue();
     }
 
     [TestMethod]
@@ -571,10 +576,10 @@ public class CombatWorldTests
         var b = Fighter("b", 2, 100);
         var world = World(null, a, b);
         world.Attack(a.Object, b.Object);
-        Assert.AreEqual(0, world.Step(0.9).OfType<ShotLanded>().Count());
-        Assert.AreEqual(100, world.State(b.Object)!.Shields, 1e-6);
-        Assert.AreEqual(1, world.Step(0.2).OfType<ShotLanded>().Count());
-        Assert.AreEqual(90, world.State(b.Object)!.Shields, 1e-6);
+        world.Step(0.9).OfType<ShotLanded>().Count().Should().Be(0);
+        world.State(b.Object)!.Shields.Should().BeApproximately(100, 1e-6);
+        world.Step(0.2).OfType<ShotLanded>().Count().Should().Be(1);
+        world.State(b.Object)!.Shields.Should().BeApproximately(90, 1e-6);
     }
 
     [TestMethod]
@@ -588,8 +593,8 @@ public class CombatWorldTests
         var shooter = world.State(a.Object)!;
         shooter.Destroyed = true; // a stand-in for a hit from a third party
         var events = world.Step(1);
-        Assert.AreEqual(0, events.OfType<ShotLanded>().Count());
-        Assert.AreEqual(100, world.State(b.Object)!.Shields, 1e-6);
+        events.OfType<ShotLanded>().Count().Should().Be(0);
+        world.State(b.Object)!.Shields.Should().BeApproximately(100, 1e-6);
     }
 
     [TestMethod]
@@ -601,7 +606,7 @@ public class CombatWorldTests
         world.Attack(a.Object, b.Object);
         world.Step(0.5);
         Teleport(poses, b.Object, 1000, 0);
-        Assert.AreEqual(0, world.Step(1).OfType<ShotLanded>().Count());
+        world.Step(1).OfType<ShotLanded>().Count().Should().Be(0);
     }
 
     [TestMethod]
@@ -612,9 +617,9 @@ public class CombatWorldTests
         var b = Fighter("b", 2, 100);
         var world = World(null, a, b);
         world.Attack(a.Object, b.Object);
-        Assert.AreEqual(0, world.Step(1.9).OfType<ShotLanded>().Count()); // 95 of 100 flown
-        Assert.AreEqual(1, world.Step(0.2).OfType<ShotLanded>().Count());
-        Assert.AreEqual(90, world.State(b.Object)!.Shields, 1e-6);
+        world.Step(1.9).OfType<ShotLanded>().Count().Should().Be(0); // 95 of 100 flown
+        world.Step(0.2).OfType<ShotLanded>().Count().Should().Be(1);
+        world.State(b.Object)!.Shields.Should().BeApproximately(90, 1e-6);
     }
 
     [TestMethod]
@@ -629,7 +634,7 @@ public class CombatWorldTests
         world.Step(0.02);
         // the target moves half a unit aside; the torpedo flies on straight and passes half a unit from its center
         Teleport(poses, b.Object, 100, 0.5f);
-        Assert.AreEqual(1, world.Step(3).OfType<ShotLanded>().Count());
+        world.Step(3).OfType<ShotLanded>().Count().Should().Be(1);
     }
 
     [TestMethod]
@@ -649,7 +654,7 @@ public class CombatWorldTests
         world.Step(0.02);
         // the target moves three units aside; the torpedo flies on straight and passes it farther than one step
         Teleport(poses, b.Object, 100, 3);
-        Assert.AreEqual(0, world.Step(3).OfType<ShotLanded>().Count());
+        world.Step(3).OfType<ShotLanded>().Count().Should().Be(0);
     }
 
     [TestMethod]
@@ -678,10 +683,10 @@ public class CombatWorldTests
         };
         var withShields = World(null, a, shielded);
         withShields.Attack(a.Object, shielded.Object);
-        Assert.AreEqual(1, withShields.Step(1.6).OfType<ShotLanded>().Count());
+        withShields.Step(1.6).OfType<ShotLanded>().Count().Should().Be(1);
         var withoutShields = World(null, a, bare);
         withoutShields.Attack(a.Object, bare.Object);
-        Assert.AreEqual(0, withoutShields.Step(1.6).OfType<ShotLanded>().Count());
+        withoutShields.Step(1.6).OfType<ShotLanded>().Count().Should().Be(0);
     }
 
     [TestMethod]
@@ -692,9 +697,9 @@ public class CombatWorldTests
         var b = Fighter("b", 2, 100);
         var world = World(null, a, b);
         world.Attack(a.Object, b.Object);
-        Assert.AreEqual(0, world.Step(5).OfType<ShotLanded>().Count());
-        Assert.AreEqual(100, world.State(b.Object)!.Shields, 1e-6);
-        Assert.AreEqual(0, world.Shots.Count);
+        world.Step(5).OfType<ShotLanded>().Count().Should().Be(0);
+        world.State(b.Object)!.Shields.Should().BeApproximately(100, 1e-6);
+        world.Shots.Count.Should().Be(0);
     }
 
     [TestMethod]
@@ -708,7 +713,7 @@ public class CombatWorldTests
         world.Step(0.02);
         // the target jumps sideways; a torpedo that flew on straight would miss
         Teleport(poses, b.Object, 100, 60);
-        Assert.AreEqual(1, world.Step(6).OfType<ShotLanded>().Count());
+        world.Step(6).OfType<ShotLanded>().Count().Should().Be(1);
     }
 
     [TestMethod]
@@ -721,7 +726,7 @@ public class CombatWorldTests
         world.Attack(a.Object, b.Object);
         world.Step(0.02);
         Teleport(poses, b.Object, 100, 60);
-        Assert.AreEqual(0, world.Step(6).OfType<ShotLanded>().Count());
+        world.Step(6).OfType<ShotLanded>().Count().Should().Be(0);
     }
 
     [TestMethod]
@@ -732,10 +737,10 @@ public class CombatWorldTests
         var world = World(null, a, b);
         world.Attack(a.Object, b.Object);
         var events = world.Step(4);
-        Assert.IsTrue(events.OfType<UnitDestroyed>().Any(e => e.Unit == b.Object));
-        Assert.IsNull(world.State(b.Object));
-        Assert.IsNull(world.State(a.Object)!.Order);
-        Assert.AreEqual(MoveKind.Stop, world.State(a.Object)!.Intent.Kind);
+        events.OfType<UnitDestroyed>().Any(e => e.Unit == b.Object).Should().BeTrue();
+        world.State(b.Object).Should().BeNull();
+        world.State(a.Object)!.Order.Should().BeNull();
+        world.State(a.Object)!.Intent.Kind.Should().Be(MoveKind.Stop);
     }
 
     [TestMethod]
@@ -749,9 +754,9 @@ public class CombatWorldTests
         world.Attack(a.Object, b.Object);
         world.Attack(killer.Object, b.Object);
         var events = world.Step(10);
-        Assert.AreEqual(1, events.OfType<UnitDestroyed>().Count(e => e.Unit == b.Object));
-        Assert.IsFalse(world.Shots.Any(s => s.Target.Unit == b.Object));
-        Assert.IsFalse(events.OfType<ShotLanded>().Any(e => e.Shot.Target.Unit == b.Object && e.Hit.Points == 0));
+        events.OfType<UnitDestroyed>().Count(e => e.Unit == b.Object).Should().Be(1);
+        world.Shots.Any(s => s.Target.Unit == b.Object).Should().BeFalse();
+        events.OfType<ShotLanded>().Any(e => e.Shot.Target.Unit == b.Object && e.Hit.Points == 0).Should().BeFalse();
     }
 
     // Two units of identical fields on one spot, on a team hostile to `a`. Tell them apart by reference only:
@@ -767,9 +772,9 @@ public class CombatWorldTests
     {
         var (one, two) = Twins(Profile());
         var world = World(null, Fighter("a", 1, 0, Weapon()), one, two);
-        Assert.AreEqual(3, world.Units.Count());
-        Assert.AreNotSame(world.State(one.Object), world.State(two.Object));
-        Assert.IsTrue(world.Units.Any(u => ReferenceEquals(u.Unit, two.Object)));
+        world.Units.Count().Should().Be(3);
+        world.State(two.Object).Should().NotBeSameAs(world.State(one.Object));
+        world.Units.Any(u => ReferenceEquals(u.Unit, two.Object)).Should().BeTrue();
     }
 
     [TestMethod]
@@ -780,11 +785,11 @@ public class CombatWorldTests
         var world = World(null, a, one, two);
         world.Attack(a.Object, one.Object);
         world.Step(1);
-        Assert.AreEqual(90, world.State(one.Object)!.Shields, 1e-6);
+        world.State(one.Object)!.Shields.Should().BeApproximately(90, 1e-6);
         var other = world.State(two.Object)!;
-        Assert.AreEqual(100, other.Shields, 1e-6);
-        Assert.AreEqual(100, other.Crew, 1e-6);
-        Assert.AreEqual(other.Systems["Engines"].Max, other.Systems["Engines"].HitPoints, 1e-6);
+        other.Shields.Should().BeApproximately(100, 1e-6);
+        other.Crew.Should().BeApproximately(100, 1e-6);
+        other.Systems["Engines"].HitPoints.Should().BeApproximately(other.Systems["Engines"].Max, 1e-6);
     }
 
     [TestMethod]
@@ -795,12 +800,12 @@ public class CombatWorldTests
         var world = World(null, a, one, two);
         world.Attack(a.Object, one.Object);
         var destroyed = world.Step(3.5).OfType<UnitDestroyed>().Single();
-        Assert.AreSame(one.Object, destroyed.Unit);
-        Assert.IsNull(world.State(one.Object));
-        Assert.IsNotNull(world.State(two.Object));
-        Assert.IsTrue(world.Units.Any(u => ReferenceEquals(u.Unit, two.Object)));
-        Assert.IsTrue(world.Attack(a.Object, two.Object));
-        Assert.IsTrue(world.Step(2).OfType<ShotLanded>().Any(e => ReferenceEquals(e.Shot.Target.Unit, two.Object)));
+        destroyed.Unit.Should().BeSameAs(one.Object);
+        world.State(one.Object).Should().BeNull();
+        world.State(two.Object).Should().NotBeNull();
+        world.Units.Any(u => ReferenceEquals(u.Unit, two.Object)).Should().BeTrue();
+        world.Attack(a.Object, two.Object).Should().BeTrue();
+        world.Step(2).OfType<ShotLanded>().Any(e => ReferenceEquals(e.Shot.Target.Unit, two.Object)).Should().BeTrue();
     }
 
     [TestMethod]
@@ -812,8 +817,8 @@ public class CombatWorldTests
         world.Attack(a.Object, b.Object);
         world.Step(0.02);
         world.Move(a.Object, -500, 0);
-        Assert.IsNull(world.State(a.Object)!.Order);
-        Assert.AreEqual(MoveKind.None, world.State(a.Object)!.Intent.Kind);
+        world.State(a.Object)!.Order.Should().BeNull();
+        world.State(a.Object)!.Intent.Kind.Should().Be(MoveKind.None);
     }
 
     [TestMethod]
@@ -826,16 +831,18 @@ public class CombatWorldTests
         world.Attack(a.Object, b.Object);
         world.Attack(a.Object, c.Object);
         world.Step(0.02);
-        Assert.AreEqual(
-            new MoveIntent
-            {
-                Kind = MoveKind.MoveTo,
-                X = -400,
-                Y = 0,
-                Z = 0,
-            },
-            world.State(a.Object)!.Intent
-        );
+        world
+            .State(a.Object)!
+            .Intent.Should()
+            .Be(
+                new MoveIntent
+                {
+                    Kind = MoveKind.MoveTo,
+                    X = -400,
+                    Y = 0,
+                    Z = 0,
+                }
+            );
     }
 
     [TestMethod]
@@ -845,7 +852,7 @@ public class CombatWorldTests
         var world = World(null, weak);
         world.State(weak.Object)!.Shields = 50;
         world.Step(2);
-        Assert.AreEqual(70, world.State(weak.Object)!.Shields, 1e-6);
+        world.State(weak.Object)!.Shields.Should().BeApproximately(70, 1e-6);
     }
 
     [TestMethod]
@@ -860,11 +867,11 @@ public class CombatWorldTests
         var state = world.State(cube.Object)!;
         state.SpecialEnergy -= 100;
         world.Step(5);
-        Assert.AreEqual(950, state.SpecialEnergy, 1e-6);
+        state.SpecialEnergy.Should().BeApproximately(950, 1e-6);
         world.Step(5);
-        Assert.AreEqual(1000, state.SpecialEnergy, 1e-6);
+        state.SpecialEnergy.Should().BeApproximately(1000, 1e-6);
         world.Step(5);
-        Assert.AreEqual(1000, state.SpecialEnergy, 1e-6);
+        state.SpecialEnergy.Should().BeApproximately(1000, 1e-6);
     }
 
     [TestMethod]
@@ -905,12 +912,12 @@ public class CombatWorldTests
             shortEvents.AddRange(shortWorld.Step(0.01));
         }
 
-        Assert.AreEqual(shortEvents.OfType<ShotFired>().Count(), longEvents.OfType<ShotFired>().Count());
-        Assert.AreEqual(shortEvents.OfType<ShotLanded>().Count(), longEvents.OfType<ShotLanded>().Count());
-        Assert.AreEqual(shortWorld.State(t2)!.Shields, longWorld.State(t1)!.Shields, 1e-6);
-        Assert.IsTrue(longEvents.OfType<ShotLanded>().Any());
-        Assert.IsTrue(longEvents.OfType<ShotLanded>().Any(e => e.Shot.Kind == ShotKind.Torpedo));
-        Assert.IsTrue(longEvents.OfType<ShotLanded>().Any(e => e.Shot.Kind == ShotKind.Pulse));
+        longEvents.OfType<ShotFired>().Count().Should().Be(shortEvents.OfType<ShotFired>().Count());
+        longEvents.OfType<ShotLanded>().Count().Should().Be(shortEvents.OfType<ShotLanded>().Count());
+        longWorld.State(t1)!.Shields.Should().BeApproximately(shortWorld.State(t2)!.Shields, 1e-6);
+        longEvents.OfType<ShotLanded>().Any().Should().BeTrue();
+        longEvents.OfType<ShotLanded>().Any(e => e.Shot.Kind == ShotKind.Torpedo).Should().BeTrue();
+        longEvents.OfType<ShotLanded>().Any(e => e.Shot.Kind == ShotKind.Pulse).Should().BeTrue();
     }
 
     [TestMethod]
@@ -929,9 +936,9 @@ public class CombatWorldTests
         var c = Fighter("c", 3, -100);
         var world = World(() => 0.9, a, b, c);
         world.Attack(a.Object, b.Object);
-        Assert.IsTrue(world.Step(0.02).OfType<ShotFired>().First().Shot.Hits);
+        world.Step(0.02).OfType<ShotFired>().First().Shot.Hits.Should().BeTrue();
         world.Attack(a.Object, c.Object);
-        Assert.IsFalse(world.Step(1.1).OfType<ShotFired>().First().Shot.Hits);
+        world.Step(1.1).OfType<ShotFired>().First().Shot.Hits.Should().BeFalse();
     }
 
     [TestMethod]
@@ -944,10 +951,10 @@ public class CombatWorldTests
         world.Attack(a.Object, b.Object);
         world.Step(0.02);
         Teleport(poses, a.Object, 300, 0); // 30 seconds at 10 units per second
-        Assert.AreNotEqual(Vector3.Zero, poses.Pose(a.Object).Position);
+        poses.Pose(a.Object).Position.Should().NotBe(Vector3.Zero);
         var shots = world.Step(0.1).OfType<ShotFired>().ToList(); // five ticks of one frame
-        Assert.AreEqual(5, shots.Count);
-        Assert.IsFalse(shots.Any(s => s.Shot.Hits));
+        shots.Count.Should().Be(5);
+        shots.Any(s => s.Shot.Hits).Should().BeFalse();
     }
 
     [TestMethod]
@@ -960,7 +967,7 @@ public class CombatWorldTests
         world.Step(0.02);
         Teleport(poses, a.Object, 300, 0); // 30 seconds at 10 units per second
         world.Step(0.02);
-        Assert.IsTrue(world.Step(0.02).OfType<ShotFired>().First().Shot.Hits);
+        world.Step(0.02).OfType<ShotFired>().First().Shot.Hits.Should().BeTrue();
     }
 
     [TestMethod]
@@ -971,11 +978,11 @@ public class CombatWorldTests
         var outside = Fighter("out", 2, 90); // inside the range, outside range less 25
         var world = World(null, a, target, outside);
         world.Attack(a.Object, target.Object);
-        Assert.AreEqual(0, Fired(world.Step(2), "a"));
+        Fired(world.Step(2), "a").Should().Be(0);
         var inside = Fighter("in", 3, 70);
         var world2 = World(null, a, target, outside, inside);
         world2.Attack(a.Object, target.Object);
-        Assert.AreEqual("in", world2.Step(0.02).OfType<ShotFired>().Single().Shot.Target.Unit.Label);
+        world2.Step(0.02).OfType<ShotFired>().Single().Shot.Target.Unit.Label.Should().Be("in");
     }
 
     [TestMethod]
@@ -989,12 +996,12 @@ public class CombatWorldTests
         var world = World(null, withSpecial, target, outside);
         world.Attack(withSpecial.Object, target.Object);
         world.Step(0.02);
-        Assert.IsNull(world.State(withSpecial.Object)!.Target);
+        world.State(withSpecial.Object)!.Target.Should().BeNull();
         var inside = Fighter("in", 3, 70);
         var world2 = World(null, withSpecial, target, outside, inside);
         world2.Attack(withSpecial.Object, target.Object);
         world2.Step(0.02);
-        Assert.AreEqual(inside.Object, world2.State(withSpecial.Object)!.Target!.Unit);
+        world2.State(withSpecial.Object)!.Target!.Unit.Should().Be(inside.Object);
     }
 
     [TestMethod]
@@ -1006,12 +1013,12 @@ public class CombatWorldTests
         var world = World(null, a, target);
         world.Attack(a.Object, target.Object);
         world.Step(0.02);
-        Assert.IsNull(world.State(a.Object)!.Target);
+        world.State(a.Object)!.Target.Should().BeNull();
         var nearer = Fighter("t", 2, 99);
         var world2 = World(null, a, nearer);
         world2.Attack(a.Object, nearer.Object);
         world2.Step(0.02);
-        Assert.AreEqual(nearer.Object, world2.State(a.Object)!.Target!.Unit);
+        world2.State(a.Object)!.Target!.Unit.Should().Be(nearer.Object);
     }
 
     [TestMethod]
@@ -1023,12 +1030,12 @@ public class CombatWorldTests
         var nearer = Fighter("nearer", 3, -70);
         var world = World(out var poses, null, a, far, kept, nearer);
         world.Attack(a.Object, far.Object);
-        Assert.AreEqual("kept", world.Step(0.02).OfType<ShotFired>().First().Shot.Target.Unit.Label);
+        world.Step(0.02).OfType<ShotFired>().First().Shot.Target.Unit.Label.Should().Be("kept");
         Teleport(poses, nearer.Object, -20, 0);
-        Assert.IsTrue(poses.Pose(nearer.Object).Position.X > -40);
+        (poses.Pose(nearer.Object).Position.X > -40).Should().BeTrue();
         var labels = world.Step(0.1).OfType<ShotFired>().Select(s => s.Shot.Target.Unit.Label).ToList();
-        Assert.IsTrue(labels.Count > 0);
-        Assert.IsTrue(labels.All(l => l == "kept"));
+        (labels.Count > 0).Should().BeTrue();
+        labels.All(l => l == "kept").Should().BeTrue();
     }
 
     [TestMethod]
@@ -1042,7 +1049,7 @@ public class CombatWorldTests
         Teleport(poses, b.Object, 1000, 0);
         world.Step(0.1);
         Teleport(poses, b.Object, 50, 0);
-        Assert.AreEqual(0, world.Step(1).OfType<ShotLanded>().Count());
+        world.Step(1).OfType<ShotLanded>().Count().Should().Be(0);
     }
 
     [TestMethod]
@@ -1052,8 +1059,8 @@ public class CombatWorldTests
         var b = Fighter("b", 2, 100);
         var world = World(null, a, b);
         world.Attack(a.Object, b.Object);
-        Assert.AreEqual(201, Fired(world.Step(1), "a")); // shots at 0, d, 2d ... for d = 0.005 over 1 s
-        Assert.IsTrue(world.State(a.Object)!.Weapons[0].Cooldown >= -1e-6);
+        Fired(world.Step(1), "a").Should().Be(201); // shots at 0, d, 2d ... for d = 0.005 over 1 s
+        (world.State(a.Object)!.Weapons[0].Cooldown >= -1e-6).Should().BeTrue();
     }
 
     static Spec WithSystems(string label, int team, float x, WeaponProfile? weapon, params SystemProfile[] systems) =>
@@ -1070,11 +1077,11 @@ public class CombatWorldTests
         var world = World(null, a);
         world.State(a.Object)!.DestroySystem("Engines");
         world.Step(0.02);
-        Assert.IsTrue(world.State(a.Object)!.Coasting);
+        world.State(a.Object)!.Coasting.Should().BeTrue();
         world.State(a.Object)!.RestoreSystem("Engines");
         world.Step(0.02);
-        Assert.IsFalse(world.State(a.Object)!.Coasting);
-        Assert.AreEqual(MoveKind.Stop, world.State(a.Object)!.Intent.Kind);
+        world.State(a.Object)!.Coasting.Should().BeFalse();
+        world.State(a.Object)!.Intent.Kind.Should().Be(MoveKind.Stop);
     }
 
     [TestMethod]
@@ -1089,7 +1096,7 @@ public class CombatWorldTests
         var world = World(null, a);
         MakeDerelict(world, a);
         world.Step(0.02);
-        Assert.IsFalse(world.State(a.Object)!.Coasting);
+        world.State(a.Object)!.Coasting.Should().BeFalse();
     }
 
     [TestMethod]
@@ -1102,10 +1109,10 @@ public class CombatWorldTests
         world.State(a.Object)!.DestroySystem("Engines");
         world.State(b.Object)!.DestroySystem("Engines");
         var events = world.Step(0.02);
-        Assert.IsTrue(world.State(a.Object)!.Coasting);
-        Assert.AreEqual(MoveKind.Stop, world.State(a.Object)!.Intent.Kind);
-        Assert.IsTrue(events.OfType<ShotFired>().Where(e => e.Shot.Target.Unit == b.Object).All(e => e.Shot.Hits));
-        Assert.IsTrue(events.OfType<ShotFired>().Any(e => e.Shot.Target.Unit == b.Object));
+        world.State(a.Object)!.Coasting.Should().BeTrue();
+        world.State(a.Object)!.Intent.Kind.Should().Be(MoveKind.Stop);
+        events.OfType<ShotFired>().Where(e => e.Shot.Target.Unit == b.Object).All(e => e.Shot.Hits).Should().BeTrue();
+        events.OfType<ShotFired>().Any(e => e.Shot.Target.Unit == b.Object).Should().BeTrue();
     }
 
     [TestMethod]
@@ -1115,7 +1122,7 @@ public class CombatWorldTests
         var b = WithSystems("b", 2, 400, null, Sys("Engines"));
         var world = World(() => 0.9, a, b);
         world.Attack(a.Object, b.Object);
-        Assert.IsFalse(world.Step(0.02).OfType<ShotFired>().First().Shot.Hits);
+        world.Step(0.02).OfType<ShotFired>().First().Shot.Hits.Should().BeFalse();
     }
 
     [TestMethod]
@@ -1126,7 +1133,7 @@ public class CombatWorldTests
         var world = World(null, a, b);
         world.Attack(a.Object, b.Object);
         world.State(a.Object)!.DestroySystem("Weapons");
-        Assert.AreEqual(0, Fired(world.Step(3), "a"));
+        Fired(world.Step(3), "a").Should().Be(0);
     }
 
     [TestMethod]
@@ -1139,8 +1146,8 @@ public class CombatWorldTests
         var weapons = world.State(a.Object)!.Systems["Weapons"];
         world.State(a.Object)!.DestroySystem("Weapons");
         weapons.HitPoints = 0;
-        Assert.AreEqual(0, Fired(world.Step(1), "a"));
-        Assert.IsTrue(Fired(world.Step(3), "a") > 0); // 1 s per point at crew ratio 1: whole again after 2 s
+        Fired(world.Step(1), "a").Should().Be(0);
+        (Fired(world.Step(3), "a") > 0).Should().BeTrue(); // 1 s per point at crew ratio 1: whole again after 2 s
     }
 
     static void MakeDerelict(CombatWorld world, Spec spec)
@@ -1159,10 +1166,10 @@ public class CombatWorldTests
         world.Attack(a.Object, b.Object);
         MakeDerelict(world, a);
         var events = world.Step(3);
-        Assert.AreEqual(0, Fired(events, "a"));
-        Assert.IsTrue(world.State(a.Object)!.Coasting);
-        Assert.AreEqual(MoveKind.Stop, world.State(a.Object)!.Intent.Kind);
-        Assert.IsNotNull(world.State(a.Object));
+        Fired(events, "a").Should().Be(0);
+        world.State(a.Object)!.Coasting.Should().BeTrue();
+        world.State(a.Object)!.Intent.Kind.Should().Be(MoveKind.Stop);
+        world.State(a.Object).Should().NotBeNull();
     }
 
     [TestMethod]
@@ -1191,8 +1198,8 @@ public class CombatWorldTests
         state.Shields = 40;
         world.Attack(a.Object, b.Object);
         world.Step(1.5);
-        Assert.IsTrue(state.Derelict);
-        Assert.AreEqual(0, state.Shields, 1e-6);
+        state.Derelict.Should().BeTrue();
+        state.Shields.Should().BeApproximately(0, 1e-6);
     }
 
     [TestMethod]
@@ -1204,8 +1211,8 @@ public class CombatWorldTests
         world.Attack(a.Object, b.Object);
         world.State(a.Object)!.DestroySystem("Engines");
         world.Step(1);
-        Assert.IsTrue(world.State(a.Object)!.Coasting);
-        Assert.AreEqual(MoveKind.Stop, world.State(a.Object)!.Intent.Kind);
+        world.State(a.Object)!.Coasting.Should().BeTrue();
+        world.State(a.Object)!.Intent.Kind.Should().Be(MoveKind.Stop);
     }
 
     [TestMethod]
@@ -1216,7 +1223,7 @@ public class CombatWorldTests
         var world = World(() => 0.9, a, b);
         MakeDerelict(world, b); // the order is given on a derelict, so it keeps its target
         world.Attack(a.Object, b.Object);
-        Assert.IsTrue(world.Step(0.02).OfType<ShotFired>().First().Shot.Hits);
+        world.Step(0.02).OfType<ShotFired>().First().Shot.Hits.Should().BeTrue();
     }
 
     [TestMethod]
@@ -1232,9 +1239,9 @@ public class CombatWorldTests
         MakeDerelict(world, b); // the order is given on a derelict, so it keeps its target
         world.Attack(a.Object, b.Object);
         var events = world.Step(4);
-        Assert.IsTrue(events.OfType<UnitDestroyed>().Any(e => e.Unit == b.Object));
-        Assert.IsNull(world.State(b.Object));
-        Assert.IsNull(world.State(a.Object)!.Order);
+        events.OfType<UnitDestroyed>().Any(e => e.Unit == b.Object).Should().BeTrue();
+        world.State(b.Object).Should().BeNull();
+        world.State(a.Object)!.Order.Should().BeNull();
     }
 
     [TestMethod]
@@ -1250,8 +1257,8 @@ public class CombatWorldTests
         MakeDerelict(world, b); // the order is given on a derelict, so it keeps its target
         world.Attack(a.Object, b.Object);
         world.Step(3);
-        Assert.IsNotNull(world.State(b.Object));
-        Assert.AreSame(world.State(b.Object), world.State(a.Object)!.Order);
+        world.State(b.Object).Should().NotBeNull();
+        world.State(a.Object)!.Order.Should().BeSameAs(world.State(b.Object));
     }
 
     [TestMethod]
@@ -1267,7 +1274,7 @@ public class CombatWorldTests
         state.Shields = 40;
         state.DestroySystem("ShieldGenerator");
         world.Step(2);
-        Assert.AreEqual(40, state.Shields, 1e-6);
+        state.Shields.Should().BeApproximately(40, 1e-6);
     }
 
     static (CombatWorld World, UnitCombatState State) Ailing()
@@ -1296,11 +1303,11 @@ public class CombatWorldTests
     {
         var (world, state) = Ailing();
         world.Step(1);
-        Assert.IsTrue(state.Crew < 100 && state.Crew > 80);
+        (state.Crew < 100 && state.Crew > 80).Should().BeTrue();
         world.Step(300);
-        Assert.IsTrue(state.Derelict);
-        Assert.AreEqual(0, state.Crew, 1e-9);
-        Assert.IsNotNull(world.State(state.Unit));
+        state.Derelict.Should().BeTrue();
+        state.Crew.Should().BeApproximately(0, 1e-9);
+        world.State(state.Unit).Should().NotBeNull();
     }
 
     [TestMethod]
@@ -1314,10 +1321,13 @@ public class CombatWorldTests
             many.Step(0.02);
         }
 
-        Assert.AreEqual(onceState.Crew, manyState.Crew, 1e-6);
-        Assert.AreEqual(onceState.Systems["Sensors"].HitPoints, manyState.Systems["Sensors"].HitPoints, 1e-6);
-        Assert.AreEqual(onceState.Systems["LifeSupport"].HitPoints, manyState.Systems["LifeSupport"].HitPoints, 1e-6);
-        Assert.IsTrue(onceState.Systems["Sensors"].HitPoints > 1);
+        manyState.Crew.Should().BeApproximately(onceState.Crew, 1e-6);
+        manyState.Systems["Sensors"].HitPoints.Should().BeApproximately(onceState.Systems["Sensors"].HitPoints, 1e-6);
+        manyState
+            .Systems["LifeSupport"]
+            .HitPoints.Should()
+            .BeApproximately(onceState.Systems["LifeSupport"].HitPoints, 1e-6);
+        (onceState.Systems["Sensors"].HitPoints > 1).Should().BeTrue();
     }
 
     [TestMethod]
@@ -1342,7 +1352,7 @@ public class CombatWorldTests
             (_, _, pose) => pose.Position,
             2
         );
-        Assert.AreEqual(5, world.State(a.Object)!.Systems["Engines"].Max, 1e-6);
+        world.State(a.Object)!.Systems["Engines"].Max.Should().BeApproximately(5, 1e-6);
     }
 
     // The dying phase: an attacker whose one beam is a critical hit on b (b has no systems, no hull, no shields).
@@ -1409,19 +1419,19 @@ public class CombatWorldTests
         var (world, _, b) = CriticalHitWorld();
         TickUntil(world, e => e.OfType<ShotLanded>().Any());
         var state = world.State(b.Object)!;
-        Assert.IsTrue(state.Dying);
-        Assert.IsFalse(state.Destroyed);
+        state.Dying.Should().BeTrue();
+        state.Destroyed.Should().BeFalse();
         var events = new List<CombatEvent>();
         Ticks(world, 149, events);
-        Assert.IsNotNull(world.State(b.Object));
-        Assert.IsFalse(state.Destroyed);
-        Assert.AreEqual(0, events.OfType<UnitDestroyed>().Count());
+        world.State(b.Object).Should().NotBeNull();
+        state.Destroyed.Should().BeFalse();
+        events.OfType<UnitDestroyed>().Count().Should().Be(0);
         Ticks(world, 1, events);
-        Assert.IsNull(world.State(b.Object));
-        Assert.IsTrue(state.Destroyed);
-        Assert.IsFalse(state.Dying);
+        world.State(b.Object).Should().BeNull();
+        state.Destroyed.Should().BeTrue();
+        state.Dying.Should().BeFalse();
         Ticks(world, 50, events);
-        Assert.AreEqual(1, events.OfType<UnitDestroyed>().Count(e => e.Unit == b.Object));
+        events.OfType<UnitDestroyed>().Count(e => e.Unit == b.Object).Should().Be(1);
     }
 
     // A doomed unit whose engines and shield generator are destroyed shows the shield-down overlay and its engines
@@ -1461,12 +1471,12 @@ public class CombatWorldTests
         var play = new PlayState(new UnitNames([a.Object, b.Object]), poses.Pose, world.Units, _ => model);
         world.Attack(a.Object, b.Object);
         TickUntil(world, e => e.OfType<ShotLanded>().Any());
-        Assert.IsTrue(state.Dying && state.ShieldDownOverlay && DamageNodes.ShowingNodes(model, state).Count > 0);
+        (state.Dying && state.ShieldDownOverlay && DamageNodes.ShowingNodes(model, state).Count > 0).Should().BeTrue();
         Ticks(world, 150);
         var expect = (ExpectStep)PlayScript.Parse("expect b destroyed = true", "x.play").Steps.Single();
-        Assert.IsNull(world.State(b.Object), "the world still holds a state for the unit that left");
-        Assert.IsTrue(world.Units.All(u => u.Unit != b.Object), "the unit that left is still among the world's units");
-        Assert.IsNull(play.Expect(expect), "expect b destroyed = true failed");
+        world.State(b.Object).Should().BeNull("the world still holds a state for the unit that left");
+        world.Units.All(u => u.Unit != b.Object).Should().BeTrue("the unit that left is still among the world's units");
+        play.Expect(expect).Should().BeNull("expect b destroyed = true failed");
     }
 
     // Three attackers on one unit that no system or hull covers: their beams land in one tick, the first a critical
@@ -1496,16 +1506,16 @@ public class CombatWorldTests
     {
         var (world, b) = ThreeBeamsOnOne();
         var landed = TickUntil(world, e => e.OfType<ShotLanded>().Any()).OfType<ShotLanded>().ToList();
-        Assert.AreEqual(3, landed.Count);
-        Assert.IsTrue(landed[0].Hit.Destroyed);
-        Assert.IsTrue(landed.Skip(1).All(l => l.Hit.Damage == 0 && l.Hit.Points == 0 && !l.Hit.Destroyed));
+        landed.Count.Should().Be(3);
+        landed[0].Hit.Destroyed.Should().BeTrue();
+        landed.Skip(1).All(l => l.Hit.Damage == 0 && l.Hit.Points == 0 && !l.Hit.Destroyed).Should().BeTrue();
         var events = new List<CombatEvent>();
         Ticks(world, 99, events);
-        Assert.IsNotNull(world.State(b.Object));
+        world.State(b.Object).Should().NotBeNull();
         Ticks(world, 1, events);
-        Assert.IsNull(world.State(b.Object));
+        world.State(b.Object).Should().BeNull();
         Ticks(world, 200, events);
-        Assert.AreEqual(1, events.OfType<UnitDestroyed>().Count());
+        events.OfType<UnitDestroyed>().Count().Should().Be(1);
     }
 
     // a (team 1) dooms b (team 2) with one critical beam; c (team 1) watches with a weapon of its own and fires its
@@ -1534,13 +1544,13 @@ public class CombatWorldTests
     {
         var (world, b, c) = DoomedWithWatcher();
         world.Step(CombatWorld.Tick);
-        Assert.AreSame(world.State(b.Object), world.State(c.Object)!.Target); // c picks b while b lives
+        world.State(c.Object)!.Target.Should().BeSameAs(world.State(b.Object)); // c picks b while b lives
         TickUntil(world, e => e.OfType<ShotLanded>().Any());
         world.Step(CombatWorld.Tick);
-        Assert.IsTrue(world.State(b.Object)!.Dying);
-        Assert.IsNull(world.State(c.Object)!.Target);
-        Assert.IsNull(world.Units.Single(u => u.Unit.Label == "a").Order);
-        Assert.AreEqual(MoveKind.Stop, world.Units.Single(u => u.Unit.Label == "a").Intent.Kind);
+        world.State(b.Object)!.Dying.Should().BeTrue();
+        world.State(c.Object)!.Target.Should().BeNull();
+        world.Units.Single(u => u.Unit.Label == "a").Order.Should().BeNull();
+        world.Units.Single(u => u.Unit.Label == "a").Intent.Kind.Should().Be(MoveKind.Stop);
     }
 
     [TestMethod]
@@ -1548,7 +1558,7 @@ public class CombatWorldTests
     {
         var (world, b, c) = DoomedWithWatcher();
         TickUntil(world, e => e.OfType<ShotLanded>().Any());
-        Assert.IsFalse(world.Attack(c.Object, b.Object));
+        world.Attack(c.Object, b.Object).Should().BeFalse();
     }
 
     [TestMethod]
@@ -1573,13 +1583,13 @@ public class CombatWorldTests
         world.Attack(a.Object, b.Object);
         var events = new List<CombatEvent>();
         events.AddRange(world.Step(0.02));
-        Assert.AreEqual(1, Fired(events, "b"));
+        Fired(events, "b").Should().Be(1);
         TickUntil(world, e => e.OfType<ShotLanded>().Any(l => l.Shot.Target.Unit == b.Object));
         events.Clear();
         Ticks(world, 120, events);
-        Assert.AreEqual(0, Fired(events, "b"));
-        Assert.AreEqual(0, events.OfType<ShotLanded>().Count(l => l.Shot.Shooter.Unit == b.Object));
-        Assert.AreEqual(100, world.State(a.Object)!.Shields, 1e-6);
+        Fired(events, "b").Should().Be(0);
+        events.OfType<ShotLanded>().Count(l => l.Shot.Shooter.Unit == b.Object).Should().Be(0);
+        world.State(a.Object)!.Shields.Should().BeApproximately(100, 1e-6);
     }
 
     [TestMethod]
@@ -1613,8 +1623,8 @@ public class CombatWorldTests
         }
 
         var fromB = landed.Single(l => l.Shot.Shooter.Unit == b.Object);
-        Assert.AreEqual(10, fromB.Hit.Damage, 1e-6);
-        Assert.IsTrue(shooterDyingAtLanding);
+        fromB.Hit.Damage.Should().BeApproximately(10, 1e-6);
+        shooterDyingAtLanding.Should().BeTrue();
     }
 
     [TestMethod]
@@ -1639,9 +1649,9 @@ public class CombatWorldTests
         var crew = state.Crew;
         var shields = state.Shields;
         Ticks(world, 100);
-        Assert.AreEqual(shields, state.Shields, 1e-9);
-        Assert.AreEqual(1, state.Systems["Weapons"].HitPoints, 1e-9);
-        Assert.AreEqual(crew, state.Crew, 1e-9);
+        state.Shields.Should().BeApproximately(shields, 1e-9);
+        state.Systems["Weapons"].HitPoints.Should().BeApproximately(1, 1e-9);
+        state.Crew.Should().BeApproximately(crew, 1e-9);
     }
 
     [TestMethod]
@@ -1652,10 +1662,10 @@ public class CombatWorldTests
         TickUntil(world, e => e.OfType<ShotLanded>().Any());
         world.Step(CombatWorld.Tick);
         var state = world.State(b.Object)!;
-        Assert.IsTrue(state.Immobile);
-        Assert.IsTrue(state.Coasting);
-        Assert.IsNull(state.PlayerMove);
-        Assert.AreEqual(MoveKind.Stop, state.Intent.Kind);
+        state.Immobile.Should().BeTrue();
+        state.Coasting.Should().BeTrue();
+        state.PlayerMove.Should().BeNull();
+        state.Intent.Kind.Should().Be(MoveKind.Stop);
     }
 
     [TestMethod]
@@ -1673,9 +1683,9 @@ public class CombatWorldTests
             events = world.Step(CombatWorld.Tick).ToList();
         } while (!events.OfType<ShotLanded>().Any());
         Ticks(world, 249);
-        Assert.IsNotNull(world.State(b.Object));
+        world.State(b.Object).Should().NotBeNull();
         Ticks(world, 1);
-        Assert.IsNull(world.State(b.Object));
+        world.State(b.Object).Should().BeNull();
     }
 
     static List<SmallExplosion> SmallExplosionsOver(double frame, Func<double>? random = null, float radius = 0)
@@ -1694,20 +1704,20 @@ public class CombatWorldTests
     [TestMethod]
     public void ADyingUnitHasASmallExplosionEveryFiftyMillisecondsAtAnyFrameRate()
     {
-        Assert.AreEqual(60, SmallExplosionsOver(1.0 / 30).Count);
-        Assert.AreEqual(60, SmallExplosionsOver(1.0 / 60).Count);
-        Assert.AreEqual(60, SmallExplosionsOver(0.5).Count);
+        SmallExplosionsOver(1.0 / 30).Count.Should().Be(60);
+        SmallExplosionsOver(1.0 / 60).Count.Should().Be(60);
+        SmallExplosionsOver(0.5).Count.Should().Be(60);
     }
 
     [TestMethod]
     public void ASmallExplosionIsOneOfSevenPickedAtRandomAtAPointOnTheUnit()
     {
         var low = SmallExplosionsOver(0.02, () => 0, radius: 10)[0];
-        Assert.AreEqual("systemexpl1", low.Name);
-        Assert.AreEqual(new Vector3(-10, -10, -10), low.Offset);
+        low.Name.Should().Be("systemexpl1");
+        low.Offset.Should().Be(new Vector3(-10, -10, -10));
         var high = SmallExplosionsOver(0.02, () => 0.99, radius: 10)[0];
-        Assert.AreEqual("systemexpl7", high.Name);
-        Assert.AreEqual(new Vector3(9.8f, 9.8f, 9.8f), high.Offset);
+        high.Name.Should().Be("systemexpl7");
+        high.Offset.Should().Be(new Vector3(9.8f, 9.8f, 9.8f));
     }
 
     [TestMethod]
@@ -1716,9 +1726,9 @@ public class CombatWorldTests
         var (world, _, b) = CriticalHitWorld(hero: true);
         TickUntil(world, e => e.OfType<ShotLanded>().Any());
         Ticks(world, 249);
-        Assert.IsNotNull(world.State(b.Object));
+        world.State(b.Object).Should().NotBeNull();
         Ticks(world, 1);
-        Assert.IsNull(world.State(b.Object));
+        world.State(b.Object).Should().BeNull();
     }
 
     [TestMethod]
@@ -1727,9 +1737,9 @@ public class CombatWorldTests
         var (world, _, b) = CriticalHitWorld();
         TickUntil(world, e => e.OfType<ShotLanded>().Any());
         world.State(b.Object)!.DyingRemaining = -0.3;
-        Assert.IsNotNull(world.State(b.Object));
-        Assert.AreEqual(1, world.Step(CombatWorld.Tick).OfType<UnitDestroyed>().Count());
-        Assert.IsNull(world.State(b.Object));
+        world.State(b.Object).Should().NotBeNull();
+        world.Step(CombatWorld.Tick).OfType<UnitDestroyed>().Count().Should().Be(1);
+        world.State(b.Object).Should().BeNull();
     }
 
     // A unit whose engines are damaged by one hit point and repair too slowly to be whole within the test.
@@ -1775,12 +1785,12 @@ public class CombatWorldTests
         foreach (var frame in new[] { 0.02, 1.0 / 50, 0.101, 1.01 })
         {
             var (world, _) = Sparking(null, 0.5f, "hp1");
-            Assert.AreEqual(4, SparksOver(world, 2.02, frame).Count, $"frame {frame}");
+            SparksOver(world, 2.02, frame).Count.Should().Be(4, $"frame {frame}");
         }
 
         var (exact, _) = Sparking(null, 0.5f, "hp1");
-        Assert.AreEqual(0, SparksOver(exact, 0.5, 0.02).Count);
-        Assert.AreEqual(1, SparksOver(exact, 0.02, 0.02).Count);
+        SparksOver(exact, 0.5, 0.02).Count.Should().Be(0);
+        SparksOver(exact, 0.02, 0.02).Count.Should().Be(1);
     }
 
     [TestMethod]
@@ -1788,22 +1798,22 @@ public class CombatWorldTests
     {
         var (low, a) = Sparking(() => 0, 0.5f, "hp1", "hp2");
         var first = SparksOver(low, 0.52, 0.02).Single();
-        Assert.AreSame(a.Object, first.Unit);
-        Assert.AreEqual("Engines", first.System);
-        Assert.AreEqual("hp1", first.Hardpoint);
-        Assert.AreEqual(7f, first.Size, 1e-5f); // 0.14 of the model radius of 50 (0x600794)
+        first.Unit.Should().BeSameAs(a.Object);
+        first.System.Should().Be("Engines");
+        first.Hardpoint.Should().Be("hp1");
+        first.Size.Should().BeApproximately(7f, 1e-5f); // 0.14 of the model radius of 50 (0x600794)
         var (high, _) = Sparking(() => 0.99, 0.5f, "hp1", "hp2");
-        Assert.AreEqual("hp2", SparksOver(high, 0.52, 0.02).Single().Hardpoint);
+        SparksOver(high, 0.52, 0.02).Single().Hardpoint.Should().Be("hp2");
     }
 
     [TestMethod]
     public void ASystemWithoutTargetHardpointsOrAtFullHitPointsThrowsNoSpark()
     {
         var (bare, _) = Sparking();
-        Assert.AreEqual(0, SparksOver(bare, 2, 0.02).Count);
+        SparksOver(bare, 2, 0.02).Count.Should().Be(0);
         var (whole, a) = Sparking(null, 0.5f, "hp1");
         whole.State(a.Object)!.Systems["Engines"].HitPoints = 5;
-        Assert.AreEqual(0, SparksOver(whole, 2, 0.02).Count);
+        SparksOver(whole, 2, 0.02).Count.Should().Be(0);
     }
 
     [TestMethod]
@@ -1812,7 +1822,7 @@ public class CombatWorldTests
         var (world, a) = Sparking(null, 0.5f, "hp1");
         world.State(a.Object)!.Systems["Engines"].HitPoints = 0;
         world.State(a.Object)!.DestroySystem("Engines");
-        Assert.AreEqual(4, SparksOver(world, 2.02, 0.02).Count);
+        SparksOver(world, 2.02, 0.02).Count.Should().Be(4);
     }
 
     [TestMethod]
@@ -1820,18 +1830,18 @@ public class CombatWorldTests
     {
         var (derelict, a) = Sparking(null, 0.5f, "hp1");
         MakeDerelict(derelict, a);
-        Assert.AreEqual(0, SparksOver(derelict, 2, 0.02).Count);
+        SparksOver(derelict, 2, 0.02).Count.Should().Be(0);
         var (dying, b) = Sparking(null, 0.5f, "hp1");
         dying.State(b.Object)!.Dying = true;
         dying.State(b.Object)!.DyingRemaining = 100;
-        Assert.AreEqual(0, SparksOver(dying, 2, 0.02).Count);
+        SparksOver(dying, 2, 0.02).Count.Should().Be(0);
     }
 
     [TestMethod]
     public void ASparkTimeOfZeroSparksOncePerTick()
     {
         var (world, _) = Sparking(null, 0, "hp1");
-        Assert.AreEqual(10, SparksOver(world, 0.2, 0.02).Count);
+        SparksOver(world, 0.2, 0.02).Count.Should().Be(10);
     }
 
     // A beam of 10 from a at x 0 on b at x 100. b has no shields unless `shields` says so, and its engines take every
@@ -1882,10 +1892,10 @@ public class CombatWorldTests
     {
         var (world, b) = Hitting();
         var explosion = ExplosionsOfFirstHit(world).Single();
-        Assert.AreSame(b.Object, explosion.Unit);
-        Assert.AreEqual("systemexpl1", explosion.Name);
-        Assert.AreEqual("t2", explosion.Hardpoint);
-        Assert.AreEqual(7f, explosion.Size, 1e-5f); // 0.14 of the model radius of 50 (0x60076c)
+        explosion.Unit.Should().BeSameAs(b.Object);
+        explosion.Name.Should().Be("systemexpl1");
+        explosion.Hardpoint.Should().Be("t2");
+        explosion.Size.Should().BeApproximately(7f, 1e-5f); // 0.14 of the model radius of 50 (0x60076c)
     }
 
     [TestMethod]
@@ -1894,15 +1904,15 @@ public class CombatWorldTests
         // 0.99 rolls the engines too (a roll of 99 is still below their 100 percent)
         var (world, _) = Hitting(() => 0.99, modelRadius: 10);
         var explosion = ExplosionsOfFirstHit(world).Single();
-        Assert.AreEqual("systemexpl7", explosion.Name);
-        Assert.AreEqual(4f, explosion.Size, 1e-5f); // 1.4 is raised to the least size of 4 (0x600770)
+        explosion.Name.Should().Be("systemexpl7");
+        explosion.Size.Should().BeApproximately(4f, 1e-5f); // 1.4 is raised to the least size of 4 (0x600770)
     }
 
     [TestMethod]
     public void AHullHitShowsItsExplosionAtTheModelRoot()
     {
         var (world, _) = Hitting(hull: true);
-        Assert.IsNull(ExplosionsOfFirstHit(world).Single().Hardpoint);
+        ExplosionsOfFirstHit(world).Single().Hardpoint.Should().BeNull();
     }
 
     [TestMethod]
@@ -1910,14 +1920,14 @@ public class CombatWorldTests
     {
         // the world's SHIELD_DAMAGE_PROTECTION is 1, so a hit on raised shields passes nothing to the systems
         var (world, _) = Hitting(shields: 100);
-        Assert.AreEqual(0, ExplosionsOfFirstHit(world).Count);
+        ExplosionsOfFirstHit(world).Count.Should().Be(0);
     }
 
     [TestMethod]
     public void ACriticalHitThatDoomsTheUnitShowsNoExplosion()
     {
         var (world, _, _) = CriticalHitWorld();
-        Assert.AreEqual(0, ExplosionsOfFirstHit(world).Count);
+        ExplosionsOfFirstHit(world).Count.Should().Be(0);
     }
 
     // The world's own flight: a ship at rest facing +Z with an impulse speed of 10, at the placed object's position. The
@@ -1945,11 +1955,11 @@ public class CombatWorldTests
         motion.Push(new Vector3(3, 2, 4));
         world.Step(CombatWorld.Tick);
         var pose = poses.Pose(ship.Object);
-        Assert.AreEqual(start.Position + new Vector3(3, 2, 4), pose.Position);
+        pose.Position.Should().Be(start.Position + new Vector3(3, 2, 4));
         // the push writes no angle, and the hold at rest (0x428081) steers nothing and brakes nothing
-        Assert.AreEqual(motion.Pose.Yaw, pose.Yaw);
-        Assert.AreEqual(0f, pose.Roll);
-        Assert.AreEqual(Vector3.Zero, world.State(ship.Object)!.Velocity);
+        pose.Yaw.Should().Be(motion.Pose.Yaw);
+        pose.Roll.Should().Be(0f);
+        world.State(ship.Object)!.Velocity.Should().Be(Vector3.Zero);
     }
 
     [TestMethod]
@@ -1965,15 +1975,15 @@ public class CombatWorldTests
         var world = World(out var poses, null, spec);
         world.Step(1);
         var state = world.State(ship)!;
-        Assert.AreEqual(18, state.Speed, 0.05); // braking at 2.0 per second per second
+        state.Speed.Should().BeApproximately(18, 0.05); // braking at 2.0 per second per second
         spec.Motion!.Push(new Vector3(100, 0, 0));
         world.Step(CombatWorld.Tick);
-        Assert.AreEqual(18, state.Speed, 0.1); // 18 - 0.04, the push changed no speed
+        state.Speed.Should().BeApproximately(18, 0.1); // 18 - 0.04, the push changed no speed
         spec.Motion.SetVelocity(new Vector3(6, 0, 0));
         world.Step(CombatWorld.Tick);
-        Assert.AreEqual(6 - 2 * CombatWorld.Tick, state.Velocity.X, 1e-3);
-        Assert.AreEqual(0, state.Velocity.Z, 1e-6);
-        Assert.IsTrue(poses.Pose(ship).Position.X > 100);
+        state.Velocity.X.Should().BeApproximately((float)(6 - 2 * CombatWorld.Tick), 1e-3f);
+        state.Velocity.Z.Should().BeApproximately(0f, 1e-6f);
+        (poses.Pose(ship).Position.X > 100).Should().BeTrue();
     }
 
     [TestMethod]
@@ -1982,15 +1992,15 @@ public class CombatWorldTests
         // the goal lies 38.5 above the ship at the middle of the band: inside tooCloseToTurn 40, and the ship is at rest
         var (world, poses, ship, motion) = OwnedShip();
         world.Move(ship.Object, 0, 0.1f);
-        Assert.IsNotNull(world.State(ship.Object)!.PlayerMove);
+        world.State(ship.Object)!.PlayerMove.Should().NotBeNull();
         world.Step(CombatWorld.Tick);
-        Assert.IsNull(world.State(ship.Object)!.PlayerMove);
-        Assert.IsNull(motion.Order);
+        world.State(ship.Object)!.PlayerMove.Should().BeNull();
+        motion.Order.Should().BeNull();
         motion.Push(new Vector3(0, 0, 50));
         world.Step(CombatWorld.Tick);
-        Assert.IsNull(world.State(ship.Object)!.PlayerMove);
-        Assert.AreEqual(50, poses.Pose(ship.Object).Position.Z, 0.5);
-        Assert.AreEqual(MoveKind.MoveTo, world.State(ship.Object)!.Intent.Kind); // the hold drives it back, no move order
+        world.State(ship.Object)!.PlayerMove.Should().BeNull();
+        poses.Pose(ship.Object).Position.Z.Should().BeApproximately(50f, 0.5f);
+        world.State(ship.Object)!.Intent.Kind.Should().Be(MoveKind.MoveTo); // the hold drives it back, no move order
     }
 
     [TestMethod]
@@ -2000,9 +2010,9 @@ public class CombatWorldTests
         world.Move(ship.Object, 0, 500);
         world.Step(1);
         var z = poses.Pose(ship.Object).Position.Z;
-        Assert.IsTrue(z > 1 && z < 10, $"z {z}");
-        Assert.IsTrue(world.State(ship.Object)!.Speed > 3);
-        Assert.IsNotNull(world.State(ship.Object)!.PlayerMove);
+        (z > 1 && z < 10).Should().BeTrue($"z {z}");
+        (world.State(ship.Object)!.Speed > 3).Should().BeTrue();
+        world.State(ship.Object)!.PlayerMove.Should().NotBeNull();
     }
 
     // A world with one ship owned by the world on `motion`, and a random source that gives `draws` in turn and counts them.
@@ -2030,14 +2040,15 @@ public class CombatWorldTests
         {
             world.Move(ship.Object, 0, 500);
             offsets.Add(motion.FacingOffset);
-            Assert.AreEqual(i + 1, drawn());
+            drawn().Should().Be(i + 1);
         }
 
-        CollectionAssert.AreEqual(
-            new[] { 0f, MathF.PI / 2, MathF.PI, 3 * MathF.PI / 2 },
-            offsets,
-            "the draw is a multiple of 90 degrees, one per order"
-        );
+        offsets
+            .Should()
+            .Equal(
+                new[] { 0f, MathF.PI / 2, MathF.PI, 3 * MathF.PI / 2 },
+                "the draw is a multiple of 90 degrees, one per order"
+            );
     }
 
     [TestMethod]
@@ -2045,11 +2056,11 @@ public class CombatWorldTests
     {
         // the order handler draws for every ship (0x426ad0 tests no class), and the draw shifts the rolls after it
         var motion = FlightFixtures.Cruiser(Vector3.Zero);
-        Assert.IsFalse(motion.BorgPhysics);
+        motion.BorgPhysics.Should().BeFalse();
         var (world, _, ship, drawn) = DrawingShip(motion, 0.3);
         world.Move(ship.Object, 0, 500);
-        Assert.AreEqual(1, drawn());
-        Assert.AreEqual(MathF.PI / 2, motion.FacingOffset);
+        drawn().Should().Be(1);
+        motion.FacingOffset.Should().Be(MathF.PI / 2);
     }
 
     [TestMethod]
@@ -2060,11 +2071,11 @@ public class CombatWorldTests
         var target = Fighter("b", 2, 50);
         var count = 0;
         var world = World(out _, () => count++ * 0, shooter, target);
-        Assert.IsTrue(world.Attack(shooter.Object, target.Object));
-        Assert.AreEqual(0, count);
-        Assert.AreEqual(0f, motion.FacingOffset);
+        world.Attack(shooter.Object, target.Object).Should().BeTrue();
+        count.Should().Be(0);
+        motion.FacingOffset.Should().Be(0f);
         world.Move(target.Object, 0, 500); // the target owns no flight: nothing takes the order
-        Assert.AreEqual(0, count);
+        count.Should().Be(0);
     }
 
     [TestMethod]
@@ -2093,10 +2104,10 @@ public class CombatWorldTests
         world.Move(ship.Object, 0, -500);
         world.Step(2);
         var pose = poses.Pose(ship.Object);
-        Assert.IsTrue(pose.Yaw > 0.5, $"yaw {pose.Yaw}");
-        Assert.AreEqual(0f, pose.Pitch);
-        Assert.AreEqual(0f, pose.Roll);
-        Assert.IsTrue(world.State(ship.Object)!.Speed > 5);
+        (pose.Yaw > 0.5).Should().BeTrue($"yaw {pose.Yaw}");
+        pose.Pitch.Should().Be(0f);
+        pose.Roll.Should().Be(0f);
+        (world.State(ship.Object)!.Speed > 5).Should().BeTrue();
     }
 
     [TestMethod]
@@ -2106,7 +2117,7 @@ public class CombatWorldTests
         world.Move(ship.Object, 0, 500);
         world.Step(30);
         var y = poses.Pose(ship.Object).Position.Y;
-        Assert.IsTrue(y > 10 && y < 38.5f + 5, $"the ship climbs toward the plane at 38.5: {y}");
+        (y > 10 && y < 38.5f + 5).Should().BeTrue($"the ship climbs toward the plane at 38.5: {y}");
     }
 
     [TestMethod]
@@ -2116,8 +2127,8 @@ public class CombatWorldTests
             new StartingState { DestroyedSystems = ["Engines"], Velocity = new Vector3(0, 0, 20) }
         );
         TickUntil(world, e => e.OfType<ShotLanded>().Any());
-        Assert.IsTrue(world.State(doomed)!.Dying);
-        Assert.AreEqual(5, world.State(doomed)!.DyingRemaining, 1e-9);
+        world.State(doomed)!.Dying.Should().BeTrue();
+        world.State(doomed)!.DyingRemaining.Should().BeApproximately(5, 1e-9);
     }
 
     [TestMethod]
@@ -2131,12 +2142,12 @@ public class CombatWorldTests
         {
             motion.Push(new Vector3(0, 0, 8));
             world.Step(CombatWorld.Tick);
-            Assert.IsTrue(world.State(doomed)!.Stopped);
-            Assert.AreEqual(0, world.State(doomed)!.Speed);
+            world.State(doomed)!.Stopped.Should().BeTrue();
+            world.State(doomed)!.Speed.Should().Be(0);
         }
 
         TickUntil(world, e => e.OfType<ShotLanded>().Any());
-        Assert.AreEqual(3, world.State(doomed)!.DyingRemaining, 1e-9);
+        world.State(doomed)!.DyingRemaining.Should().BeApproximately(3, 1e-9);
     }
 
     [TestMethod]
@@ -2148,7 +2159,7 @@ public class CombatWorldTests
         var world = World(() => 0.6, a, b);
         world.Attack(a.Object, b.Object);
         a.Motion!.Push(new Vector3(0, 0, 5));
-        Assert.IsTrue(world.Step(CombatWorld.Tick).OfType<ShotFired>().First().Shot.Hits);
+        world.Step(CombatWorld.Tick).OfType<ShotFired>().First().Shot.Hits.Should().BeTrue();
     }
 
     [TestMethod]
@@ -2159,13 +2170,13 @@ public class CombatWorldTests
         a = a with { Motion = Owned(a.Object) };
         var b = Fighter("b", 2, 100);
         var world = World(() => 0.6, a, b);
-        Assert.IsTrue(world.Step(CombatWorld.Tick).OfType<ShotFired>().First().Shot.Hits, "at rest");
+        world.Step(CombatWorld.Tick).OfType<ShotFired>().First().Shot.Hits.Should().BeTrue("at rest");
         world.Move(a.Object, 0, 1000);
         world.Step(1);
-        Assert.IsTrue(world.State(a.Object)!.Speed > 3);
+        (world.State(a.Object)!.Speed > 3).Should().BeTrue();
         var shots = world.Step(0.1).OfType<ShotFired>().ToList();
-        Assert.AreEqual(5, shots.Count);
-        Assert.IsFalse(shots.Any(s => s.Shot.Hits), "flying: the physics velocity is not 0");
+        shots.Count.Should().Be(5);
+        shots.Any(s => s.Shot.Hits).Should().BeFalse("flying: the physics velocity is not 0");
     }
 
     [TestMethod]
@@ -2174,12 +2185,12 @@ public class CombatWorldTests
         var (flying, doomed) = CriticalHitWorldWithMotion(null);
         flying.Move(doomed, 0, 1000);
         TickUntil(flying, e => e.OfType<ShotLanded>().Any());
-        Assert.IsTrue(flying.State(doomed)!.Speed > 1);
-        Assert.AreEqual(5, flying.State(doomed)!.DyingRemaining, 1e-9);
+        (flying.State(doomed)!.Speed > 1).Should().BeTrue();
+        flying.State(doomed)!.DyingRemaining.Should().BeApproximately(5, 1e-9);
 
         var (resting, still) = CriticalHitWorldWithMotion(null);
         TickUntil(resting, e => e.OfType<ShotLanded>().Any());
-        Assert.AreEqual(3, resting.State(still)!.DyingRemaining, 1e-9);
+        resting.State(still)!.DyingRemaining.Should().BeApproximately(3, 1e-9);
     }
 
     [TestMethod]
@@ -2209,8 +2220,8 @@ public class CombatWorldTests
             Band = new CombatBand(100, 200),
         };
         world.Move(ship.Object, 0, 500);
-        Assert.AreEqual(150, motion.Order!.Goal.Y);
-        Assert.AreEqual(new Vector3(0, 150, 500), motion.Order.Goal);
+        motion.Order!.Goal.Y.Should().Be(150);
+        motion.Order.Goal.Should().Be(new Vector3(0, 150, 500));
     }
 
     [TestMethod]
@@ -2228,10 +2239,10 @@ public class CombatWorldTests
             return (poses.Pose(ship.Object).Position, world.State(ship.Object)!.Velocity, poses.Pose(ship.Object));
         }
 
-        Assert.AreEqual(Run(30), Run(30));
+        Run(30).Should().Be(Run(30));
         var (thirty, sixty) = (Run(30), Run(60));
-        Assert.IsTrue(Vector3.Distance(thirty.Item1, sixty.Item1) < 1e-3f, $"{thirty.Item1} {sixty.Item1}");
-        Assert.AreEqual(thirty.Item3.Roll, sixty.Item3.Roll, 1e-4);
+        (Vector3.Distance(thirty.Item1, sixty.Item1) < 1e-3f).Should().BeTrue($"{thirty.Item1} {sixty.Item1}");
+        sixty.Item3.Roll.Should().BeApproximately(thirty.Item3.Roll, 1e-4f);
     }
 
     [TestMethod]
@@ -2246,8 +2257,8 @@ public class CombatWorldTests
         };
         var world = World(out var poses, null, spec);
         world.Step(CombatWorld.Tick);
-        Assert.AreEqual(10 - 2 * CombatWorld.Tick, world.State(ship)!.Velocity.Z, 1e-3);
-        Assert.IsTrue(poses.Pose(ship).Position.Z > 0.19f);
+        world.State(ship)!.Velocity.Z.Should().BeApproximately((float)(10 - 2 * CombatWorld.Tick), 1e-3f);
+        (poses.Pose(ship).Position.Z > 0.19f).Should().BeTrue();
     }
 
     [TestMethod]
@@ -2262,8 +2273,8 @@ public class CombatWorldTests
         };
         var world = World(out var poses, null, spec);
         world.Step(1);
-        Assert.AreEqual(Vector3.Zero, world.State(ship)!.Velocity);
-        Assert.AreEqual(ship.Position, poses.Pose(ship).Position);
+        world.State(ship)!.Velocity.Should().Be(Vector3.Zero);
+        poses.Pose(ship).Position.Should().Be(ship.Position);
     }
 
     [TestMethod]
@@ -2288,7 +2299,7 @@ public class CombatWorldTests
             return (poses.Pose(ship).Position, world.State(ship)!.Velocity);
         }
 
-        Assert.AreEqual(Run(), Run());
+        Run().Should().Be(Run());
     }
 
     // A critical hit on b, whose own motion the world owns; b starts as `start` says.
@@ -2328,8 +2339,8 @@ public class CombatWorldTests
             world.Step(CombatWorld.Tick);
         }
 
-        Assert.AreEqual(1, log.Lines.Count(l => l.Contains("flight of a failed")), log.Text);
-        Assert.AreEqual(1, log.Lines.Count(l => l.Contains("flight of b failed")), log.Text);
+        log.Lines.Count(l => l.Contains("flight of a failed")).Should().Be(1, log.Text);
+        log.Lines.Count(l => l.Contains("flight of b failed")).Should().Be(1, log.Text);
     }
 
     [TestMethod]
@@ -2347,9 +2358,9 @@ public class CombatWorldTests
         for (var i = 0; i < 50; i++)
             world.Step(CombatWorld.Tick);
 
-        Assert.AreEqual(1, log.Lines.Count(l => l.Contains("the seam broke")), log.Text);
-        Assert.IsFalse(log.Lines.Any(l => l.Contains("flight of a failed")), log.Text);
-        Assert.AreNotEqual(before, poses.Pose(b.Object).Position);
+        log.Lines.Count(l => l.Contains("the seam broke")).Should().Be(1, log.Text);
+        log.Lines.Any(l => l.Contains("flight of a failed")).Should().BeFalse(log.Text);
+        poses.Pose(b.Object).Position.Should().NotBe(before);
     }
 
     [TestMethod]
@@ -2367,9 +2378,9 @@ public class CombatWorldTests
         for (var i = 0; i < 20; i++)
             world.Step(CombatWorld.Tick);
 
-        Assert.IsTrue(ticks > 1, "the process ran on more than one tick");
-        Assert.AreEqual(1, log.Lines.Count(l => l.Contains("process of a failed")), log.Text);
-        Assert.AreNotEqual(before, poses.Pose(a.Object).Position);
+        (ticks > 1).Should().BeTrue("the process ran on more than one tick");
+        log.Lines.Count(l => l.Contains("process of a failed")).Should().Be(1, log.Text);
+        poses.Pose(a.Object).Position.Should().NotBe(before);
     }
 
     // Coasting ships c1 and c2 (team 1, engines destroyed), a black hole, and a mover "m" after them in the unit order.
@@ -2492,7 +2503,7 @@ public class CombatWorldTests
 
         foreach (var section in Sections)
         {
-            Assert.AreEqual(2, log.Lines.Count(l => l.Contains($"{section} c failed")), $"{section}\n{log.Text}");
+            log.Lines.Count(l => l.Contains($"{section} c failed")).Should().Be(2, $"{section}\n{log.Text}");
         }
     }
 
@@ -2506,10 +2517,10 @@ public class CombatWorldTests
 
         foreach (var section in Sections)
         {
-            Assert.AreEqual(1, log.Lines.Count(l => l.Contains($"{section} c failed")), $"{section}\n{log.Text}");
+            log.Lines.Count(l => l.Contains($"{section} c failed")).Should().Be(1, $"{section}\n{log.Text}");
         }
 
-        Assert.AreNotEqual(before, world.State(mover)!.Position, "the mover kept flying");
+        world.State(mover)!.Position.Should().NotBe(before, "the mover kept flying");
     }
 
     [TestMethod]
@@ -2521,7 +2532,7 @@ public class CombatWorldTests
 
         foreach (var section in Sections)
         {
-            Assert.AreEqual(2, log.Lines.Count(l => l.Contains($"{section} c failed")), $"{section}\n{log.Text}");
+            log.Lines.Count(l => l.Contains($"{section} c failed")).Should().Be(2, $"{section}\n{log.Text}");
         }
     }
 
@@ -2569,7 +2580,7 @@ public class CombatWorldTests
 
         foreach (var label in new[] { "a", "b" })
         {
-            Assert.AreEqual(1, log.Lines.Count(l => l.Contains($"collision separation of {label} failed")), log.Text);
+            log.Lines.Count(l => l.Contains($"collision separation of {label} failed")).Should().Be(1, log.Text);
         }
     }
 
@@ -2599,11 +2610,11 @@ public class CombatWorldTests
     {
         var (world, x, y, z) = ThreeFighters();
         world.Step(0.02);
-        Assert.AreEqual(y.Object, world.State(x.Object)!.Target?.Unit);
+        (world.State(x.Object)!.Target?.Unit).Should().Be(y.Object);
         world.ChangeTeam(y.Object, 1, "", Race);
         world.Step(0.02);
-        Assert.AreEqual(y.Object, world.State(z.Object)!.Target?.Unit, "a former teammate picks it");
-        Assert.AreNotEqual(y.Object, world.State(x.Object)!.Target?.Unit, "a new teammate does not");
+        (world.State(z.Object)!.Target?.Unit).Should().Be(y.Object, "a former teammate picks it");
+        (world.State(x.Object)!.Target?.Unit).Should().NotBe(y.Object, "a new teammate does not");
     }
 
     [TestMethod]
@@ -2612,11 +2623,12 @@ public class CombatWorldTests
         var (world, x, y, z) = ThreeFighters();
         world.ChangeTeam(y.Object, 1, "", Race);
         var events = world.Step(0.02);
-        Assert.AreEqual(
-            0,
-            events.OfType<ShotFired>().Count(e => e.Shot.Shooter.Unit == y.Object && e.Shot.Target.Unit == x.Object)
-        );
-        Assert.AreEqual(z.Object, world.State(y.Object)!.Target?.Unit);
+        events
+            .OfType<ShotFired>()
+            .Count(e => e.Shot.Shooter.Unit == y.Object && e.Shot.Target.Unit == x.Object)
+            .Should()
+            .Be(0);
+        (world.State(y.Object)!.Target?.Unit).Should().Be(z.Object);
     }
 
     [TestMethod]
@@ -2632,13 +2644,13 @@ public class CombatWorldTests
         var world = World(null, a);
         var state = world.State(a.Object)!;
         state.Crew = 40; // ratio 0.4: yellow by the fixture race, red by the other
-        Assert.AreEqual(CrewStatus.Yellow, CombatRules.CrewStatusOf(state));
+        CombatRules.CrewStatusOf(state).Should().Be(CrewStatus.Yellow);
         world.ChangeTeam(a.Object, 3, "", OtherRace);
-        Assert.AreEqual(CrewStatus.Red, CombatRules.CrewStatusOf(state));
-        Assert.AreEqual(2 * 7, CombatRules.ReloadDelay(state.Weapons[0].Profile, state), 1e-9);
+        CombatRules.CrewStatusOf(state).Should().Be(CrewStatus.Red);
+        CombatRules.ReloadDelay(state.Weapons[0].Profile, state).Should().BeApproximately(2 * 7, 1e-9);
         state.Systems["Weapons"].HitPoints = 0;
         CombatRules.Repair(state, 1);
-        Assert.AreEqual(1.0 / 8, state.Systems["Weapons"].HitPoints, 1e-9);
+        state.Systems["Weapons"].HitPoints.Should().BeApproximately(1.0 / 8, 1e-9);
     }
 
     [TestMethod]
@@ -2654,16 +2666,16 @@ public class CombatWorldTests
         var pose = poses.Pose(a.Object);
         var readout = CombatReadout.Line("a", state);
         world.ChangeTeam(a.Object, 3, "", OtherRace);
-        Assert.IsTrue(world.Units.Contains(state), "the unit stays among the units the selection and readout read");
-        Assert.AreEqual(readout, CombatReadout.Line("a", state), "the readout line is the same");
-        Assert.IsNull(state.Order);
-        Assert.IsFalse(state.AutoMove);
-        Assert.IsNull(state.PlayerMove);
-        Assert.AreEqual(AlertStance.Yellow, state.Alert);
-        Assert.AreEqual(3, state.Team);
-        Assert.AreEqual(state.Position ?? default, state.Tether);
-        Assert.AreSame(state, world.State(a.Object), "the unit keeps its entry");
-        Assert.AreEqual(pose, poses.Pose(a.Object));
+        world.Units.Contains(state).Should().BeTrue("the unit stays among the units the selection and readout read");
+        CombatReadout.Line("a", state).Should().Be(readout, "the readout line is the same");
+        state.Order.Should().BeNull();
+        state.AutoMove.Should().BeFalse();
+        state.PlayerMove.Should().BeNull();
+        state.Alert.Should().Be(AlertStance.Yellow);
+        state.Team.Should().Be(3);
+        state.Tether.Should().Be(state.Position ?? default);
+        world.State(a.Object).Should().BeSameAs(state, "the unit keeps its entry");
+        poses.Pose(a.Object).Should().Be(pose);
     }
 
     [TestMethod]
@@ -2676,7 +2688,7 @@ public class CombatWorldTests
         world.Attack(a.Object, b.Object);
         world.ChangeTeam(b.Object, 3, "", OtherRace);
         world.Step(0.02);
-        Assert.AreSame(world.State(b.Object), world.State(a.Object)!.Order);
+        world.State(a.Object)!.Order.Should().BeSameAs(world.State(b.Object));
     }
 
     [TestMethod]
@@ -2685,10 +2697,10 @@ public class CombatWorldTests
         var a = Fighter("a", 1, 0);
         var b = Fighter("b", 2, 10);
         var world = World(null, a, b);
-        Assert.IsTrue(world.Hostile(a.Object, b.Object));
+        world.Hostile(a.Object, b.Object).Should().BeTrue();
         world.ChangeTeam(b.Object, 1, "", Race);
-        Assert.IsFalse(world.Hostile(a.Object, b.Object));
-        Assert.IsFalse(world.Hostile(a.Object, Placed("gone", 2, 0)));
+        world.Hostile(a.Object, b.Object).Should().BeFalse();
+        world.Hostile(a.Object, Placed("gone", 2, 0)).Should().BeFalse();
     }
 
     [TestMethod]
@@ -2698,10 +2710,10 @@ public class CombatWorldTests
         var b = Fighter("b", 1, 10);
         var world = World(out var poses, null, a, b);
         world.ChangeTeam(a.Object, 2, "", OtherRace);
-        Assert.AreEqual(2, world.State(a.Object)!.Team);
-        Assert.AreEqual(1, world.State(b.Object)!.Team);
-        Assert.AreNotSame(world.State(a.Object), world.State(b.Object));
-        Assert.AreNotEqual(poses.Pose(a.Object), poses.Pose(b.Object));
+        world.State(a.Object)!.Team.Should().Be(2);
+        world.State(b.Object)!.Team.Should().Be(1);
+        world.State(b.Object).Should().NotBeSameAs(world.State(a.Object));
+        poses.Pose(b.Object).Should().NotBe(poses.Pose(a.Object));
     }
 
     [TestMethod]
@@ -2713,7 +2725,7 @@ public class CombatWorldTests
         world.Attack(a.Object, b.Object);
         world.State(b.Object)!.Derelict = true;
         world.Step(0.02);
-        Assert.IsNull(world.State(a.Object)!.Order);
+        world.State(a.Object)!.Order.Should().BeNull();
     }
 
     [TestMethod]
@@ -2724,10 +2736,10 @@ public class CombatWorldTests
         var world = World(null, a, b);
         world.Attack(a.Object, b.Object);
         world.Step(0.02);
-        Assert.AreSame(world.State(b.Object), world.State(a.Object)!.Order);
+        world.State(a.Object)!.Order.Should().BeSameAs(world.State(b.Object));
         world.State(b.Object)!.Derelict = true;
         world.Step(0.02);
-        Assert.IsNull(world.State(a.Object)!.Order);
+        world.State(a.Object)!.Order.Should().BeNull();
     }
 
     [TestMethod]
@@ -2739,7 +2751,7 @@ public class CombatWorldTests
         world.Attack(a.Object, b.Object);
         world.ChangeTeam(b.Object, 1, "", Race);
         world.Step(0.02);
-        Assert.IsNull(world.State(a.Object)!.Order);
+        world.State(a.Object)!.Order.Should().BeNull();
     }
 
     [TestMethod]
@@ -2749,17 +2761,17 @@ public class CombatWorldTests
         var b = Fighter("b", 2, 300);
         var world = World(null, a, b);
         world.State(b.Object)!.Derelict = true;
-        Assert.IsTrue(world.Attack(a.Object, b.Object));
+        world.Attack(a.Object, b.Object).Should().BeTrue();
         world.Step(0.5);
-        Assert.AreSame(world.State(b.Object), world.State(a.Object)!.Order);
+        world.State(a.Object)!.Order.Should().BeSameAs(world.State(b.Object));
     }
 
     [TestMethod]
     public void AMoveOrdersTetherPointLiesAtTheGoalsHeightTheMiddleOfTheBand()
     {
         var (world, _, ship, _) = OwnedShip();
-        Assert.AreNotEqual(world.Band.Middle, ship.Object.Position.Y);
+        ship.Object.Position.Y.Should().NotBe(world.Band.Middle);
         world.Move(ship.Object, 300, 400);
-        Assert.AreEqual(new Vector3(300, world.Band.Middle, 400), world.State(ship.Object)!.Tether);
+        world.State(ship.Object)!.Tether.Should().Be(new Vector3(300, world.Band.Middle, 400));
     }
 }

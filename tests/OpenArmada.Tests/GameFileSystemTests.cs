@@ -1,5 +1,6 @@
 using System.IO;
 using System.Linq;
+using AwesomeAssertions;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using OpenArmada.Assets;
 
@@ -18,8 +19,8 @@ public class GameFileSystemTests
     public void FindIgnoresCaseAndSeparatorOfRequestedName()
     {
         var fs = new GameFileSystem(temp.MakeInstall(("SOD/Fente.sod", "x")));
-        Assert.IsNotNull(fs.Find(@"SOD\Fente.sod"));
-        Assert.IsNotNull(fs.Find("sod/FENTE.SOD"));
+        fs.Find(@"SOD\Fente.sod").Should().NotBeNull();
+        fs.Find("sod/FENTE.SOD").Should().NotBeNull();
     }
 
     [TestMethod]
@@ -27,28 +28,28 @@ public class GameFileSystemTests
     {
         // On a case-sensitive file system the on-disk case differs from every request.
         var fs = new GameFileSystem(temp.MakeInstall(("SOD/Deep Dir/FeNtE.SoD", "x")));
-        Assert.AreEqual(1, fs.ReadAllBytes("sod\\deep dir\\fente.sod").Length);
+        fs.ReadAllBytes("sod\\deep dir\\fente.sod").Length.Should().Be(1);
     }
 
     [TestMethod]
     public void FindReturnsNullForMissingFile()
     {
         var fs = new GameFileSystem(temp.MakeInstall());
-        Assert.IsNull(fs.Find("SOD/none.sod"));
+        fs.Find("SOD/none.sod").Should().BeNull();
     }
 
     [TestMethod]
     public void BareNameFullColorTextureBeatsEightBit()
     {
         var fs = new GameFileSystem(temp.MakeInstall(("Textures/Index8/a.tga", "8"), ("Textures/RGB/a.tga", "rgb")));
-        Assert.AreEqual("rgb", System.Text.Encoding.ASCII.GetString(fs.ReadAllBytes("A.TGA")));
+        System.Text.Encoding.ASCII.GetString(fs.ReadAllBytes("A.TGA")).Should().Be("rgb");
     }
 
     [TestMethod]
     public void BareNameMainModelFolderBeatsSoftwareCopy()
     {
         var fs = new GameFileSystem(temp.MakeInstall(("SOD/Software/m.sod", "soft"), ("SOD/m.sod", "main")));
-        Assert.AreEqual("main", System.Text.Encoding.ASCII.GetString(fs.ReadAllBytes("m.sod")));
+        System.Text.Encoding.ASCII.GetString(fs.ReadAllBytes("m.sod")).Should().Be("main");
     }
 
     [TestMethod]
@@ -62,21 +63,21 @@ public class GameFileSystemTests
                 ("SOD/x.txt", "4")
             )
         );
-        CollectionAssert.AreEquivalent(new[] { "B.SOD", "c.sod" }, fs.List(".sod", "SOD", "SOD/Software").ToArray());
+        fs.List(".sod", "SOD", "SOD/Software").ToArray().Should().BeEquivalentTo(new[] { "B.SOD", "c.sod" });
     }
 
     [TestMethod]
     public void InventoryHoldsEveryFile()
     {
         var fs = new GameFileSystem(temp.MakeInstall(("SOD/a.sod", "1"), ("Textures/RGB/b.tga", "2")));
-        CollectionAssert.AreEquivalent(new[] { "SOD/a.sod", "Textures/RGB/b.tga" }, fs.Inventory().ToArray());
+        fs.Inventory().ToArray().Should().BeEquivalentTo(new[] { "SOD/a.sod", "Textures/RGB/b.tga" });
     }
 
     [TestMethod]
     public void FolderWithoutSodIsNotAnInstall()
     {
         var dir = temp.MakeDir();
-        Assert.ThrowsExactly<DirectoryNotFoundException>(() => new GameFileSystem(dir));
+        FluentActions.Invoking(() => new GameFileSystem(dir)).Should().ThrowExactly<DirectoryNotFoundException>();
     }
 
     [TestMethod]
@@ -84,7 +85,7 @@ public class GameFileSystemTests
     {
         var dir = temp.MakeDir();
         File.WriteAllText(Path.Combine(dir, "SOD"), "x");
-        Assert.ThrowsExactly<DirectoryNotFoundException>(() => new GameFileSystem(dir));
+        FluentActions.Invoking(() => new GameFileSystem(dir)).Should().ThrowExactly<DirectoryNotFoundException>();
     }
 
     [TestMethod]
@@ -92,21 +93,21 @@ public class GameFileSystemTests
     {
         var file = Path.Combine(temp.MakeDir(), "game");
         File.WriteAllText(file, "x");
-        Assert.ThrowsExactly<DirectoryNotFoundException>(() => new GameFileSystem(file));
+        FluentActions.Invoking(() => new GameFileSystem(file)).Should().ThrowExactly<DirectoryNotFoundException>();
     }
 
     [TestMethod]
     public void BareModelNameIgnoresTextureFolders()
     {
         var fs = new GameFileSystem(temp.MakeInstall(("Textures/RGB/x.sod", "tex"), ("SOD/x.sod", "model")));
-        Assert.AreEqual("model", System.Text.Encoding.ASCII.GetString(fs.ReadAllBytes("x.sod")));
+        System.Text.Encoding.ASCII.GetString(fs.ReadAllBytes("x.sod")).Should().Be("model");
     }
 
     [TestMethod]
     public void BareTextureNameIgnoresModelFolders()
     {
         var fs = new GameFileSystem(temp.MakeInstall(("SOD/x.tga", "model")));
-        Assert.IsNull(fs.Find("x.tga"));
+        fs.Find("x.tga").Should().BeNull();
     }
 
     // An install at <parent>/game with a folder "SOD/Software" holding x.sod, and a file secret.txt in
@@ -143,12 +144,15 @@ public class GameFileSystemTests
     public void NameThatLeavesTheInstallOrIsNotAFileIsNotFound(string name)
     {
         var (fs, _) = InstallBesideSecret();
-        Assert.IsNull(fs.Find(name));
-        Assert.IsNull(fs.Entry(name));
-        Assert.IsNull(fs.ReadByPath(name));
-        var e = Assert.ThrowsExactly<FileNotFoundException>(() => fs.ReadAllBytes(name));
-        StringAssert.Contains(e.Message, name);
-        StringAssert.Contains(e.Message, "is not in the install");
+        fs.Find(name).Should().BeNull();
+        fs.Entry(name).Should().BeNull();
+        fs.ReadByPath(name).Should().BeNull();
+        var e = FluentActions
+            .Invoking(() => fs.ReadAllBytes(name))
+            .Should()
+            .ThrowExactly<FileNotFoundException>()
+            .Which;
+        e.Message.Should().Contain($"'{name}' is not in the install");
     }
 
     // The full path of a file outside the install is rooted on every platform (a drive letter on Windows).
@@ -156,12 +160,16 @@ public class GameFileSystemTests
     public void RootedFullPathOfAFileOutsideTheInstallIsNotFound()
     {
         var (fs, secret) = InstallBesideSecret();
-        Assert.IsTrue(Path.IsPathRooted(secret));
-        Assert.IsNull(fs.Find(secret));
-        Assert.IsNull(fs.Entry(secret));
-        Assert.IsNull(fs.ReadByPath(secret));
-        var e = Assert.ThrowsExactly<FileNotFoundException>(() => fs.ReadAllBytes(secret));
-        StringAssert.Contains(e.Message, "is not in the install");
+        Path.IsPathRooted(secret).Should().BeTrue();
+        fs.Find(secret).Should().BeNull();
+        fs.Entry(secret).Should().BeNull();
+        fs.ReadByPath(secret).Should().BeNull();
+        var e = FluentActions
+            .Invoking(() => fs.ReadAllBytes(secret))
+            .Should()
+            .ThrowExactly<FileNotFoundException>()
+            .Which;
+        e.Message.Should().Contain("is not in the install");
     }
 
     // The install's own file is found by the same lookups, so the rows above fail for the name, not the setup.
@@ -169,9 +177,9 @@ public class GameFileSystemTests
     public void FileInsideTheInstallIsFoundByEveryLookup()
     {
         var (fs, _) = InstallBesideSecret();
-        Assert.IsNotNull(fs.Find("SOD/Software/x.sod"));
-        Assert.IsNotNull(fs.Entry("SOD/Software/x.sod"));
-        Assert.IsNotNull(fs.ReadByPath("SOD\\Software\\x.sod"));
-        Assert.AreEqual(1, fs.ReadAllBytes("SOD/Software/x.sod").Length);
+        fs.Find("SOD/Software/x.sod").Should().NotBeNull();
+        fs.Entry("SOD/Software/x.sod").Should().NotBeNull();
+        fs.ReadByPath("SOD\\Software\\x.sod").Should().NotBeNull();
+        fs.ReadAllBytes("SOD/Software/x.sod").Length.Should().Be(1);
     }
 }

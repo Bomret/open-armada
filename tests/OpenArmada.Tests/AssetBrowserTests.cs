@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using AwesomeAssertions;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using OpenArmada.Assets;
 
@@ -54,48 +55,48 @@ public class AssetBrowserTests
     public void No_install_path_names_what_is_missing()
     {
         var b = AssetBrowser.Open(null, new[] { new FakeKind("models") });
-        StringAssert.Contains(b.Problem, "--game");
-        StringAssert.Contains(b.Problem, "ARMADA_DIR");
-        Assert.AreEqual(0, b.Kinds.Count);
+        b.Problem.Should().Contain("--game");
+        b.Problem.Should().Contain("ARMADA_DIR");
+        b.Kinds.Count.Should().Be(0);
     }
 
     [TestMethod]
     public void Folder_without_install_names_what_is_missing()
     {
         var b = AssetBrowser.Open(temp.MakeDir(), new[] { new FakeKind("models") });
-        StringAssert.Contains(b.Problem, "SOD");
+        b.Problem.Should().Contain("SOD");
     }
 
     [TestMethod]
     public void Install_lists_every_kind_and_selects_the_first()
     {
         var b = Open(new FakeKind("textures", "a"), new FakeKind("models", "m"));
-        Assert.IsNull(b.Problem);
-        CollectionAssert.AreEqual(new[] { "models", "textures" }, b.Kinds.Select(k => k.Name).ToArray());
-        Assert.AreEqual("models", b.Kind!.Name);
+        b.Problem.Should().BeNull();
+        b.Kinds.Select(k => k.Name).ToArray().Should().Equal(new[] { "models", "textures" });
+        b.Kind!.Name.Should().Be("models");
     }
 
     [TestMethod]
     public void Assets_are_sorted_without_regard_to_case()
     {
         var b = Open(new FakeKind("models", "b", "C", "a"));
-        CollectionAssert.AreEqual(new[] { "a", "b", "C" }, b.Assets.ToArray());
+        b.Assets.ToArray().Should().Equal(new[] { "a", "b", "C" });
     }
 
     [TestMethod]
     public void Kind_with_no_assets_is_an_empty_list_not_an_error()
     {
         var b = Open(new FakeKind("models"));
-        Assert.AreEqual(0, b.Assets.Count);
-        Assert.IsNull(b.Problem);
+        b.Assets.Count.Should().Be(0);
+        b.Problem.Should().BeNull();
     }
 
     [TestMethod]
     public void Kind_that_cannot_list_is_empty_and_reports_why()
     {
         var b = Open(new ThrowingKind());
-        Assert.AreEqual(0, b.Assets.Count);
-        StringAssert.Contains(b.Notice, "disk gone");
+        b.Assets.Count.Should().Be(0);
+        b.Notice.Should().Contain("disk gone");
     }
 
     [TestMethod]
@@ -103,33 +104,33 @@ public class AssetBrowserTests
     {
         var b = Open(new FakeKind("models", "m"), new FakeKind("textures", "t"));
         b.SelectKind(1);
-        Assert.AreEqual("textures", b.Kind!.Name);
-        CollectionAssert.AreEqual(new[] { "t" }, b.Assets.ToArray());
+        b.Kind!.Name.Should().Be("textures");
+        b.Assets.ToArray().Should().Equal(new[] { "t" });
     }
 
     [TestMethod]
     public void SelectModel_selects_the_models_kind_even_when_another_kind_sorts_first()
     {
         var b = Open(new FakeKind("audio", "fente.wav"), new FakeKind("models", "Fente.sod", "Other.sod"));
-        Assert.AreEqual("audio", b.Kind!.Name);
-        Assert.AreEqual(0, b.SelectModel("fente"));
-        Assert.AreEqual("models", b.Kind!.Name);
-        Assert.AreEqual("Fente.sod", b.Assets[0]);
+        b.Kind!.Name.Should().Be("audio");
+        b.SelectModel("fente").Should().Be(0);
+        b.Kind!.Name.Should().Be("models");
+        b.Assets[0].Should().Be("Fente.sod");
     }
 
     [TestMethod]
     public void SelectModel_matches_with_or_without_extension_in_any_case()
     {
         var b = Open(new FakeKind("models", "Fente.sod", "Other.sod"));
-        Assert.AreEqual(1, b.SelectModel("OTHER.sod"));
-        Assert.AreEqual(1, b.SelectModel("other"));
+        b.SelectModel("OTHER.sod").Should().Be(1);
+        b.SelectModel("other").Should().Be(1);
     }
 
     [TestMethod]
     public void SelectModel_returns_minus_one_when_the_model_or_the_kind_is_absent()
     {
-        Assert.AreEqual(-1, Open(new FakeKind("models", "Fente.sod")).SelectModel("nope"));
-        Assert.AreEqual(-1, Open(new FakeKind("audio", "a")).SelectModel("a"));
+        Open(new FakeKind("models", "Fente.sod")).SelectModel("nope").Should().Be(-1);
+        Open(new FakeKind("audio", "a")).SelectModel("a").Should().Be(-1);
     }
 
     // A preview that returns the asset's name as its view, writing `entry` to the log first when given.
@@ -167,21 +168,22 @@ public class AssetBrowserTests
         var kind = b.ShowKind(1);
         var asset = b.ShowAsset(1);
 
-        CollectionAssert.AreEqual(
-            new[]
-            {
-                "INFO browser: category selected: textures",
-                "INFO browser: asset selected: a (category textures)",
-                "INFO browser: preview built",
-                "INFO browser: asset selected: b (category textures)",
-                "INFO browser: preview built",
-            },
-            Entries(log)
-        );
-        Assert.AreEqual("a", kind.Preview);
-        Assert.AreEqual(0, kind.Asset);
-        Assert.AreEqual("b", asset.Preview);
-        Assert.AreEqual("", asset.Text);
+        Entries(log)
+            .Should()
+            .Equal(
+                new[]
+                {
+                    "INFO browser: category selected: textures",
+                    "INFO browser: asset selected: a (category textures)",
+                    "INFO browser: preview built",
+                    "INFO browser: asset selected: b (category textures)",
+                    "INFO browser: preview built",
+                }
+            );
+        kind.Preview.Should().Be("a");
+        kind.Asset.Should().Be(0);
+        asset.Preview.Should().Be("b");
+        asset.Text.Should().Be("");
     }
 
     [TestMethod]
@@ -190,9 +192,9 @@ public class AssetBrowserTests
         var b = OpenWith(new Dictionary<string, AssetBrowser.CreatePreview>());
         using var log = new CapturedLog();
 
-        Assert.IsNull(b.Kind);
-        Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => b.ShowAsset(0));
-        Assert.AreEqual(0, log.Lines.Count);
+        b.Kind.Should().BeNull();
+        FluentActions.Invoking(() => b.ShowAsset(0)).Should().ThrowExactly<ArgumentOutOfRangeException>();
+        log.Lines.Count.Should().Be(0);
     }
 
     [TestMethod]
@@ -201,8 +203,8 @@ public class AssetBrowserTests
         var b = OpenWith(new Dictionary<string, AssetBrowser.CreatePreview>(), new FakeKind("models", "a", "b"));
         b.ShowKind(0);
 
-        Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => b.ShowAsset(-1));
-        Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => b.ShowAsset(2));
+        FluentActions.Invoking(() => b.ShowAsset(-1)).Should().ThrowExactly<ArgumentOutOfRangeException>();
+        FluentActions.Invoking(() => b.ShowAsset(2)).Should().ThrowExactly<ArgumentOutOfRangeException>();
     }
 
     [TestMethod]
@@ -228,10 +230,9 @@ public class AssetBrowserTests
             "WARN browser: a: line 3 skipped",
             "WARN browser: a: line 9 skipped",
         };
-        CollectionAssert.AreEqual(
-            showing.Concat(showing).Append("INFO browser: asset selected: b (category models)").ToArray(),
-            Entries(log)
-        );
+        Entries(log)
+            .Should()
+            .Equal(showing.Concat(showing).Append("INFO browser: asset selected: b (category models)").ToArray());
     }
 
     [TestMethod]
@@ -246,11 +247,16 @@ public class AssetBrowserTests
 
         var pane = b.Start(null);
 
-        CollectionAssert.AreEqual(
-            new[] { "INFO browser: category selected: audio", "INFO browser: asset selected: x.wav (category audio)" },
-            Entries(log)
-        );
-        Assert.AreEqual("x.wav", pane.Preview);
+        Entries(log)
+            .Should()
+            .Equal(
+                new[]
+                {
+                    "INFO browser: category selected: audio",
+                    "INFO browser: asset selected: x.wav (category audio)",
+                }
+            );
+        pane.Preview.Should().Be("x.wav");
     }
 
     [TestMethod]
@@ -261,7 +267,7 @@ public class AssetBrowserTests
 
         b.Start(null);
 
-        Assert.AreEqual(1, audio.Listings);
+        audio.Listings.Should().Be(1);
     }
 
     [TestMethod]
@@ -272,7 +278,7 @@ public class AssetBrowserTests
 
         b.Start("Fente");
 
-        Assert.AreEqual(1, models.Listings);
+        models.Listings.Should().Be(1);
     }
 
     [TestMethod]
@@ -283,7 +289,7 @@ public class AssetBrowserTests
 
         b.Start("Fente");
 
-        Assert.AreEqual(1, models.Listings);
+        models.Listings.Should().Be(1);
     }
 
     [TestMethod]
@@ -298,17 +304,18 @@ public class AssetBrowserTests
 
         var pane = b.Start("other");
 
-        CollectionAssert.AreEqual(
-            new[]
-            {
-                "INFO browser: category selected: models",
-                "INFO browser: asset selected: Other.sod (category models)",
-            },
-            Entries(log)
-        );
-        Assert.AreEqual("models", b.Kind!.Name);
-        Assert.AreEqual(1, pane.Asset);
-        Assert.AreEqual("Other.sod", pane.Preview);
+        Entries(log)
+            .Should()
+            .Equal(
+                new[]
+                {
+                    "INFO browser: category selected: models",
+                    "INFO browser: asset selected: Other.sod (category models)",
+                }
+            );
+        b.Kind!.Name.Should().Be("models");
+        pane.Asset.Should().Be(1);
+        pane.Preview.Should().Be("Other.sod");
     }
 
     [TestMethod]
@@ -330,19 +337,20 @@ public class AssetBrowserTests
         var failed = b.ShowAsset(0);
         var next = b.ShowAsset(1);
 
-        CollectionAssert.AreEqual(
-            new[]
-            {
-                "INFO browser: asset selected: bad.sod (category models)",
-                "ERROR browser: bad.sod: bad magic",
-                "INFO browser: asset selected: good.sod (category models)",
-                "WARN browser: good.sod: a note",
-            },
-            Entries(log)
-        );
-        Assert.AreEqual("bad.sod: bad magic", failed.Text);
-        Assert.IsNull(failed.Preview);
-        Assert.AreEqual("good.sod", next.Preview);
+        Entries(log)
+            .Should()
+            .Equal(
+                new[]
+                {
+                    "INFO browser: asset selected: bad.sod (category models)",
+                    "ERROR browser: bad.sod: bad magic",
+                    "INFO browser: asset selected: good.sod (category models)",
+                    "WARN browser: good.sod: a note",
+                }
+            );
+        failed.Text.Should().Be("bad.sod: bad magic");
+        failed.Preview.Should().BeNull();
+        next.Preview.Should().Be("good.sod");
     }
 
     [TestMethod]
@@ -361,16 +369,17 @@ public class AssetBrowserTests
 
         var pane = b.ShowAsset(0);
 
-        CollectionAssert.AreEqual(
-            new[]
-            {
-                "INFO browser: asset selected: m (category models)",
-                "ERROR browser: m: the preview built a Int32 view, which the browser cannot show",
-            },
-            Entries(log)
-        );
-        Assert.AreEqual("m: the preview built a Int32 view, which the browser cannot show", pane.Text);
-        Assert.IsNull(pane.Preview);
+        Entries(log)
+            .Should()
+            .Equal(
+                new[]
+                {
+                    "INFO browser: asset selected: m (category models)",
+                    "ERROR browser: m: the preview built a Int32 view, which the browser cannot show",
+                }
+            );
+        pane.Text.Should().Be("m: the preview built a Int32 view, which the browser cannot show");
+        pane.Preview.Should().BeNull();
     }
 
     [TestMethod]
@@ -380,7 +389,7 @@ public class AssetBrowserTests
 
         var shown = AssetBrowser.Showing<string>((files, kind, name) => created)(null!, new FakeKind("models"), "m");
 
-        Assert.AreSame(created, shown);
+        shown.Should().BeSameAs(created);
     }
 
     [TestMethod]
@@ -392,9 +401,9 @@ public class AssetBrowserTests
         var first = b.ShowAsset(0);
         var again = b.ShowAsset(0);
 
-        Assert.AreEqual(2, Entries(log).Count(e => e == "WARN browser: no preview for sounds"), log.Text);
-        Assert.AreEqual("no preview for sounds", first.Text);
-        Assert.AreEqual("no preview for sounds", again.Text);
+        Entries(log).Count(e => e == "WARN browser: no preview for sounds").Should().Be(2, log.Text);
+        first.Text.Should().Be("no preview for sounds");
+        again.Text.Should().Be("no preview for sounds");
     }
 
     [TestMethod]
@@ -405,9 +414,9 @@ public class AssetBrowserTests
 
         var pane = b.Start("m");
 
-        var entry = Assert.ContainsSingle(Entries(log));
-        Assert.AreEqual($"ERROR browser: {b.Problem}", entry);
-        Assert.AreEqual(b.Problem, pane.Text);
+        var entry = Entries(log).Should().ContainSingle().Which;
+        entry.Should().Be($"ERROR browser: {b.Problem}");
+        pane.Text.Should().Be(b.Problem);
     }
 
     [TestMethod]
@@ -418,9 +427,9 @@ public class AssetBrowserTests
 
         var pane = b.Start("m");
 
-        var entry = Assert.ContainsSingle(Entries(log));
-        Assert.AreEqual($"ERROR browser: {b.Problem}", entry);
-        Assert.AreEqual(b.Problem, pane.Text);
+        var entry = Entries(log).Should().ContainSingle().Which;
+        entry.Should().Be($"ERROR browser: {b.Problem}");
+        pane.Text.Should().Be(b.Problem);
     }
 
     [TestMethod]
@@ -431,12 +440,11 @@ public class AssetBrowserTests
 
         var pane = b.ShowKind(0);
 
-        CollectionAssert.AreEqual(
-            new[] { "INFO browser: category selected: broken", "ERROR browser: cannot list broken: disk gone" },
-            Entries(log)
-        );
-        Assert.AreEqual("cannot list broken: disk gone", pane.Text);
-        Assert.AreEqual(-1, pane.Asset);
+        Entries(log)
+            .Should()
+            .Equal(new[] { "INFO browser: category selected: broken", "ERROR browser: cannot list broken: disk gone" });
+        pane.Text.Should().Be("cannot list broken: disk gone");
+        pane.Asset.Should().Be(-1);
     }
 
     [TestMethod]
@@ -447,16 +455,16 @@ public class AssetBrowserTests
 
         var pane = b.ShowKind(0);
 
-        CollectionAssert.AreEqual(new[] { "INFO browser: category selected: models" }, Entries(log));
-        Assert.AreEqual("no models in this install", pane.Text);
+        Entries(log).Should().Equal(new[] { "INFO browser: category selected: models" });
+        pane.Text.Should().Be("no models in this install");
     }
 
     [TestMethod]
     public void Failure_message_names_asset_and_reason()
     {
-        Assert.AreEqual(
-            "Wviracod: bad magic",
-            AssetBrowser.FailureMessage("Wviracod", new InvalidDataException("bad magic"))
-        );
+        AssetBrowser
+            .FailureMessage("Wviracod", new InvalidDataException("bad magic"))
+            .Should()
+            .Be("Wviracod: bad magic");
     }
 }

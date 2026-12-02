@@ -64,4 +64,23 @@ public class ZixIndexTests
     [TestMethod]
     public void MissingSectionsAreUnreadable() =>
         Assert.ThrowsExactly<InvalidDataException>(() => ZixIndex.Parse("1\n0 d:\\x x\n"));
+
+    [TestMethod]
+    public void AnUnclosedDirSectionIsUnreadableAndNamesTheSection()
+    {
+        var e = Assert.ThrowsExactly<InvalidDataException>(() => ZixIndex.Parse("1\n-\nDIR: d\n"));
+        Assert.AreEqual("index section 2 is not closed by a '-' line", e.Message);
+    }
+
+    [TestMethod]
+    public void ANameListedTwiceResolvesToTheFirstLinesDir()
+    {
+        var zix = ZixIndex.Parse(Text + "2 a.odf\n2 B.ODF\n1 b.odf\n");
+        Assert.AreEqual(1, zix.Entries["a.odf"]);
+        Assert.IsTrue(zix.TryGetDir("A.ODF", out var a));
+        Assert.AreEqual(1, a);
+        Assert.IsTrue(zix.TryGetDir("b.odf", out var b));
+        Assert.AreEqual(2, b);
+        Assert.AreEqual(0, zix.Faults.Count);
+    }
 }

@@ -65,6 +65,55 @@ public class MapCompanionTests
     }
 
     [TestMethod]
+    [DataRow("StartLocations = 1\r\nStart1 = 1 1\r\n")]
+    [DataRow("StartLocations = many\r\nStart1 = 1 1\r\nStart2 = 2 2\r\n")]
+    [DataRow("Start1 = 1 1\r\nStart2 = 2 2\r\n")]
+    [DataRow("")]
+    public void MdfWithAnUnusableOrMissingStartLocationsIsRejected(string text)
+    {
+        var e = Assert.ThrowsExactly<InvalidDataException>(() => Mdf.Read(text));
+        Assert.AreEqual("mdf StartLocations is missing or outside 2..8", e.Message);
+    }
+
+    [TestMethod]
+    [DataRow("-1 1", "-1 1")]
+    [DataRow("1 -1", "1 -1")]
+    [DataRow("1 2 3", "1 2 3")]
+    public void MdfStartThatIsNotTwoCellsIsRejectedNamingTheStart(string cells, string shown)
+    {
+        var e = Assert.ThrowsExactly<InvalidDataException>(() =>
+            Mdf.Read($"StartLocations = 2\r\nStart1 = {cells}\r\nStart2 = 1 1\r\n")
+        );
+        Assert.AreEqual($"mdf Start1 is not two cells of 0..117: '{shown}'", e.Message);
+    }
+
+    [TestMethod]
+    public void MdfLineWithNoEqualsSignIsRejectedNamingTheLine()
+    {
+        var e = Assert.ThrowsExactly<InvalidDataException>(() => Mdf.Read("StartLocations 2\r\n"));
+        Assert.AreEqual("mdf line 'StartLocations 2' is not 'name = values'", e.Message);
+    }
+
+    [TestMethod]
+    [DataRow("-1\r\n")]
+    [DataRow("")]
+    public void PthWithANegativeCountOrNoTextDoesNotHoldACount(string text)
+    {
+        var e = Assert.ThrowsExactly<InvalidDataException>(() => Pth.Read(text));
+        StringAssert.StartsWith(e.Message, "pth does not hold a count and exactly that many points of three numbers");
+    }
+
+    [TestMethod]
+    [DataRow("NaN")]
+    [DataRow("Infinity")]
+    [DataRow("-Infinity")]
+    public void PthValueThatIsNotFiniteIsRejectedNamingTheValue(string value)
+    {
+        var e = Assert.ThrowsExactly<InvalidDataException>(() => Pth.Read($"1\r\n0 {value} 0\r\n"));
+        Assert.AreEqual($"pth value '{value}' is not a finite number", e.Message);
+    }
+
+    [TestMethod]
     public void PthHoldsItsPoints()
     {
         var points = Pth.Read("2\r\n0 0 -60.0\r\n-50 0 0\r\n");

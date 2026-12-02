@@ -1155,4 +1155,188 @@ public class CombatPlanTests
         Assert.AreEqual(DebrisLimits.MostDensity, r.Plan.Debris.Density);
         Assert.AreEqual(1, r.Plan.Reports.Count(g => g.Cause.Contains("ST3D_CHUNK_DENSITY")));
     }
+
+    // RTS_CFG.h with the line declaring `name` replaced by `line` (empty: the constant is missing).
+    static string ConstantsLine(string name, string line) =>
+        Regex.Replace(Constants, $@"(?:int|float) {name} = [^;]+;\r\n", line.Length == 0 ? "" : line + "\r\n");
+
+    (CombatPlan Plan, SelectableUnit[] Units) WithConstants(string constants) =>
+        Plan(new[] { "s", "s" }, new[] { ("s", Ship), ("fed", Race) }, ("RTS_CFG.h", constants));
+
+    [TestMethod]
+    public void ADefinitionValueThatIsNoNumberNoWholeNumberOrNoSingleValueIsReportedOnceAndTheDefinitionIsUsed()
+    {
+        var ship = Ship.Replace("maxHealth = 900", "maxHealth = lots") + "canAttack = 1.5\r\nfireball = a b\r\n";
+        var r = Plan(
+            new[] { "s" },
+            new[] { ("s", ship), ("fed", Race), ("beam", Beam), ("beamo", BeamOrd) },
+            ("RTS_CFG.h", Constants)
+        );
+        CollectionAssert.AreEqual(
+            new[]
+            {
+                "canAttack is no whole number, stand-in True used",
+                "fireball is no single value, left out",
+                "maxHealth is no number, stand-in 0 used",
+            },
+            r.Plan.Reports.Select(g => g.Cause).Order().ToArray()
+        );
+        Assert.IsTrue(r.Plan.Reports.All(g => g.Count == 1));
+        var profile = ProfileOf(r);
+        Assert.AreEqual((0f, 100f, 120f), (profile.MaxHealth, profile.CrewCost, profile.MaximumCrew));
+        Assert.AreEqual(1.5f, profile.Race.BoardingStrength);
+    }
+
+    static readonly string[] AvoidanceAndTransporterKeys =
+    {
+        "OBSTACLE_AVOIDANCE",
+        "COLLISION_LOOK_AHEAD_TIME",
+        "COLLISION_SAFETY_MARGIN",
+        "TRANSPORTER_RANGE",
+        "TRANSPORTER_DELAY",
+        "TRANSPORTER_ACTION_DELAY",
+        "TRANSPORTER_MAX",
+    };
+
+    [TestMethod]
+    public void AnAvoidanceOrTransporterKeyThatIsMissingOrTextTakesItsStandInAndIsReportedOnceAsMissingOrNoNumber()
+    {
+        foreach (var name in AvoidanceAndTransporterKeys)
+        {
+            foreach (var line in new[] { "", $"#define {name} \"text\"" })
+            {
+                var r = WithConstants(ConstantsLine(name, line));
+                var label = $"{name}: {line}";
+                var gap = r.Plan.Reports.Single(g => g.Cause.Contains("game constant"));
+                StringAssert.Contains(gap.Cause, $"game constant {name} missing or no number", label);
+                Assert.AreEqual(1, gap.Count, label);
+            }
+        }
+
+        var all = Constants;
+        foreach (var name in AvoidanceAndTransporterKeys)
+        {
+            all = Regex.Replace(all, $@"(?:int|float) {name} = [^;]+;\r\n", "");
+        }
+
+        var none = WithConstants(all).Plan;
+        Assert.AreEqual(AvoidanceKeys.Game, none.Avoidance);
+        Assert.AreEqual(TransporterValues.Stock, none.Transporter);
+    }
+
+    [TestMethod]
+    public void AnAvoidanceOrTransporterKeyThatOverflowsAFloatIsReportedOnceAsNoFiniteNumberAndTakesItsStandIn()
+    {
+        foreach (var name in AvoidanceAndTransporterKeys)
+        {
+            var r = WithConstants(ConstantsLine(name, $"float {name} = 1e39;"));
+            var gap = r.Plan.Reports.Single(g => g.Cause.Contains("game constant"));
+            StringAssert.Contains(gap.Cause, $"game constant {name} is no finite number", name);
+            Assert.AreEqual(1, gap.Count, name);
+        }
+
+        var transporter = WithConstants(
+            ConstantsLine("TRANSPORTER_MAX", "float TRANSPORTER_MAX = 1e39;")
+        ).Plan.Transporter;
+        Assert.AreEqual(TransporterValues.Stock.Max, transporter.Max);
+    }
+
+    [TestMethod]
+    [DataRow("")]
+    [DataRow("#define cfgMaxCrew \"many\"")]
+    [DataRow("#define cfgMaxCrew 1e400")]
+    public void ACrewPoolCapThatIsMissingTextOrNotFiniteTakesTheDefaultWithoutAGap(string line)
+    {
+        var r = WithConstants(ConstantsLine("cfgMaxCrew", line));
+        Assert.AreEqual(CombatWorld.DefaultCrewPoolCap, r.Plan.CrewPoolCap);
+        Assert.AreEqual(0, r.Plan.Reports.Count);
+    }
+
+    [TestMethod]
+    [DataRow("int TRANSPORTER_MAX = 99999999999;")]
+    [DataRow("int TRANSPORTER_MAX = 2147483647;")]
+    [DataRow("float TRANSPORTER_MAX = 1e10;")]
+    [DataRow("#define TRANSPORTER_MAX -1e10")]
+    public void ATransporterMaxOutsideTheWholeNumberRangeTakesTheStockValueAndIsReportedOnce(string line)
+    {
+        var r = WithConstants(ConstantsLine("TRANSPORTER_MAX", line));
+        Assert.AreEqual(5, r.Plan.Transporter.Max, line);
+        var gap = r.Plan.Reports.Single();
+        Assert.AreEqual("game constant TRANSPORTER_MAX is no whole number in range, stand-in 5 used", gap.Cause, line);
+        Assert.AreEqual(1, gap.Count, line);
+    }
+
+    [TestMethod]
+    public void ATransporterMaxThatIsNoFiniteNumberGetsOnlyTheNoFiniteNumberGap()
+    {
+        var r = WithConstants(ConstantsLine("TRANSPORTER_MAX", "#define TRANSPORTER_MAX 1e400"));
+        Assert.AreEqual(5, r.Plan.Transporter.Max);
+        var gap = r.Plan.Reports.Single();
+        StringAssert.Contains(gap.Cause, "game constant TRANSPORTER_MAX is no finite number");
+    }
+
+    [TestMethod]
+    [DataRow("int TRANSPORTER_MAX = 2147483520;", 2147483520)]
+    [DataRow("float TRANSPORTER_MAX = 7.9;", 7)]
+    public void ATransporterMaxInTheWholeNumberRangeIsReadAndTruncated(string line, int expected)
+    {
+        var r = WithConstants(ConstantsLine("TRANSPORTER_MAX", line));
+        Assert.AreEqual(expected, r.Plan.Transporter.Max, line);
+        Assert.AreEqual(0, r.Plan.Reports.Count, line);
+    }
+
+    [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public void ASpecialWeaponButtonSlotBeyondTheWholeNumberRangeTakesSlotZeroAndIsReported(bool assimilator)
+    {
+        var weapon = HoldWeapon.Replace("buttonSlot = 4", "buttonSlot = 1e10");
+        var r = assimilator
+            ? OneShip(
+                "weapon1 = \"hold\"\r\n",
+                ("hold", weapon.Replace("holdo", "assimo")),
+                (
+                    "assimo",
+                    "classLabel = \"borgbore\"\r\nspecialEnergyCost = 8\r\nspecialValue = 5\r\nattackRange = 400\r\n"
+                )
+            )
+            : OneShip("weapon1 = \"hold\"\r\n", ("hold", weapon), ("holdo", HoldOrd));
+        Assert.AreEqual(0, ProfileOf(r).SpecialWeapons.Single().Slot);
+        var gap = r.Plan.Reports.Single();
+        Assert.AreEqual("buttonSlot is no whole number in range, stand-in 0 used", gap.Cause);
+        CollectionAssert.AreEqual(new[] { "hold" }, gap.Names.ToArray());
+    }
+
+    [TestMethod]
+    public void AWeaponWithoutAClassLabelOrAnOrdNameIsReportedAndLeftOutAndTheOtherWeaponStays()
+    {
+        var r = OneShip(
+            "weapon1 = \"nolabel\"\r\nweaponHardpoints1 = \"a\"\r\nweapon2 = \"noord\"\r\nweaponHardpoints2 = \"b\"\r\n"
+                + "weapon3 = \"beam\"\r\nweaponHardpoints3 = \"c\"\r\n",
+            ("nolabel", Beam.Replace("classLabel = \"cannon\"\r\n", "")),
+            ("noord", Beam.Replace("ordName = \"beamo\"\r\n", ""))
+        );
+        Assert.AreEqual(3, ProfileOf(r).Weapons.Single().Slot);
+        var label = r.Plan.Reports.Single(g => g.Cause == "classLabel missing, weapon left out");
+        CollectionAssert.AreEqual(new[] { "nolabel" }, label.Names.ToArray());
+        var ord = r.Plan.Reports.Single(g => g.Cause == "ordName missing, weapon left out");
+        CollectionAssert.AreEqual(new[] { "noord" }, ord.Names.ToArray());
+    }
+
+    [TestMethod]
+    public void AUnitWithoutARaceIsReportedAndTakesTheStandInRaceValues()
+    {
+        var r = Plan(
+            new[] { "s" },
+            new[] { ("s", Ship.Replace("race = \"federation\"\r\n", "")), ("fed", Race) },
+            ("RTS_CFG.h", Constants)
+        );
+        var gap = r.Plan.Reports.Single();
+        Assert.AreEqual("race missing, stand-in race values used", gap.Cause);
+        CollectionAssert.AreEqual(new[] { "s" }, gap.Names.ToArray());
+        Assert.AreEqual(
+            (0.5f, 0.25f, 1f),
+            (ProfileOf(r).Race.CrewYellowStatus, ProfileOf(r).Race.CrewRedStatus, ProfileOf(r).Race.BoardingStrength)
+        );
+    }
 }

@@ -80,7 +80,8 @@ version=$("$godot" --version 2>/dev/null) || usage "cannot read the version of $
 # One call per stem at a time, locked before the hash so a waiting call hashes the inputs it runs on. The lock
 # holds the owner's pid; a lock whose pid is dead is taken over. A call owns the lock once it creates the pid file
 # under noclobber, which the shell opens with O_EXCL. mkdir alone does not decide it: uutils mkdir, the coreutils of
-# Ubuntu 26.04, exits 0 for each of two calls that make one directory at the same moment.
+# Ubuntu 26.04, exits 0 for each of two calls that make one directory at the same moment. The takeover mutex is a
+# file created the same way.
 lock=play-out/.lock-$stem
 waited=
 pidless_checks=0
@@ -120,12 +121,12 @@ until mkdir "$lock" 2>/dev/null && (set -C && echo $$ >"$lock/pid") 2>/dev/null;
     # Only the holder of the takeover mutex removes a lock, and only the lock it counted: after reading the pid
     # again, a lock with a dead pid, or a counted pid-less lock still holding this call's mark. A lock created since
     # is left, as a call that took over first may be about to write its pid.
-    if mkdir "$lock.takeover" 2>/dev/null; then
+    if (set -C && true >"$lock.takeover") 2>/dev/null; then
       pid=$(cat "$lock/pid" 2>/dev/null)
       if { [ -n "$pid" ] && ! kill -0 "$pid" 2>/dev/null; } || { [ -z "$pid" ] && [ "$pidless_checks" -gt 0 ] && [ -e "$mark" ]; }; then
         drop_lock
       fi
-      rmdir "$lock.takeover"
+      rm -f "$lock.takeover"
       pidless_checks=0
       continue
     fi

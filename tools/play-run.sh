@@ -7,8 +7,9 @@
 # script, the layout's content, the map name, the fps, the Godot version and the ARMADA_DIR path. A result is
 # stored in play-out/.cache/<hash>/ only for exit status 0 or 1. Each call past the argument checks appends
 # one line to play-out/runs.log. Bad arguments exit 2 and leave no trace. Calls for one stem run one at a time
-# through the lock play-out/.lock-<stem>, which holds the owner's pid: a call waits on a live owner, says so
-# once on stderr, and takes over the lock of a dead one under the mutex play-out/.lock-<stem>.takeover. A lock
+# through the lock play-out/.lock-<stem>, which holds the owner's pid, created there exclusively: a call waits on a
+# live owner, says so once on stderr, and takes over the lock of a dead one under the mutex
+# play-out/.lock-<stem>.takeover. A lock
 # still without a pid after 5 checks of a waiting call, one second apart, is a killed call's and is taken over the
 # same way; a pid appearing or the lock being replaced restarts the count. An unwritable play-out/ exits 2. A
 # run builds OpenArmada.csproj first; a failed build starts no Godot, stores nothing, and exits 3.
@@ -77,7 +78,9 @@ dotnet=${PLAY_RUN_DOTNET:-dotnet}
 version=$("$godot" --version 2>/dev/null) || usage "cannot read the version of $godot"
 
 # One call per stem at a time, locked before the hash so a waiting call hashes the inputs it runs on. The lock
-# holds the owner's pid; a lock whose pid is dead is taken over.
+# holds the owner's pid; a lock whose pid is dead is taken over. A call owns the lock once it creates the pid file
+# under noclobber, which the shell opens with O_EXCL. mkdir alone does not decide it: uutils mkdir, the coreutils of
+# Ubuntu 26.04, exits 0 for each of two calls that make one directory at the same moment.
 lock=play-out/.lock-$stem
 waited=
 pidless_checks=0
@@ -88,7 +91,7 @@ drop_lock() {
   mv "$lock" "$lock.gone-$$" 2>/dev/null && rm -rf "$lock.gone-$$"
 }
 mkdir -p play-out 2>/dev/null
-until mkdir "$lock" 2>/dev/null; do
+until mkdir "$lock" 2>/dev/null && (set -C && echo $$ >"$lock/pid") 2>/dev/null; do
   if [ ! -d play-out ] || [ ! -w play-out ]; then
     echo "play-run.sh: cannot write play-out/" >&2
     exit 2
@@ -135,7 +138,6 @@ until mkdir "$lock" 2>/dev/null; do
 done
 trap drop_lock EXIT
 trap 'exit 130' INT TERM HUP
-echo $$ >"$lock/pid"
 
 export LC_ALL=C
 hash=$(

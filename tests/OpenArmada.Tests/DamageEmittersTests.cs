@@ -100,7 +100,7 @@ public class DamageEmittersTests
         CollectionAssert.AreEqual(new[] { "nokey (no sprite key)" }, report.Names.ToArray());
     }
 
-    // Case B: the sprite-node line exists but names a sprite no table defines.
+    // The sprite-node line exists but names a sprite no table defines.
     [TestMethod]
     public void ASpriteNodeLineNamingASpriteNoTableDefinesPlaysNoEmitterAndGivesTheSpriteNodesGap()
     {

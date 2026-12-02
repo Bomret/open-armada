@@ -106,9 +106,9 @@ square around its position (0x44e7b0); the field's `fieldRadius` is not used. Th
 sandbox frame; `docs/rules/path-planning.md`, "Obstacles", states the sampling and the curve between the points.
 
 The sandbox plan reads every asteroid field object as a site, whether or not its rocks can be drawn. A record that
-cannot be read, or a label no path of the map has, is a gap naming the field object as the map names a unit: its label,
-or its class where the label is empty. An empty belt label always counts as a missing path, even where the map has a
-path with an empty name, and the field is planned without a belt.
+cannot be read is a gap naming the field's class. A label no path of the map has is a gap naming the field object as
+the map names a unit: its label, or its class where the label is empty. An empty belt label always counts as a missing
+path, even where the map has a path with an empty name. The field is planned without a belt in both cases.
 
 ## What the sandbox plans
 

@@ -713,7 +713,7 @@ public class SandboxPlanTests
     }
 
     [TestMethod]
-    public void ABeltWhosePathIsMissingIsAPlainFieldAndAGapNamesThePath()
+    public void ABeltWhosePathIsMissingIsAPlainFieldAndAGapNamesTheFields()
     {
         var plan = Plan(
             MapOf(FieldObject("a", BeltRecord("gone")), FieldObject("b", BeltRecord("gone"))),
@@ -723,8 +723,56 @@ public class SandboxPlanTests
         Assert.AreEqual(2, plan.AsteroidSites.Count);
         Assert.IsTrue(plan.AsteroidSites.All(s => s.Belt == null));
         var report = plan.Reports.Single();
-        CollectionAssert.AreEqual(new[] { "gone" }, report.Names.ToArray());
+        CollectionAssert.AreEqual(new[] { "a", "b" }, report.Names.ToArray());
         Assert.AreEqual(2, report.Count);
+    }
+
+    [TestMethod]
+    public void ABeltLabelWithNoNulReadsToTheRecordsEndAndFindsThePathNamedByTheWholeLabel()
+    {
+        // the record is exactly as long as the label, so no NUL ends it; a path named by a prefix of it is not the one
+        var map = MapOf(FieldObject("f", BeltRecord("path_long")));
+        map.Paths.Add(("path", new[] { new Vector3(9, 9, 9) }));
+        map.Paths.Add(("path_long", new[] { new Vector3(1, 20, 2) }));
+        map.PathTypes["path"] = 3;
+        map.PathTypes["path_long"] = 3;
+        var plan = Plan(map, new[] { ("mafield", FieldKeys) }, Masters);
+        CollectionAssert.AreEqual(new[] { new Vector3(1, 20, -2) }, plan.AsteroidSites.Single().Belt!.ToArray());
+        Assert.AreEqual(0, plan.Reports.Count);
+    }
+
+    [TestMethod]
+    public void AnEmptyBeltLabelIsAPlainFieldAndOneGapNamesTheFieldsLabelOrItsClassWhenTheLabelIsEmpty()
+    {
+        byte[][] Empty() =>
+            [
+                BznBuilder.Bool(true),
+                BznBuilder.Vec(Vector3.Zero),
+                BznBuilder.Float(1),
+                BznBuilder.Float(1),
+                BznBuilder.Float(0.04f),
+                BznBuilder.Int(4),
+                BznBuilder.Str("", 4),
+            ];
+        var map = MapOf(FieldObject("named", Empty()), FieldObject("", Empty()));
+        map.Paths.Add(("", new[] { new Vector3(9, 9, 9) })); // a path with an empty name is never matched
+        map.PathTypes[""] = 3;
+        var plan = Plan(map, new[] { ("mafield", FieldKeys) }, Masters);
+        Assert.IsTrue(plan.AsteroidSites.All(s => s.Belt == null));
+        var report = Assert.ContainsSingle(plan.Reports);
+        StringAssert.Contains(report.Cause, "path missing");
+        CollectionAssert.AreEqual(new[] { "named", "mafield" }, report.Names.ToArray());
+        Assert.AreEqual(2, report.Count);
+    }
+
+    [TestMethod]
+    public void AnUnknownBeltLabelIsAPlainFieldAndOneGapNamesTheFieldNotThePath()
+    {
+        var map = MapOf(FieldObject("f", BeltRecord("gone")));
+        map.Paths.Add(("other", new[] { new Vector3(9, 9, 9) }));
+        var plan = Plan(map, new[] { ("mafield", FieldKeys) }, Masters);
+        Assert.IsNull(plan.AsteroidSites.Single().Belt);
+        CollectionAssert.AreEqual(new[] { "f" }, Assert.ContainsSingle(plan.Reports).Names.ToArray());
     }
 
     [TestMethod]
@@ -893,6 +941,23 @@ public class SandboxPlanTests
             1,
             plan.Reports.Count(r => r.Cause.Contains("CANNOT_PATH_INTO_COST", StringComparison.Ordinal))
         );
+    }
+
+    [TestMethod]
+    [DataRow("float CANNOT_PATH_INTO_COST = 3.5e38;")] // overflows a float
+    [DataRow("#define CANNOT_PATH_INTO_COST 1e400")] // overflows a double, which the reader returns as infinity
+    public void ACannotPathIntoCostThatIsNoFiniteFloatIsTheStaticValueAndOneGapNamingTheCase(string constants)
+    {
+        var plan = PlanWithConstants(
+            MapOf(Ship("mnebula1", 0, label: "a"), Ship("mnebula1", 0, label: "b")),
+            new[] { ("mnebula1", "classLabel = nebula_obj\neffectRadius = 100") },
+            constants
+        );
+        Assert.AreEqual(2, plan.Nebulae.Count);
+        Assert.IsTrue(plan.Nebulae.All(n => n.PathingCost == 199f));
+        var report = Assert.ContainsSingle(plan.Reports);
+        StringAssert.Contains(report.Cause, "missing, no number, or no finite number");
+        Assert.AreEqual(1, report.Names.Count);
     }
 
     [TestMethod]

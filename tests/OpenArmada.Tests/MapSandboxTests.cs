@@ -306,4 +306,53 @@ public class MapSandboxTests
         var left = MapSandbox.OpenLayout(Install(), LayoutFile(Battleship), NoProblems);
         Assert.AreEqual(new Vector3(0.35f, 0.35f, 0.4f), left.Plan!.Ambient);
     }
+
+    [TestMethod]
+    public void AValidLayoutWithABadInstallIsOneErrorEntryNamingTheInstallAndNoFilesOrPlan()
+    {
+        var path = LayoutFile(Battleship);
+        using var log = new CapturedLog();
+        var sandbox = MapSandbox.OpenLayout("/no/such/install", path, NoProblems);
+        StringAssert.Contains(sandbox.Problem, "/no/such/install");
+        Assert.IsNull(sandbox.Files);
+        Assert.IsNull(sandbox.Plan);
+        var line = Assert.ContainsSingle(log.Lines);
+        StringAssert.EndsWith(line, " ERROR sandbox: " + sandbox.Problem);
+    }
+
+    [TestMethod]
+    public void ABadLayoutWithABadInstallReportsTheLayoutProblemOnly()
+    {
+        var path = LayoutFile("""{ "class": "fbattle", "team": 9, "position": [0, 0, 0] }""");
+        using var log = new CapturedLog();
+        var sandbox = MapSandbox.OpenLayout("/no/such/install", path, NoProblems);
+        Assert.AreEqual($"layout '{path}': objects[0].team: team 9 is outside 0..8", sandbox.Problem);
+        Assert.IsNull(sandbox.Files);
+        Assert.IsNull(sandbox.Plan);
+        var line = Assert.ContainsSingle(log.Lines);
+        Assert.DoesNotContain("/no/such/install", line);
+    }
+
+    [TestMethod]
+    public void AMapWithANebulaAndAnOverflowingCannotPathIntoCostOpensWithTheGapAmongItsReports()
+    {
+        var b = new BznBuilder { Background = "" };
+        b.Objects.Add(
+            new()
+            {
+                Class = "mnebula1",
+                Team = 0,
+                Position = new Vector3(1, 2, 3),
+            }
+        );
+        var install = temp.MakeInstall(
+            ("bzn/2duel.bzn", Encoding.Latin1.GetString(b.Build())),
+            ("addon/mnebula1.odf", "classLabel = nebula_obj\neffectRadius = 100"),
+            ("RTS_CFG.h", "#define CANNOT_PATH_INTO_COST 1e400")
+        );
+        var sandbox = MapSandbox.Open(install, "2duel", NoProblems);
+        Assert.IsNull(sandbox.Problem);
+        Assert.AreEqual(199f, sandbox.Plan!.Nebulae.Single().PathingCost);
+        StringAssert.Contains(Assert.ContainsSingle(sandbox.Plan.Reports).Cause, "no finite number");
+    }
 }

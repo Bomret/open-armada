@@ -880,16 +880,26 @@ public sealed class CombatPlan
         public float Num(string key, float standIn, bool report = false) =>
             Read(key, standIn, standIn, report, () => d.GetFloat(key));
 
-        // A whole number read as a float: a value outside the range of an int takes the stand-in and is reported. A
-        // fractional value truncates.
+        // A whole number read as a float: a value outside the range of an int, or one with a fraction (the rule of
+        // ResolvedDefinition.GetInt), takes the stand-in and is reported.
         public int Int(string key, int standIn, bool report = false)
         {
             var v = Num(key, standIn, report);
-            if (IsWholeNumberInRange(v))
-                return (int)v;
-            Gap($"{key} is no whole number in range, stand-in {standIn} used");
+            if (!IsWholeNumberInRange(v))
+            {
+                Gap($"{key} is no whole number in range, stand-in {standIn} used");
 
-            return standIn;
+                return standIn;
+            }
+
+            if (v != MathF.Floor(v))
+            {
+                Gap($"{key} is no whole number, stand-in {standIn} used");
+
+                return standIn;
+            }
+
+            return (int)v;
         }
 
         public TargetValue Target(string key, float standIn, bool report = false)

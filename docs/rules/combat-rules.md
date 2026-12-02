@@ -395,7 +395,8 @@ A special weapon is a `toggleweapon` definition with `special = 1`. The sandbox 
 the plan without a gap. The plan reads the weapon's `buttonSlot` (the number of the `fire_special_N` key, F1 to F6) and
 `range`, and the ordnance's `specialEnergyCost` (+0x34, 0x4ea1e0), `targetRange`, `lifeSpan`, `boardingSize`,
 `boardingInterval`, and `boardingDelay`. For the effect it also reads the weapon's `fireSound` and `weaponHardpoints`
-and the ordnance's `shotGeometry`, `radiusScale`, and `lengthScale` (see "Effect").
+and the ordnance's `shotGeometry`, `radiusScale`, and `lengthScale` (see "Effect"). **Stand-in**: a `buttonSlot`
+that is missing, no number, fractional, or outside the whole-number range takes slot 0 and is reported.
 
 **The order.** The player presses the slot's key, then left-clicks a target. A key no selected unit has a weapon for does
 nothing. Per selected unit that has the weapon: a weapon that runs is turned off, with no refund, and a unit with it off
@@ -460,7 +461,8 @@ among the weapon's `weaponHardpoints`, or the unit's center when it has none. Th
 
 ### The Auto-Assimilator
 
-The plan reads the weapon's `buttonSlot` (3 for the Borg Assimilator) and three ordnance keys. `specialEnergyCost`
+The plan reads the weapon's `buttonSlot` (3 for the Borg Assimilator, with the Holding Beam's stand-in) and three
+ordnance keys. `specialEnergyCost`
 is at +0x34 (0x4ea1e0). `specialValue` is at +0x110 (0x4ea1e0) and is the crew moved per second. `attackRange` is at
 +0x120 (0x4da590) and is the weapon's reach. The ordnance's `duration` is not read: Armada.exe's loader has no such key
 (0x4da590). The order is the Holding Beam's (see above). So are the start, the energy drain, and the ending by a

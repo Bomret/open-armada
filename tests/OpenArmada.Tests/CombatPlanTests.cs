@@ -1321,6 +1321,28 @@ public class CombatPlanTests
     }
 
     [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public void ASpecialWeaponButtonSlotWithAFractionTakesSlotZeroAndIsReported(bool assimilator)
+    {
+        var weapon = HoldWeapon.Replace("buttonSlot = 4", "buttonSlot = 2.5");
+        var r = assimilator
+            ? OneShip(
+                "weapon1 = \"hold\"\r\n",
+                ("hold", weapon.Replace("holdo", "assimo")),
+                (
+                    "assimo",
+                    "classLabel = \"borgbore\"\r\nspecialEnergyCost = 8\r\nspecialValue = 5\r\nattackRange = 400\r\n"
+                )
+            )
+            : OneShip("weapon1 = \"hold\"\r\n", ("hold", weapon), ("holdo", HoldOrd));
+        Assert.AreEqual(0, ProfileOf(r).SpecialWeapons.Single().Slot);
+        var gap = r.Plan.Reports.Single();
+        Assert.AreEqual("buttonSlot is no whole number, stand-in 0 used", gap.Cause);
+        CollectionAssert.AreEqual(new[] { "hold" }, gap.Names.ToArray());
+    }
+
+    [TestMethod]
     public void AWeaponWithoutAClassLabelOrAnOrdNameIsReportedAndLeftOutAndTheOtherWeaponStays()
     {
         var r = OneShip(

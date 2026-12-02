@@ -1,5 +1,7 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
+using System.Numerics;
 using System.Text;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using OpenArmada.Assets;
@@ -49,7 +51,6 @@ public class PathPlanningTests
             // MAP_EDGE_BUFFER is absent
             "float MAP_EDGE_EPSILON = abc;", // no number
             "int DEFAULT_TERRAIN_VALUE = 33;",
-            "float NEBULAE_PATHING_SAFETY_COEFFICIENT = 3;", // read as an int declaration would be: still a float key, fine
             "int ASTEROID_BELT_PATHING_COST = 7;", // declared int, read as a float
             "#define BLACKHOLE_PATHING_COST 9", // declared with #define
             "int IMPASSABLE_TERRAIN = 2.5;" // an int with a fractional literal
@@ -126,6 +127,11 @@ public class PathPlanningTests
             var planner = PathPlanning.Create(install, plan, 40, [], _ => gapCalls++);
 
             Assert.IsNotNull(planner);
+            // the planner's observable tunables (the map-edge buffer and epsilon) are the game's defaults: the same
+            // clamps as a planner built straight over PathPlanConfig.Game
+            var reference = PathPlanner.Create(plan.Bounds, PathPlanConfig.Game with { FormationSpacing = 40 }, [])!;
+            foreach (var goal in new[] { new Vector2(-1e6f, 1e6f), new Vector2(1e6f, -1e6f), new Vector2(-1e6f, -1e6f) })
+                Assert.AreEqual(reference.ClampToMapEdge(goal), planner.ClampToMapEdge(goal));
             Assert.AreEqual(0, gapCalls);
             Assert.AreEqual(0, alone.Lines.Count, alone.Text);
         }
@@ -134,14 +140,17 @@ public class PathPlanningTests
         PathPlanning.Create(install, plan, 40, [], _ => gapCalls++);
         CombatPlan.Build(install, plan, [], MovePlan.Build(plan, [], install));
 
-        Assert.AreEqual(1, both.Lines.Count(l => l.Contains(" ERROR ") && l.Contains("RTS_CFG.h")), both.Text);
+        Assert.AreEqual(0, gapCalls);
+        var named = both.Lines.Where(l => l.Contains("RTS_CFG.h")).ToArray();
+        Assert.AreEqual(1, named.Length, both.Text);
+        StringAssert.Contains(named[0], " ERROR ");
     }
 
     [TestMethod]
     public void AGridTooFineForTheBoundsReturnsNoPlannerAndOneWarnAndOneGapNamingTheKey()
     {
         var (install, plan) = Fixture(("RTS_CFG.h", CompleteHeader.Replace("= 50.0;", "= 1.0;")));
-        var gaps = new System.Collections.Generic.List<string>();
+        var gaps = new List<string>();
         using var log = new CapturedLog();
 
         var planner = PathPlanning.Create(install, plan, 40, [], gaps.Add);

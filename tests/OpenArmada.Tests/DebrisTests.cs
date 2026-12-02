@@ -429,6 +429,43 @@ public class DebrisTests
         CollectionAssert.AreEqual(a.Select(p => p.Position).ToList(), b.Select(p => p.Position).ToList());
     }
 
+    // A mesh of three vertices and three texture coordinates whose one group holds the faces, each a (vertex,
+    // texcoord) corner triple.
+    static Sod.Node IndexedMesh(params (ushort Vertex, ushort TexCoord)[] corners) =>
+        new()
+        {
+            Type = Sod.NodeType.Mesh,
+            Name = "hull",
+            Parent = "",
+            Transform = Identity,
+            Mesh = new Sod.Mesh
+            {
+                Vertices = [new Vector3(0, 0, 0), new Vector3(0, 3, 0), new Vector3(0, 0, 3)],
+                TexCoords = [new Vector2(0, 0), new Vector2(0, 1), new Vector2(1, 0)],
+                Groups = [new Sod.Group { Corners = corners }],
+            },
+        };
+
+    static readonly (ushort, ushort)[] Valid = [(0, 0), (1, 1), (2, 2)];
+
+    // Density 1.5 over two valid faces gives one piece each (1.5, then 0.5 + 1.5 = 2.0); the face between them is the
+    // one under test.
+    [TestMethod]
+    public void AFaceWithACornerVertexAtTheVertexCountDropsNoPieceAndTheOtherFacesStillDropTheirs()
+    {
+        var scene = Build(Model(IndexedMesh([.. Valid, (0, 0), (1, 1), (3, 2), .. Valid])), Limits(density: 1.5f));
+        End(scene);
+        Assert.AreEqual(2, scene.World.Debris.Count);
+    }
+
+    [TestMethod]
+    public void AFaceWithACornerTexCoordAtTheTexCoordCountDropsNoPieceAndTheOtherFacesStillDropTheirs()
+    {
+        var scene = Build(Model(IndexedMesh([.. Valid, (0, 0), (1, 3), (2, 2), .. Valid])), Limits(density: 1.5f));
+        End(scene);
+        Assert.AreEqual(2, scene.World.Debris.Count);
+    }
+
     static void AssertNear(Vector3 expected, Vector3 actual) =>
         Assert.IsTrue((expected - actual).Length() < 1e-3, $"expected {expected}, was {actual}");
 }

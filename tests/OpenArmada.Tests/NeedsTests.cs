@@ -12,10 +12,11 @@ public sealed class NeedsTests
 {
     static string Read(string path) => File.ReadAllText(Path.Combine(CheckedInPlayTests.Root(), path));
 
-    // The --filter of the task's section, which ends at the next line that opens a section.
+    // The double-quoted --filter of the task's section, which ends at the next line that opens a section. A
+    // single-quoted filter matches nothing: cmd, which runs a task on Windows, splits it at its & or |.
     static string Filter(string task) =>
         Regex
-            .Match(Read("mise.toml").Split($"[tasks.{task}]")[1].Split("\n[")[0], "--filter '([^']*)'")
+            .Match(Read("mise.toml").Split($"[tasks.{task}]")[1].Split("\n[")[0], "--filter \"([^\"]*)\"")
             .Groups[1]
             .Value;
 

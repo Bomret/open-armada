@@ -99,7 +99,8 @@ public class PlayRunLaunchTests
     [TestMethod]
     public void TheClosedExitCodeIsNeitherSuccessNorProblem()
     {
-        Assert.AreNotEqual(0, PlayRun.ClosedExitCode);
-        Assert.AreNotEqual(1, PlayRun.ClosedExitCode);
+        var code = PlayRun.ClosedExitCode;
+
+        CollectionAssert.DoesNotContain(new[] { 0, 1 }, code);
     }
 }

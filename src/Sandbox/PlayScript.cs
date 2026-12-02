@@ -310,8 +310,15 @@ public sealed class PlayScript
     }
 
     // A plain file name only: '/', '\' and ':' are refused on every platform, since a ':' makes a drive-relative
-    // name such as "C:x" rooted on Windows and the step would write outside the output folder (INV-0015).
-    static bool NoFileName(string name) => name is "." or ".." || name.IndexOfAny(['/', '\\', ':']) >= 0;
+    // name such as "C:x" rooted on Windows and the step would write outside the output folder (INV-0015). So is a
+    // Windows reserved device name (CON, PRN, AUX, NUL, COM1-9, LPT1-9) in any case, also before an extension
+    // ("nul.txt"), since Windows opens the device for it and the file lands nowhere in the folder.
+    static bool NoFileName(string name) =>
+        name is "." or ".." || name.IndexOfAny(['/', '\\', ':']) >= 0 || DeviceName(name.Split('.')[0]);
+
+    static bool DeviceName(string stem) =>
+        stem.ToUpperInvariant() is "CON" or "PRN" or "AUX" or "NUL"
+        || (stem.Length == 4 && stem[..3].ToUpperInvariant() is "COM" or "LPT" && stem[3] is >= '1' and <= '9');
 
     // The steps that reach the sandbox as input events.
     static (PlayStep? Step, string? Problem) ParseInput(string word, string[] args, int number)

@@ -251,12 +251,32 @@ public class PlayScriptTests
     [DataRow("shot", "C:x")]
     [DataRow("shot", "a:b")]
     [DataRow("shot", ":")]
+    [DataRow("dump", "NUL")]
+    [DataRow("shot", "con")]
+    [DataRow("dump", "com1.x")]
+    [DataRow("shot", "Aux.txt")]
+    [DataRow("dump", "PRN")]
+    [DataRow("shot", "LPT9")]
+    [DataRow("dump", "nul.a.b")]
     public void ADumpOrShotNameThatIsNoPlainFileNameIsOneProblemAndTheNextLineStillParses(string step, string name)
     {
         var script = PlayScript.Parse($"{step} {name}\nwait 1\n", "play/x.play");
 
         CollectionAssert.AreEqual(new[] { $"play/x.play line 1: '{name}' is no file name" }, script.Problems.ToArray());
         Assert.AreEqual(2, script.Steps.Single().Line);
+    }
+
+    [TestMethod]
+    [DataRow("console")]
+    [DataRow("com10")]
+    [DataRow("lpt0")]
+    [DataRow("x.nul")]
+    [DataRow("nulx.txt")]
+    public void ADumpOrShotNameThatOnlyResemblesAReservedDeviceNameParses(string name)
+    {
+        var script = PlayScript.Parse($"dump {name}\nshot {name}\n", "play/x.play");
+
+        Assert.AreEqual(0, script.Problems.Count, string.Join("; ", script.Problems));
     }
 
     [TestMethod]

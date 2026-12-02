@@ -14,8 +14,10 @@ namespace OpenArmada.Tests;
 [TestClass]
 public sealed class CiRulesetTests
 {
+    // A Windows checkout can carry CRLF line endings; the edits below match LF.
     static string Workflow =>
-        File.ReadAllText(Path.Combine(CheckedInPlayTests.Root(), ".github", "workflows", "ci.yml"));
+        File.ReadAllText(Path.Combine(CheckedInPlayTests.Root(), ".github", "workflows", "ci.yml"))
+            .ReplaceLineEndings("\n");
     static string Ruleset =>
         File.ReadAllText(Path.Combine(CheckedInPlayTests.Root(), ".github", "rulesets", "main.json"));
 

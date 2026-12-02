@@ -223,6 +223,47 @@ public class TextTableTests
     }
 
     [TestMethod]
+    public void AnUnterminatedQuotedTokenIsANoteNamingFileAndLineWhereItOpens()
+    {
+        var t = Read("b {\n string a \"abc\n");
+        Assert.IsTrue(t.Notes.Contains("t.ldl:2: text is not closed"), string.Join("|", t.Notes));
+    }
+
+    [TestMethod]
+    public void AStringEntryCutOffAtTheEndIsANoteAndTheBlockIsLeftOpen()
+    {
+        var t = Read("b {\n string a");
+        Assert.AreEqual(0, t.Entries.Count);
+        Assert.IsTrue(t.Notes.Contains("t.ldl:2: 'string' entry is cut off"), string.Join("|", t.Notes));
+        Assert.IsTrue(t.Notes.Contains("t.ldl:1: block 'b' is not closed"), string.Join("|", t.Notes));
+    }
+
+    [TestMethod]
+    [DataRow("import")]
+    [DataRow("import unquoted.ldl")]
+    public void AnImportWithNoQuotedNameIsANote(string text)
+    {
+        var t = Read(text + "\n");
+        Assert.IsTrue(t.Notes.Contains("t.ldl:1: import needs a quoted file name"), string.Join("|", t.Notes));
+    }
+
+    [TestMethod]
+    public void AnImportThatDoesNotDecodeWithTheKeyIsANoteNamingItAndTheRestLoads()
+    {
+        var wrong = Key.Select(b => (byte)(b * 5 + 1)).ToArray();
+        var imported = Encode("b { string a \"" + new string('a', 200) + "\" }\n", wrong);
+        var t = TextTable.Read(
+            "t.ldl",
+            Encode("import \"x.ldl\"\nc { string k \"v\" }\n"),
+            Key,
+            n => n == "x.ldl" ? imported : null
+        );
+        Assert.AreEqual("c/k/v", string.Join("|", t.Entries.Select(e => $"{e.Block}/{e.Key}/{e.Value}")));
+        var note = t.Notes.Single();
+        StringAssert.StartsWith(note, "t.ldl:1: import 'x.ldl': x.ldl: does not decode to text with the key");
+    }
+
+    [TestMethod]
     public void TheKeyIsTheFourHundredBytesAtTheKnownOffsetOfSplashExe()
     {
         var exe = new byte[TextTable.KeyOffset + TextTable.KeyLength];

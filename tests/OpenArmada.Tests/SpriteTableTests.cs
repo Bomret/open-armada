@@ -478,6 +478,51 @@ public class SpriteTableTests
     }
 
     [TestMethod]
+    public void ARootTableThatIsNotFoundIsRejectedNamingIt()
+    {
+        var e = Assert.ThrowsExactly<InvalidDataException>(() => Read("a.spr"));
+        Assert.AreEqual("a.spr: sprite table not found", e.Message);
+    }
+
+    [TestMethod]
+    [DataRow("@auto square\n", "a.spr:3: @auto 'square' is not square, row, or column of an @animation")]
+    [DataRow(
+        "@animation a\n@auto diagonal\n",
+        "a.spr:4: @auto 'diagonal' is not square, row, or column of an @animation"
+    )]
+    [DataRow("@keyframes\n", "a.spr:3: @keyframes outside an @animation")]
+    [DataRow("@animation\n", "a.spr:3: @animation names no animation")]
+    [DataRow("@include\n", "a.spr:3: @include names no table")]
+    [DataRow("@animation a\ndraw 1 x step\n", "a.spr:4: length 'x' is not a number")]
+    [DataRow("s t 0 0 8 8 @origin=(1)\n", "a.spr:3: @origin '(1)' is not (x,y)")]
+    [DataRow("s t 0 0 8 8 @origin=(a,2)\n", "a.spr:3: @origin 'a' is not a whole number")]
+    public void AMalformedConstructIsRejectedNamingTheConstructAndItsLine(string body, string message)
+    {
+        var e = Assert.ThrowsExactly<InvalidDataException>(() => Read("a.spr", ("a.spr", Head + body)));
+        Assert.AreEqual(message, e.Message);
+    }
+
+    [TestMethod]
+    [DataRow("-1 0 8 8", "U")]
+    [DataRow("0 -1 8 8", "V")]
+    [DataRow("0 0 -1 8", "W")]
+    [DataRow("0 0 8 -1", "H")]
+    public void ANegativeRegionNumberIsRejectedNamingTheField(string region, string field)
+    {
+        var e = Assert.ThrowsExactly<InvalidDataException>(() =>
+            Read("a.spr", ("a.spr", Head + "s t " + region + "\n"))
+        );
+        StringAssert.StartsWith(e.Message, $"a.spr:3: {field} '-1' is not a whole number");
+    }
+
+    [TestMethod]
+    public void AnEmitterOfAnUnknownTypeIsANoteNamingTheType()
+    {
+        var t = Read("a.spr", ("a.spr", Head + "@emitter e\ntype=laser\n@end_emitter\n"));
+        Assert.AreEqual("a.spr:4: emitter 'e' has unknown type 'laser'", t.Notes.Single());
+    }
+
+    [TestMethod]
     public void MalformedSpriteNodeLineIsANoteForThatLineAlone()
     {
         var t = Read(

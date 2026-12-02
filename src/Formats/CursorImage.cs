@@ -76,11 +76,8 @@ public sealed class CursorImage
             throw new UnsupportedFormatException($"{name}: {bits}-bit cursor (only uncompressed 8-bit is decoded)");
         if (BitConverter.ToInt32(d, dib + 4) != w || BitConverter.ToInt32(d, dib + 8) != h * 2)
             throw new InvalidDataException($"{name}: image size differs from its directory entry");
-        var colors = (int)BitConverter.ToUInt32(d, dib + 32);
-        if (colors is 0 or > 256)
-        {
-            colors = 256;
-        }
+        var colorCount = BitConverter.ToUInt32(d, dib + 32);
+        var colors = colorCount is 0 or > 256 ? 256 : (int)colorCount;
 
         var palette = dib + (int)headerSize;
         var pixels = palette + colors * 4;

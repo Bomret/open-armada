@@ -286,6 +286,23 @@ public class CrossReferenceTests
     }
 
     [TestMethod]
+    public void ModelTextureAlreadyEndingInTgaIsResolved()
+    {
+        var fs = Install(("SOD/m.sod", Model("ok.TGA")), ("Textures/RGB/ok.tga", ""));
+        Assert.AreEqual(0, new ModelKind().Unresolved(fs, "m.sod").Count);
+    }
+
+    [TestMethod]
+    public void SoundPathWrittenWithBackslashesResolves()
+    {
+        var fs = Install(
+            ("addon/d.odf", "fireSound = \"effects\\x.wav\"\r\nhitSound = \"other\\x.wav\"\r\n"),
+            ("sounds/effects/x.wav", "")
+        );
+        CollectionAssert.AreEqual(new[] { "other\\x.wav" }, new DefinitionKind().Unresolved(fs, "d.odf").ToArray());
+    }
+
+    [TestMethod]
     public void SpriteTableNamesAMissingTexture()
     {
         var fs = Install(

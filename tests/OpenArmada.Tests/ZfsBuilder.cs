@@ -47,7 +47,12 @@ internal static class ZfsBuilder
             }
 
             var e = block + 4 + i % 100 * 36;
-            Encoding.Latin1.GetBytes(members[i].Name).CopyTo(file, e);
+            var name = Encoding.Latin1.GetBytes(members[i].Name);
+            if (name.Length > 16)
+                throw new ArgumentException(
+                    $"member name '{members[i].Name}' is over 16 bytes, it would overwrite the offset field"
+                );
+            name.CopyTo(file, e);
             Put(e + 16, (uint)(dataStart + data.Count));
             Put(e + 20, (uint)i);
             Put(e + 24, (uint)members[i].Data.Length);

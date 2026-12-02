@@ -13,11 +13,12 @@ internal sealed class SodBytes
     readonly float _version;
     ChannelSpec[] _channels = [];
 
-    internal SodBytes(float version)
+    // magic: the 10-byte header; "StarTrekDB" is the alternative the reader accepts.
+    internal SodBytes(float version, string magic = "Storm3D_SW")
     {
         _version = version;
         _w = new BinaryWriter(_ms, Encoding.Latin1);
-        _w.Write(Encoding.ASCII.GetBytes("Storm3D_SW"));
+        _w.Write(Encoding.ASCII.GetBytes(magic));
         _w.Write(version);
     }
 
@@ -70,7 +71,7 @@ internal sealed class SodBytes
         _w.Write((ushort)nodes.Length);
         foreach (var n in nodes)
         {
-            _w.Write((ushort)(n.Mesh == null ? 0 : 1));
+            _w.Write(n.Type ?? (ushort)(n.Mesh == null ? 0 : 1));
             Id(n.Name);
             Id(n.Parent);
             for (var i = 0; i < 12; i++)
@@ -85,6 +86,11 @@ internal sealed class SodBytes
             if (n.Mesh is { } m)
             {
                 Mesh(m);
+            }
+
+            if (n.Emitter != null)
+            {
+                Id(n.Emitter);
             }
         }
 
@@ -238,6 +244,12 @@ internal sealed class SodBytes
         public required string Name { get; init; }
         public required string Parent { get; init; }
         public MeshSpec? Mesh { get; init; } = null;
+
+        // Opt-in: the stored node type, replacing the one the mesh implies (0 plain, 1 mesh).
+        public ushort? Type { get; init; }
+
+        // Opt-in: an emitter name written after the transform; pair it with Type = 12.
+        public string? Emitter { get; init; }
 
         // The node's position as stored: X, Y, Z.
         public float[] Position { get; init; } = [0, 0, 0];

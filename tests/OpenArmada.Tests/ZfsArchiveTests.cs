@@ -149,6 +149,80 @@ public class ZfsArchiveTests
     }
 
     [TestMethod]
+    public void BuilderRefusesNameOver16Bytes()
+    {
+        var e = Assert.ThrowsExactly<ArgumentException>(() => Build(0, M("seventeen-chars.x", "a")));
+        StringAssert.Contains(e.Message, "seventeen-chars.x");
+        StringAssert.Contains(e.Message, "over 16 bytes");
+    }
+
+    [TestMethod]
+    public void DuplicateKeepsFirstAndListsOneFault()
+    {
+        var zfs = ZfsArchive.Open(Build(0, M("a.txt", "first"), M("A.TXT", "second")));
+        CollectionAssert.AreEqual(new[] { "a.txt" }, zfs.Names.ToArray());
+        Assert.AreEqual("first", Text(zfs.Read("a.txt")));
+        Assert.AreEqual(1, zfs.Faults.Count);
+        StringAssert.Contains(zfs.Faults[0], "A.TXT");
+        StringAssert.Contains(zfs.Faults[0], "listed twice");
+    }
+
+    [TestMethod]
+    public void ExactCaseDuplicateKeepsTheFirstEntryAndListsOneFault()
+    {
+        var zfs = ZfsArchive.Open(Build(0, M("a.txt", "first"), M("a.txt", "second")));
+        CollectionAssert.AreEqual(new[] { "a.txt" }, zfs.Names.ToArray());
+        Assert.AreEqual("first", Text(zfs.Read("a.txt")));
+        Assert.AreEqual(1, zfs.Faults.Count);
+        StringAssert.Contains(zfs.Faults[0], "a.txt");
+        StringAssert.Contains(zfs.Faults[0], "listed twice");
+    }
+
+    [TestMethod]
+    public void SixteenByteNameWithoutNulReadsWhole()
+    {
+        const string name = "sixteen-chars.ab";
+        Assert.AreEqual(16, name.Length);
+        var zfs = ZfsArchive.Open(Build(0, M(name, "whole")));
+        Assert.IsTrue(zfs.Contains(name));
+        Assert.AreEqual("whole", Text(zfs.Read(name)));
+        Assert.AreEqual(0, zfs.Faults.Count);
+    }
+
+    [TestMethod]
+    public void UnnamedEntryEndsItsBlock()
+    {
+        var zfs = ZfsArchive.Open(Build(0, M("a.txt", "a"), M("", "x"), M("c.txt", "c")));
+        CollectionAssert.AreEqual(new[] { "a.txt" }, zfs.Names.ToArray());
+        Assert.AreEqual(0, zfs.Faults.Count);
+    }
+
+    [TestMethod]
+    [DataRow(0x08u)]
+    [DataRow(0x10u)]
+    [DataRow(0x80u)]
+    [DataRow(0x100u)]
+    public void UncompressedEntryWithUnknownFlagBitsIsReportedAndSkipped(uint flags)
+    {
+        var zfs = ZfsArchive.Open(Build(0, M("bad.txt", "b", flags), M("ok.txt", "o")));
+        CollectionAssert.AreEqual(new[] { "ok.txt" }, zfs.Names.ToArray());
+        Assert.AreEqual(1, zfs.Faults.Count);
+        StringAssert.Contains(zfs.Faults[0], "bad.txt");
+        StringAssert.Contains(zfs.Faults[0], "unknown flag bits");
+    }
+
+    [TestMethod]
+    public void CompressedEntryWithHighBitsIsListed()
+    {
+        var zfs = ZfsArchive.Open(Build(0, M("c.bin", "c", 0x102)));
+        Assert.IsTrue(zfs.Contains("c.bin"));
+        Assert.AreEqual(0, zfs.Faults.Count);
+        var e = Assert.ThrowsExactly<UnsupportedFormatException>(() => zfs.Read("c.bin"));
+        StringAssert.Contains(e.Message, "c.bin");
+        StringAssert.Contains(e.Message, "compressed archive entry");
+    }
+
+    [TestMethod]
     public void ReadOfUnknownMemberThrows() =>
         Assert.ThrowsExactly<FileNotFoundException>(() => ZfsArchive.Open(Build(0)).Read("x"));
 }

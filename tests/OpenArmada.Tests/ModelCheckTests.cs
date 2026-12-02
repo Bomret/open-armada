@@ -176,6 +176,62 @@ public class ModelCheckTests
     }
 
     [TestMethod]
+    public void CheckReportsAnAnimationReferenceOfAnUnknownTypeNamingTheNodeAndType()
+    {
+        var files = Install(
+            (
+                "SOD/m.sod",
+                Latin1(
+                    new SodBytes(1.8f)
+                        .Lighting(("lit", 1f, 1))
+                        .Nodes(
+                            new NodeSpec
+                            {
+                                Name = "hull",
+                                Parent = "",
+                                Mesh = Triangle(),
+                            }
+                        )
+                        .End((7, "hull", "spin", 0f))
+                )
+            )
+        );
+        var note = new ModelKind().Check(files, "m.sod").Single();
+        StringAssert.Contains(note, "'hull'");
+        StringAssert.Contains(note, "type 7");
+    }
+
+    [TestMethod]
+    public void CheckReportsAnAnimationOfACountOfZeroFromATable()
+    {
+        var files = Install(
+            (
+                "Sprites/t.spr",
+                "sprite_table\n@animation flip\noffset 0 1.0 step\n@auto=square\n@keyframes\n@reference=128\n"
+            ),
+            (
+                "SOD/m.sod",
+                Latin1(
+                    new SodBytes(1.8f)
+                        .Lighting(("lit", 1f, 1))
+                        .Nodes(
+                            new NodeSpec
+                            {
+                                Name = "hull",
+                                Parent = "",
+                                Mesh = Triangle(),
+                            }
+                        )
+                        .End((4, "hull", "flip", 0f))
+                )
+            )
+        );
+        var note = new ModelKind().Check(files, "m.sod").Single();
+        StringAssert.Contains(note, "'flip'");
+        StringAssert.Contains(note, "no frames");
+    }
+
+    [TestMethod]
     public void BrokenModelIsReportedForThatModelAndTheCheckGoesOn()
     {
         var bad = Triangle() with { Corners = new[] { (0, 0), (1, 1), (50, 2) } };
@@ -432,6 +488,46 @@ public class ModelCheckTests
         var files = Install();
         var kind = new TeamColorKind();
         Assert.IsTrue(kind.Check(files, kind.Enumerate(files).Single()).Any(n => n.Contains("teamcolor.odf")));
+    }
+
+    GameFileSystem InstallWithCompressedTeamColors() =>
+        Install(("addon/x.zfs", Latin1(ZfsBuilder.Build(0, ZfsBuilder.M("teamcolor.odf", "red = 1 0 0\n", 2)))));
+
+    [TestMethod]
+    public void ReadOfACompressedTeamColorFileIsAllBlackWithOneProblemNamingFileAndReason()
+    {
+        var team = TeamColors.Read(InstallWithCompressedTeamColors());
+        Assert.IsTrue(TeamColors.SlotNames.All(s => team.Color(s) == Vector3.Zero));
+        StringAssert.Contains(team.ReadProblem, "teamcolor.odf");
+        StringAssert.Contains(team.ReadProblem, "compressed");
+        Assert.AreEqual(0, team.Notes.Count);
+    }
+
+    [TestMethod]
+    public void ReadOfAMissingTeamColorFileKeepsTheMissingFileNote()
+    {
+        var team = TeamColors.Read(Install());
+        Assert.IsNull(team.ReadProblem);
+        Assert.AreEqual("teamcolor.odf not found: every team color is black", team.Notes.Single());
+    }
+
+    [TestMethod]
+    public void ReadOfAReadableTeamColorFileHasNoProblem()
+    {
+        var team = TeamColors.Read(Install(("addon/teamcolor.odf", "red = 1 0 0\n")));
+        Assert.IsNull(team.ReadProblem);
+        Assert.AreEqual(new Vector3(1f, 0f, 0f), team.Color("red"));
+    }
+
+    [TestMethod]
+    public void AssetCheckStillReportsACompressedTeamColorFileUnsupported()
+    {
+        var files = InstallWithCompressedTeamColors();
+        var kind = new TeamColorKind();
+        var e = Assert.ThrowsExactly<OpenArmada.Formats.UnsupportedFormatException>(() =>
+            kind.Check(files, kind.Enumerate(files).Single())
+        );
+        StringAssert.Contains(e.Message, "compressed archive entry");
     }
 
     [TestMethod]

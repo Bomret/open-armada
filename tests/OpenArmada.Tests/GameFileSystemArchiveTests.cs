@@ -281,4 +281,61 @@ public class GameFileSystemArchiveTests
         StringAssert.Contains(w.ToString(), "FAIL archive/addon/bad.zfs");
         StringAssert.Contains(w.ToString(), "models/a.sod");
     }
+
+    // A mip level beside an archive member: the level is a member of the same archive.
+    [TestMethod]
+    public void LevelBesideAnIndexArchiveMemberIsReadFromThatArchive()
+    {
+        var fs = new GameFileSystem(
+            temp.MakeInstall(
+                ("assets.zfs", Latin1(Build(0, M("t.tga", "base"), M("t.1", "level one")))),
+                ("startrek.zix", Zix("DIR: assets.zfs", "1 t.tga\n1 t.1"))
+            )
+        );
+        Assert.AreEqual("level one", Latin1(fs.ReadBeside("t.tga", "t.1")!));
+        Assert.AreEqual("assets.zfs::t.1", fs.EntryBeside("t.tga", "t.1"));
+        Assert.IsNull(fs.ReadBeside("t.tga", "t.2"));
+        Assert.IsNull(fs.EntryBeside("t.tga", "t.2"));
+    }
+
+    // The level is taken from the member's own archive, not from a loose file of the same name elsewhere.
+    [TestMethod]
+    public void LevelBesideAnArchiveMemberIgnoresALooseFileOfTheSameName()
+    {
+        var fs = new GameFileSystem(
+            temp.MakeInstall(
+                ("assets.zfs", Latin1(Build(0, M("t.tga", "base")))),
+                ("startrek.zix", Zix("DIR: assets.zfs", "1 t.tga")),
+                ("Textures/RGB/t.1", "loose level")
+            )
+        );
+        Assert.IsNull(fs.ReadBeside("t.tga", "t.1"));
+    }
+
+    // A texture of an addon archive reads its levels from the addon layer.
+    [TestMethod]
+    public void LevelInsideAnAddonArchiveIsReadFromTheAddonLayer()
+    {
+        var fs = new GameFileSystem(
+            temp.MakeInstall(("addon/x.zfs", Latin1(Build(0, M("t.tga", "base"), M("t.1", "addon level")))))
+        );
+        Assert.AreEqual("addon level", Latin1(fs.ReadBeside("t.tga", "t.1")!));
+        Assert.AreEqual("addon/x.zfs::t.1", fs.EntryBeside("t.tga", "t.1"));
+        Assert.IsNull(fs.ReadBeside("t.tga", "t.2"));
+        Assert.IsNull(fs.EntryBeside("t.tga", "t.2"));
+    }
+
+    // A level that the addon layer lacks is not taken from the archive copy the addon texture replaces.
+    [TestMethod]
+    public void LevelOfAnAddonOverrideIsNotTakenFromTheArchiveItReplaces()
+    {
+        var fs = new GameFileSystem(
+            temp.MakeInstall(
+                ("assets.zfs", Latin1(Build(0, M("t.tga", "base"), M("t.1", "archive level")))),
+                ("startrek.zix", Zix("DIR: assets.zfs", "1 t.tga\n1 t.1")),
+                ("addon/t.tga", "override")
+            )
+        );
+        Assert.IsNull(fs.ReadBeside("t.tga", "t.1"));
+    }
 }

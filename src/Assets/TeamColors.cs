@@ -13,6 +13,8 @@ namespace OpenArmada.Assets;
 /// file's lines), a slot takes the first key that starts with its name, regardless of case. A slot no key
 /// matches is black and is no note, as the game copies a zero vector (0x68bb00) without a report. A first
 /// match that is not at least three numbers is black and a note; the scan does not go on to a later key.
+/// A file that cannot be read makes <see cref="Load"/> throw and <see cref="Read"/> return every slot black with
+/// a <see cref="ReadProblem"/>.
 /// </summary>
 public sealed class TeamColors
 {
@@ -57,6 +59,12 @@ public sealed class TeamColors
     /// </summary>
     public IReadOnlyList<string> Notes => _notes;
 
+    /// <summary>
+    /// Why teamcolor.odf could not be read (naming the file and the reason), set only by <see cref="Read"/>; null
+    /// otherwise. Every slot is black when it is set.
+    /// </summary>
+    public string? ReadProblem { get; private init; }
+
     /// <summary>Throws KeyNotFoundException naming the slot when it is not one of SlotNames.</summary>
     public Vector3 Color(string slot) =>
         _colors.TryGetValue(slot, out var color)
@@ -81,6 +89,37 @@ public sealed class TeamColors
             team._notes.Add("teamcolor.odf not found: every team color is black");
         }
 
+        team.Fill(file);
+
+        return team;
+    }
+
+    /// <summary>
+    /// Like <see cref="Load"/>, but a teamcolor.odf that cannot be read (compressed, corrupt, or an I/O or access
+    /// error) does not throw: every slot is black and <see cref="ReadProblem"/> names the file and the reason.
+    /// Only the failures <c>ResolvedDefinition.IsReadFailure</c> accepts are caught; any other exception propagates.
+    /// This never logs: the caller reports the problem.
+    /// </summary>
+    public static TeamColors Read(GameFileSystem files)
+    {
+        try
+        {
+            return Load(files);
+        }
+        catch (Exception e) when (ResolvedDefinition.IsReadFailure(e))
+        {
+            var team = new TeamColors
+            {
+                ReadProblem = $"teamcolor.odf cannot be read: every team color is black: {e.Message}",
+            };
+            team.Fill(null);
+
+            return team;
+        }
+    }
+
+    void Fill(ResolvedDefinition? file)
+    {
         foreach (var name in SlotNames)
         {
             var match = file?.Values.FirstOrDefault(v => v.Key.StartsWith(name, StringComparison.OrdinalIgnoreCase));
@@ -88,15 +127,11 @@ public sealed class TeamColors
             var valid = match != null && TryColor(match.Tokens, out color);
             if (match != null && !valid)
             {
-                team._notes.Add(
-                    $"teamcolor.odf: color '{name}' (key '{match.Key}') is not at least three numbers: black"
-                );
+                _notes.Add($"teamcolor.odf: color '{name}' (key '{match.Key}') is not at least three numbers: black");
             }
 
-            team._colors[name] = valid ? color : Vector3.Zero;
+            _colors[name] = valid ? color : Vector3.Zero;
         }
-
-        return team;
     }
 
     static bool TryColor(IReadOnlyList<string> t, out Vector3 color)

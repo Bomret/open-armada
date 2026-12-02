@@ -42,6 +42,13 @@ public class TechTreeTests
     }
 
     [TestMethod]
+    public void AOneTokenLineIsCorruptAndNamesItsLine()
+    {
+        var e = Assert.ThrowsExactly<InvalidDataException>(() => TechTree.Parse("a.odf 0\r\n\r\nlonely.odf\r\n"));
+        StringAssert.Contains(e.Message, "tech tree line 3");
+    }
+
+    [TestMethod]
     public void ALineWithoutACountIsCorrupt() =>
         Assert.ThrowsExactly<InvalidDataException>(() => TechTree.Parse("b.odf x a.odf"));
 

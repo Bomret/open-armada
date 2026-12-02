@@ -263,6 +263,22 @@ public class ModelRulesTests
     }
 
     [TestMethod]
+    public void AnimationWithACountOfZeroIsReportedWithoutDividing()
+    {
+        var table = SpriteTable.Read(
+            "a.spr",
+            n =>
+                n == "a.spr"
+                    ? "sprite_table\n@animation flip\noffset 0 1.0 step\n@auto=square\n@keyframes\n@reference=128\n"
+                    : null
+        );
+        var anim = table.Animations["flip"];
+        Assert.IsNull(ModelRules.Animation(anim, 0, out var problem));
+        StringAssert.Contains(problem, "'flip'");
+        StringAssert.Contains(problem, "no frames");
+    }
+
+    [TestMethod]
     public void AnimationWithExplicitKeyframesIsReported()
     {
         Assert.IsNull(ModelRules.Animation(Flipbook(null!, 4, 2.0), 0, out var problem));

@@ -78,8 +78,17 @@ public partial class MapSandboxView(MapSandbox sandbox, string? screenshot, Play
 
         var files = sandbox.Files!;
         var plan = sandbox.Plan!;
-        var team = TeamColors.Load(files);
+        var team = TeamColors.Read(files);
         var builder = new SodBuilder(files);
+        if (team.ReadProblem is { } unreadable)
+        {
+            // An asset failed to load (INV-0005): one ERROR, shown on the label like the view's other gaps.
+            if (AddGap(unreadable))
+            {
+                Log.Error(Area.Sandbox, unreadable);
+            }
+        }
+
         foreach (var note in team.Notes)
         {
             Note(note);

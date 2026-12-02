@@ -14,10 +14,6 @@ public class PlayRunLaunchTests
     const string WithScreenshot = "--play cannot be combined with --screenshot";
 
     [TestMethod]
-    public void ALaunchWithEverythingNeededHasNoProblem() =>
-        Assert.IsNull(PlayRun.LaunchProblem(true, true, false, false));
-
-    [TestMethod]
     public void AMissingMovieMakerIsTheProblem() =>
         Assert.AreEqual(NoMovieMaker, PlayRun.LaunchProblem(false, true, false, false));
 

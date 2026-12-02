@@ -136,6 +136,7 @@ public class PathPlanningTests
             {
                 Assert.AreEqual(reference.ClampToMapEdge(goal), planner.ClampToMapEdge(goal));
             }
+
             Assert.AreEqual(0, gapCalls);
             Assert.AreEqual(0, alone.Lines.Count, alone.Text);
         }

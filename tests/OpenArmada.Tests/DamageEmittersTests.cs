@@ -85,6 +85,7 @@ public class DamageEmittersTests
         var resolved = DamageEmitters.For(Install(), model);
         Assert.AreEqual(0, resolved.Emitters.Count);
         var report = resolved.Reports.Single();
+        StringAssert.Contains(report.Cause, "emitter names no sprite node, or one no table defines");
         CollectionAssert.AreEqual(new[] { "nosuchnode" }, report.Names.ToArray());
         Assert.AreEqual(2, report.Count);
     }
@@ -94,21 +95,9 @@ public class DamageEmittersTests
     {
         var resolved = DamageEmitters.For(Install(), Model(Node("a_1", "engines", "nokey")));
         Assert.AreEqual(0, resolved.Emitters.Count);
-        CollectionAssert.AreEqual(new[] { "nokey (no sprite key)" }, resolved.Reports.Single().Names.ToArray());
-    }
-
-    // Case A: the emitter's sprite key names no sprite-node line, or it has no sprite key.
-    [TestMethod]
-    public void AnEmitterWhoseSpriteKeyNamesNoSpriteNodeLineOrNamesNoKeyPlaysNoEmitterAndGivesTheEmittersGap()
-    {
-        var resolved = DamageEmitters.For(
-            Install(),
-            Model(Node("a_1", "engines", "nosprite"), Node("b_1", "engines", "nokey"))
-        );
-        Assert.AreEqual(0, resolved.Emitters.Count);
-        var gap = resolved.Reports.Single();
-        StringAssert.Contains(gap.Cause, "emitter names no sprite node, or one no table defines");
-        CollectionAssert.AreEqual(new[] { "nosuchnode", "nokey (no sprite key)" }, gap.Names.ToArray());
+        var report = resolved.Reports.Single();
+        StringAssert.Contains(report.Cause, "emitter names no sprite node, or one no table defines");
+        CollectionAssert.AreEqual(new[] { "nokey (no sprite key)" }, report.Names.ToArray());
     }
 
     // Case B: the sprite-node line exists but names a sprite no table defines.

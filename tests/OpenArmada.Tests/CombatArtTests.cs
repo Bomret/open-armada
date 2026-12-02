@@ -96,7 +96,7 @@ public class CombatArtTests
     }
 
     [TestMethod]
-    public void ShieldGeometryTheInstallLacksIsOneGapWithItsNameAndNotListed()
+    public void ShieldGeometryOutsideTheTableIsOneGapPerNameCountedPerUseAndNotListed()
     {
         var art = CombatArt.Build(
             Install(),

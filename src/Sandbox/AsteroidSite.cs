@@ -40,9 +40,9 @@ public sealed record AsteroidSite
     /// <summary>
     /// The asteroid field objects of the map (a class whose classLabel is asteroidfield), whether or not their rocks can
     /// be planned. A field whose record names a path of the map's of type 3 is a belt. A record that cannot be read, and a
-    /// path the map lacks (an empty label included), are gaps naming the class or the field object, and the field is planned without a belt (INV-0002); a
-    /// path of another type is dropped without a gap, as the game does (0x44e7b0). A field without a record, such as a
-    /// layout's, is no belt.
+    /// path the map lacks (an empty label included), are gaps naming the class or the field object, and the field is
+    /// planned without a belt (INV-0002); a path of another type is dropped without a gap, as the game does (0x44e7b0).
+    /// A field without a record, such as a layout's, is no belt.
     /// </summary>
     internal static IReadOnlyList<AsteroidSite> Collect(
         BznMap map,

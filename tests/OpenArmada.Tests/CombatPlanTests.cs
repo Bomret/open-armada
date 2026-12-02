@@ -1198,6 +1198,20 @@ public class CombatPlanTests
         "TRANSPORTER_MAX",
     };
 
+    // the plan's value of one of the keys and the game default it takes where the key gives none
+    static (object Actual, object Expected) KeyValueAndDefault(CombatPlan plan, string name) =>
+        name switch
+        {
+            "OBSTACLE_AVOIDANCE" => (plan.Avoidance.Enabled, AvoidanceKeys.Game.Enabled),
+            "COLLISION_LOOK_AHEAD_TIME" => (plan.Avoidance.LookAheadTime, AvoidanceKeys.Game.LookAheadTime),
+            "COLLISION_SAFETY_MARGIN" => (plan.Avoidance.SafetyMargin, AvoidanceKeys.Game.SafetyMargin),
+            "TRANSPORTER_RANGE" => (plan.Transporter.Range, TransporterValues.Stock.Range),
+            "TRANSPORTER_DELAY" => (plan.Transporter.Delay, TransporterValues.Stock.Delay),
+            "TRANSPORTER_ACTION_DELAY" => (plan.Transporter.ActionDelay, TransporterValues.Stock.ActionDelay),
+            "TRANSPORTER_MAX" => (plan.Transporter.Max, TransporterValues.Stock.Max),
+            _ => throw new ArgumentException(name),
+        };
+
     [TestMethod]
     public void AnAvoidanceOrTransporterKeyThatIsMissingOrTextTakesItsStandInAndIsReportedOnceAsMissingOrNoNumber()
     {
@@ -1210,6 +1224,8 @@ public class CombatPlanTests
                 var gap = r.Plan.Reports.Single(g => g.Cause.Contains("game constant"));
                 StringAssert.Contains(gap.Cause, $"game constant {name} missing or no number", label);
                 Assert.AreEqual(1, gap.Count, label);
+                var (actual, expected) = KeyValueAndDefault(r.Plan, name);
+                Assert.AreEqual(expected, actual, label);
             }
         }
 
@@ -1233,12 +1249,9 @@ public class CombatPlanTests
             var gap = r.Plan.Reports.Single(g => g.Cause.Contains("game constant"));
             StringAssert.Contains(gap.Cause, $"game constant {name} is no finite number", name);
             Assert.AreEqual(1, gap.Count, name);
+            var (actual, expected) = KeyValueAndDefault(r.Plan, name);
+            Assert.AreEqual(expected, actual, name);
         }
-
-        var transporter = WithConstants(
-            ConstantsLine("TRANSPORTER_MAX", "float TRANSPORTER_MAX = 1e39;")
-        ).Plan.Transporter;
-        Assert.AreEqual(TransporterValues.Stock.Max, transporter.Max);
     }
 
     [TestMethod]

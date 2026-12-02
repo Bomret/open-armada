@@ -64,7 +64,7 @@ public sealed record Nebula
     const string BadPathingCost = "nebula pathing_cost is no number, the game's default used";
     const string BadSpeedKey = "nebula speed key is no number, the game's default used";
     const string MissingCostConstant =
-        "game constant CANNOT_PATH_INTO_COST missing or no number, the game's static 200 used for the nebula pathing_cost default";
+        "game constant CANNOT_PATH_INTO_COST missing, no number, or no finite number, the game's static 200 used for the nebula pathing_cost default";
     const string MissingKind = "nebula kind definition missing, the game's speed defaults used";
 
     /// <summary>The gap of a kind class that is in the install and cannot be read; display only, as its failure is logged where it happened.</summary>

@@ -214,8 +214,8 @@ public sealed class SandboxPlan
     /// classes whose definition the install holds but that cannot be read, whatever the reason, each logged as one
     /// ERROR with its reason. A class the install has no definition for is in neither. Where the map places a nebula,
     /// the kind classes of the placed nebulae are resolved too, and <c>CannotPathIntoCost</c> is
-    /// <c>CANNOT_PATH_INTO_COST</c> of RTS_CFG.h, null where the header or the constant cannot be read (the header's
-    /// own failure is logged where the combat plan reads it).
+    /// <c>CANNOT_PATH_INTO_COST</c> of RTS_CFG.h, null where the header or the constant cannot be read or the constant
+    /// is no finite number as a float (the header's own failure is logged where the combat plan reads it).
     /// </summary>
     public static (
         IReadOnlyDictionary<string, ResolvedDefinition> Found,
@@ -264,7 +264,7 @@ public sealed class SandboxPlan
             try
             {
                 if (GameConstantsKind.Of(files).TryNumber("CANNOT_PATH_INTO_COST", out var v, out _))
-                    cost = (float)v;
+                    cost = float.IsFinite((float)v) ? (float)v : null; // no finite float counts as missing
             }
             catch (Exception) { } // simplicity: any failure reading RTS_CFG.h leaves the static value, reported as a gap
         }

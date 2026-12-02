@@ -207,12 +207,9 @@ public class InterfaceBinaryFormatTests
         }
         else
         {
-            // Any other geometry: every pixel is palette index 0 (pixelIndex for the first pixel of the top row),
-            // every mask bit clear.
+            // Any other geometry: every pixel is palette index 0, every mask bit clear.
             var rowBytes = (width + 3) / 4 * 4;
-            var pixels = new byte[rowBytes * rows];
-            pixels[^rowBytes] = pixelIndex;
-            dib.AddRange(pixels);
+            dib.AddRange(new byte[rowBytes * rows]);
             dib.AddRange(new byte[(width + 31) / 32 * 4 * rows]);
         }
 
@@ -287,6 +284,7 @@ public class InterfaceBinaryFormatTests
         var e = Assert.ThrowsExactly<InvalidDataException>(() =>
             CursorImage.Read("c.cur", Cursor().Take(21).ToArray())
         );
+        StringAssert.Contains(e.Message, "c.cur");
         StringAssert.Contains(e.Message, "cut off before the first image entry");
     }
 
@@ -294,6 +292,7 @@ public class InterfaceBinaryFormatTests
     public void CursorWithNoImagesIsCorrupt()
     {
         var e = Assert.ThrowsExactly<InvalidDataException>(() => CursorImage.Read("c.cur", Cursor(images: 0)));
+        StringAssert.Contains(e.Message, "c.cur");
         StringAssert.Contains(e.Message, "no images");
     }
 
@@ -301,6 +300,7 @@ public class InterfaceBinaryFormatTests
     public void CursorWhoseBitmapSizeDiffersFromItsDirectoryEntryIsCorrupt()
     {
         var e = Assert.ThrowsExactly<InvalidDataException>(() => CursorImage.Read("c.cur", Cursor(dibWidth: 3)));
+        StringAssert.Contains(e.Message, "c.cur");
         StringAssert.Contains(e.Message, "image size differs from its directory entry");
     }
 
@@ -308,6 +308,7 @@ public class InterfaceBinaryFormatTests
     public void CursorPixelPastItsPaletteIsCorrupt()
     {
         var e = Assert.ThrowsExactly<InvalidDataException>(() => CursorImage.Read("c.cur", Cursor(pixelIndex: 2)));
+        StringAssert.Contains(e.Message, "c.cur");
         StringAssert.Contains(e.Message, "palette index 2 of 2");
     }
 
@@ -315,12 +316,19 @@ public class InterfaceBinaryFormatTests
     public void CursorWithACutOffMaskIsCorrupt()
     {
         var e = Assert.ThrowsExactly<InvalidDataException>(() => CursorImage.Read("c.cur", Cursor(truncate: 4)));
+        StringAssert.Contains(e.Message, "c.cur");
         StringAssert.Contains(e.Message, "image data is cut off");
     }
 
     [TestMethod]
-    public void CompressedCursorIsUnsupported() =>
-        Assert.ThrowsExactly<UnsupportedFormatException>(() => CursorImage.Read("c.cur", Cursor(compression: 1)));
+    public void CompressedCursorIsUnsupported()
+    {
+        var e = Assert.ThrowsExactly<UnsupportedFormatException>(() =>
+            CursorImage.Read("c.cur", Cursor(compression: 1))
+        );
+        StringAssert.Contains(e.Message, "c.cur");
+        StringAssert.Contains(e.Message, "only uncompressed 8-bit is decoded");
+    }
 
     [TestMethod]
     public void CursorSizeByteOfZeroReadsAs256()

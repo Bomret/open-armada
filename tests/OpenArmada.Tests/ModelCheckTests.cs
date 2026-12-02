@@ -524,9 +524,10 @@ public class ModelCheckTests
     {
         var files = InstallWithCompressedTeamColors();
         var kind = new TeamColorKind();
-        Assert.ThrowsExactly<OpenArmada.Formats.UnsupportedFormatException>(() =>
+        var e = Assert.ThrowsExactly<OpenArmada.Formats.UnsupportedFormatException>(() =>
             kind.Check(files, kind.Enumerate(files).Single())
         );
+        StringAssert.Contains(e.Message, "compressed archive entry");
     }
 
     [TestMethod]

@@ -149,8 +149,12 @@ public class ZfsArchiveTests
     }
 
     [TestMethod]
-    public void BuilderRefusesNameOver16Bytes() =>
-        Assert.ThrowsExactly<ArgumentException>(() => Build(0, M("seventeen-chars.x", "a")));
+    public void BuilderRefusesNameOver16Bytes()
+    {
+        var e = Assert.ThrowsExactly<ArgumentException>(() => Build(0, M("seventeen-chars.x", "a")));
+        StringAssert.Contains(e.Message, "seventeen-chars.x");
+        StringAssert.Contains(e.Message, "over 16 bytes");
+    }
 
     [TestMethod]
     public void DuplicateKeepsFirstAndListsOneFault()
@@ -164,11 +168,13 @@ public class ZfsArchiveTests
     }
 
     [TestMethod]
-    public void SameNameTwiceIsListedTwice()
+    public void ExactCaseDuplicateKeepsTheFirstEntryAndListsOneFault()
     {
         var zfs = ZfsArchive.Open(Build(0, M("a.txt", "first"), M("a.txt", "second")));
+        CollectionAssert.AreEqual(new[] { "a.txt" }, zfs.Names.ToArray());
         Assert.AreEqual("first", Text(zfs.Read("a.txt")));
         Assert.AreEqual(1, zfs.Faults.Count);
+        StringAssert.Contains(zfs.Faults[0], "a.txt");
         StringAssert.Contains(zfs.Faults[0], "listed twice");
     }
 
@@ -211,7 +217,9 @@ public class ZfsArchiveTests
         var zfs = ZfsArchive.Open(Build(0, M("c.bin", "c", 0x102)));
         Assert.IsTrue(zfs.Contains("c.bin"));
         Assert.AreEqual(0, zfs.Faults.Count);
-        Assert.ThrowsExactly<UnsupportedFormatException>(() => zfs.Read("c.bin"));
+        var e = Assert.ThrowsExactly<UnsupportedFormatException>(() => zfs.Read("c.bin"));
+        StringAssert.Contains(e.Message, "c.bin");
+        StringAssert.Contains(e.Message, "compressed archive entry");
     }
 
     [TestMethod]

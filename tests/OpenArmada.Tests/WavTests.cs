@@ -150,7 +150,7 @@ public class WavTests
     public void CutOffFormatChunkIsCorrupt()
     {
         var e = Assert.ThrowsExactly<InvalidDataException>(() => Wav.Read(Make()[..30]));
-        StringAssert.Contains(e.Message, "fmt chunk");
+        StringAssert.Contains(e.Message, "cut off");
     }
 
     [TestMethod]

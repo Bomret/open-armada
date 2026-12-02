@@ -159,7 +159,8 @@ public class GameFileSystemTests
         Assert.IsNull(fs.Find(secret));
         Assert.IsNull(fs.Entry(secret));
         Assert.IsNull(fs.ReadByPath(secret));
-        Assert.ThrowsExactly<FileNotFoundException>(() => fs.ReadAllBytes(secret));
+        var e = Assert.ThrowsExactly<FileNotFoundException>(() => fs.ReadAllBytes(secret));
+        StringAssert.Contains(e.Message, "is not in the install");
     }
 
     // The install's own file is found by the same lookups, so the rows above fail for the name, not the setup.

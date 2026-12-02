@@ -174,3 +174,7 @@ The focused command selects every test a changed path can affect.
 ## Prepare command
 
 `dotnet tool restore`
+
+## Verify skill
+
+`none`

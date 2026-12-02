@@ -61,11 +61,19 @@ relation, so the slice-level and feature-level relations never collide on one is
 - **Record the Intent line:** append `**Intent:** #<n>[, #<n>]` (every seeding intent record's
   reference), revising the line in place on an append seeded from another one.
 
+## Absorbed records
+
+**Connect an absorbed record:** post a comment on the record through the store document's triage record
+**Comment on it** call, its text from a quoted heredoc (`<<'SUPERDEV_TEXT_EOF'`). The text names the scope
+anchor as `#<anchor>` and the feature label, and names no pull-request URL. No native link is written: the anchor's Absorbs line already
+creates a timeline cross-reference on the record.
+
 ## Assignee
 
 Operator configuration, not a slice field (`assignee.md` → *Assignee*). The identifier is a GitHub
 **login**, read from `.superdev/info.json` under `issue-tracker.assignee`, and applied to the **epic and
-every slice** in the create call, never a follow-up pass.
+every slice** in the create call. The claim `/superdev:implement` writes later is the one follow-up write
+(`assignee.md` → *Claim*).
 
 ```json
 {
@@ -74,8 +82,8 @@ every slice** in the create call, never a follow-up pass.
 ```
 
 - `assignees` is an **array**: send the login as `["<assignee>"]`. Never the singular `assignee` field.
-- **No file, no `issue-tracker` key, or no `assignee`** → resolve the token's own identity with
-  `GET /user` and use its `login`.
+- **No file, no `issue-tracker` key, or no `assignee`** → use the login `docs/agents/issue-tracker.md` →
+  *Claim* **Resolve the operator** returns.
 - **`"assignee": "none"`** → omit `assignees` entirely. No warning, no error.
 - **A token without push access silently drops the assignment**, and `labels` and `milestone` with it: the
   create returns `201` with `assignees` empty. Nothing is retried or rolled back.
@@ -91,7 +99,7 @@ every slice** in the create call, never a follow-up pass.
 `scope`, or `docs`) when it creates the epic. Once every slice issue exists, the controller rewrites each
 slice-id tag into `#<number>`, in the same parallel step as **Record a dependency**, each rewrite a body
 edit through **Edit an issue's body** whose producer is
-`node ${CLAUDE_PLUGIN_ROOT}/scripts/scope.js dod-tags --map-file <path>`, the map file holding one
+`node "${CLAUDE_PLUGIN_ROOT}/scripts/scope.js" dod-tags --map-file <path>`, the map file holding one
 `<id> #<number>` pair per slice. A tag naming several slices becomes `#<number>, #<number>`, never
 bracketed. The controller types no store tag itself. `dod-tags` refuses, printing nothing, on any unjudged
 line whose tag `dod-line` cannot read or whose slice id the map lacks, so the gate stops the edit.
@@ -102,14 +110,18 @@ line whose tag `dod-line` cannot read or whose slice id the map lacks, so the ga
 
 - **Create only new records; never edit, close, or delete a merged slice.** Append creates issues for the
   new slices alone. It never `PATCH`es or closes an issue a prior run merged, and never rewrites its
-  labels, sub-issue link, or `blocked_by` dependency. A merged issue's `number` is a satisfied
-  `depends-on` root for a new one.
+  labels, sub-issue link, or `blocked_by` dependency. The one link it adds is the former lone slice's
+  parent link under a new epic (next rule). A merged issue's `number` is a satisfied `depends-on` root for a
+  new one.
 - **Create the epic first when none exists.** A feature whose lone issue has no sub-issue parent has no
   epic yet. Append creates the epic issue first, its body holding the lone slice's `acceptance` checklist
-  as the global DoD, then links every new slice as its sub-issue. The lone issue is never edited, with one
-  exception: its `**Blocked by feature:**`, `**Deploy:**`, `**Repairs:**`, `**Absorbs:**`, and
-  `**Intent:**` lines **migrate to the new epic's own body** and are removed from the lone issue, since the
-  epic is the anchor now.
+  as the global DoD, then links every new slice as its sub-issue. It also links the former lone slice, open
+  or closed, under the new epic: `POST /repos/Bomret/open-armada/issues/<epic-number>/sub_issues` with
+  `{ "sub_issue_id": <the lone slice's global id> }`, so the epic stays the feature's one root. That link is
+  best-effort like every sub-issue link: log a failure and carry on. The lone issue is never edited, with two
+  exceptions: its `**Blocked by feature:**`, `**Deploy:**`, `**Repairs:**`, `**Absorbs:**`, and
+  `**Intent:**` lines **migrate to the new epic's own body** and are removed from the lone issue, and it
+  gains the epic as its sub-issue parent, since the epic is the anchor now.
 - **Amend the epic's own body, the one sanctioned edit.** One edit through **Edit an issue's body** folds
   the interview's new criteria into the epic's Definition of Done in place, and deletes a resolved parked
   question's line from its `## Parked questions` section.

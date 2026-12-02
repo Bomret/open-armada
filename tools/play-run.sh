@@ -96,7 +96,9 @@ until mkdir "$lock" 2>/dev/null; do
   pid=$(cat "$lock/pid" 2>/dev/null)
   # A lock still without a pid after 5 checks of this call is a call killed before it wrote one. The call marks
   # the lock it counts with the file waiter-<its pid>; the count restarts when a pid appears or the lock lacks the
-  # mark, as a lock replaced since does even where it reuses the inode of the one it replaced.
+  # mark, as a lock replaced since does even where it reuses the inode of the one it replaced. The mark is written
+  # through `true`, not `:`: a failed redirection on the special builtin `:` ends the shell, as it does when the
+  # owner removes the lock between the read and the write.
   stale=
   if [ -n "$pid" ]; then
     pidless_checks=0
@@ -104,7 +106,7 @@ until mkdir "$lock" 2>/dev/null; do
   else
     if [ "$pidless_checks" -gt 0 ] && [ -e "$mark" ]; then
       pidless_checks=$((pidless_checks + 1))
-    elif : >"$mark" 2>/dev/null; then
+    elif true 2>/dev/null >"$mark"; then
       pidless_checks=1
     else
       pidless_checks=0

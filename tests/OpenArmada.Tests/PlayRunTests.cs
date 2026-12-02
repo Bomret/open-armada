@@ -445,8 +445,15 @@ public class PlayRunTests
         var calls = new[] { Task.Run(() => Run(Layout, env)), Task.Run(() => Run(Layout, env)) };
         Task.WaitAll(calls);
 
-        CollectionAssert.AreEqual(new[] { 0, 0 }, calls.Select(c => c.Result.Status).ToArray());
-        Assert.AreEqual(1, Calls);
+        var report = string.Join(
+            "\n",
+            calls
+                .Select(c => c.Result.Stderr)
+                .Append(string.Join("\n", LogLines))
+                .Prepend("stderr of each call, runs.log:")
+        );
+        CollectionAssert.AreEqual(new[] { 0, 0 }, calls.Select(c => c.Result.Status).ToArray(), report);
+        Assert.AreEqual(1, Calls, report);
         var entry = Directory.GetDirectories(Out(".cache")).Single();
         CollectionAssert.AreEqual(new[] { "out" }, Directory.GetDirectories(entry).Select(Path.GetFileName).ToArray());
         Assert.AreEqual("state 1\n", File.ReadAllText(Out("demo/end.txt")));
@@ -703,6 +710,46 @@ public class PlayRunTests
         Run(Layout, new Dictionary<string, string?> { ["PATH"] = path });
 
         Assert.IsFalse(Directory.Exists(Out(".lock-demo")), "the owner left its lock behind");
+    }
+
+    // A cat shim that, on the waiter's first read of the lock's pid, removes the lock as an owner finishing in that
+    // moment does, so the waiter's mark has no lock to go into.
+    const string VanishOnReadShim = """
+        #!/bin/sh
+        case "$*" in
+          *.lock-demo/pid)
+            if [ ! -f "$FAKE_DIR/shimmed" ]; then
+              : > "$FAKE_DIR/shimmed"
+              /bin/rm -rf play-out/.lock-demo
+              exit 1
+            fi
+            ;;
+        esac
+        exec /bin/cat "$@"
+        """;
+
+    [TestMethod]
+    public void AWaiterWhoseLockVanishesBeforeItsMarkRunsOnceItIsFree()
+    {
+        var shims = Path.Combine(root, "shims");
+        Directory.CreateDirectory(shims);
+        File.WriteAllText(Path.Combine(shims, "cat"), VanishOnReadShim);
+        File.SetUnixFileMode(
+            Path.Combine(shims, "cat"),
+            UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute
+        );
+        Directory.CreateDirectory(Out(".lock-demo"));
+        var env = new Dictionary<string, string?>
+        {
+            ["PATH"] = shims + ":" + Environment.GetEnvironmentVariable("PATH"),
+            ["PLAY_RUN_POLL"] = "0.1",
+        };
+
+        var (status, _, stderr) = Run(Layout, env);
+
+        Assert.IsTrue(File.Exists(Path.Combine(fake, "shimmed")), "the shim did not remove the lock");
+        Assert.AreEqual(0, status, stderr);
+        Assert.AreEqual(1, Calls);
     }
 
     // The takeover race is timing-dependent, so this can pass without the atomic rename on a quiet machine.

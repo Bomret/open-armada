@@ -255,11 +255,8 @@ public class TextTableTests
     {
         var wrong = Key.Select(b => (byte)(b * 5 + 1)).ToArray();
         var imported = Encode("b { string a \"" + new string('a', 200) + "\" }\n", wrong);
-        var t = TextTable.Read(
-            "t.ldl",
-            Encode("import \"x.ldl\"\nc { string k \"v\" }\n"),
-            Key,
-            n => n == "x.ldl" ? imported : null
+        var t = TextTable.Read("t.ldl", Encode("import \"x.ldl\"\nc { string k \"v\" }\n"), Key, n =>
+            n == "x.ldl" ? imported : null
         );
         string.Join("|", t.Entries.Select(e => $"{e.Block}/{e.Key}/{e.Value}")).Should().Be("c/k/v");
         var note = t.Notes.Single();

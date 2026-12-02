@@ -88,10 +88,8 @@ public sealed record MapSandbox
         new()
         {
             Files = files,
-            Plan = SandboxPlan.Build(
-                asset,
-                SandboxPlan.Definitions(files, asset),
-                model => files.Find(model + ".sod") != null
+            Plan = SandboxPlan.Build(asset, SandboxPlan.Definitions(files, asset), model =>
+                files.Find(model + ".sod") != null
             ),
             Problem = null,
             Name = asset.Name,

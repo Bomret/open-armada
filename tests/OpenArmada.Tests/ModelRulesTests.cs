@@ -266,12 +266,10 @@ public class ModelRulesTests
     [TestMethod]
     public void AnimationWithACountOfZeroIsReportedWithoutDividing()
     {
-        var table = SpriteTable.Read(
-            "a.spr",
-            n =>
-                n == "a.spr"
-                    ? "sprite_table\n@animation flip\noffset 0 1.0 step\n@auto=square\n@keyframes\n@reference=128\n"
-                    : null
+        var table = SpriteTable.Read("a.spr", n =>
+            n == "a.spr"
+                ? "sprite_table\n@animation flip\noffset 0 1.0 step\n@auto=square\n@keyframes\n@reference=128\n"
+                : null
         );
         var anim = table.Animations["flip"];
         ModelRules.Animation(anim, 0, out var problem).Should().BeNull();

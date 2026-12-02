@@ -128,10 +128,7 @@ public class MoveGeometryTests
     public void AShipThatTurnedByAYawPointsItsBowAlongTravel()
     {
         // the sandbox's bearing of a bow at game yaw w is sin, cos of the heading pi - w
-        var pose = MoveGeometry.PlacedPose(Unit(Vector3.UnitX, Vector3.UnitY, Vector3.UnitZ)) with
-        {
-            Yaw = 0.7f,
-        };
+        var pose = MoveGeometry.PlacedPose(Unit(Vector3.UnitX, Vector3.UnitY, Vector3.UnitZ)) with { Yaw = 0.7f };
         var bow = Vector3.Transform(Bow, pose.Orientation);
         bow.X.Should().BeApproximately(MathF.Sin(pose.Heading), 1e-5f);
         bow.Z.Should().BeApproximately(MathF.Cos(pose.Heading), 1e-5f);

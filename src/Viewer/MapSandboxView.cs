@@ -180,16 +180,12 @@ public partial class MapSandboxView(MapSandbox sandbox, string? screenshot, Play
         var bindings = AlertBindings.Read(files, gap => AddGap(gap));
         AddChild(new AlertKeys(bindings, selection, orders.Combat));
         // after the orders node, so the transport mode sees a right-click first
-        var transport = new TransportControl(
-            orders.Combat,
-            bindings,
-            () => selection.Selected.Select(u => u.Object).ToList()
+        var transport = new TransportControl(orders.Combat, bindings, () =>
+            selection.Selected.Select(u => u.Object).ToList()
         );
         AddChild(new TransportInput(transport, selection, files, gap => AddGap(gap)));
-        var special = new SpecialWeaponControl(
-            orders.Combat,
-            bindings,
-            () => selection.Selected.Select(u => u.Object).ToList()
+        var special = new SpecialWeaponControl(orders.Combat, bindings, () =>
+            selection.Selected.Select(u => u.Object).ToList()
         );
         AddChild(new SpecialWeaponInput(special, selection));
 
@@ -441,8 +437,7 @@ public partial class MapSandboxView(MapSandbox sandbox, string? screenshot, Play
         if (node == null)
             return;
         // The box in the model's own frame; a model without visible meshes gets a unit box.
-        var box =
-            VisibleMeshes.Extent(VisibleMeshes.Of(node), Transform3D.Identity)
+        var box = VisibleMeshes.Extent(VisibleMeshes.Of(node), Transform3D.Identity)
             ?? new Aabb(-Vector3.One, Vector3.One * 2);
         var inside =
             box.Position.X < 0

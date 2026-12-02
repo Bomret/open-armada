@@ -793,16 +793,11 @@ public class FlightModelTests
         var goal = new Vector3(120, 38.5f, -300);
         float maxRoll = 0,
             maxSpeed = 0;
-        var arrived = Fly(
-            ship,
-            goal,
-            4000,
-            _ =>
-            {
-                maxRoll = Math.Max(maxRoll, Math.Abs(ship.Pose.Roll));
-                maxSpeed = Math.Max(maxSpeed, ship.Speed);
-            }
-        );
+        var arrived = Fly(ship, goal, 4000, _ =>
+        {
+            maxRoll = Math.Max(maxRoll, Math.Abs(ship.Pose.Roll));
+            maxSpeed = Math.Max(maxSpeed, ship.Speed);
+        });
         arrived.Should().BeTrue();
         (maxRoll > 0.1f).Should().BeTrue("it banked into its turn");
         (maxSpeed > 10).Should().BeTrue("it accelerated");

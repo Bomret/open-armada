@@ -629,10 +629,7 @@ public class TransportTests
     public void ASmallSourceStopsAfterOnePartyWithOneOfTheNextPartysCrewLeft()
     {
         // maximum 20, red status 0.2, 10 crew: one party leaves 5; the next would leave 0, which is at red
-        var red = Race with
-        {
-            CrewRedStatus = 0.2f,
-        };
+        var red = Race with { CrewRedStatus = 0.2f };
         var (world, u) = Build(
             null,
             new Spec("s", 1, 0, Crew: 10, Max: 20, Race: red),

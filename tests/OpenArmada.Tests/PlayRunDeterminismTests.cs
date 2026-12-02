@@ -37,17 +37,12 @@ public class PlayRunDeterminismTests
         world.Attack(a, b);
         world.Attack(b, a);
         var play = new PlayState(new UnitNames([a, b]), poses.Pose, [world.State(a)!, world.State(b)!]);
-        var run = new PlayRun(
-            PlayScript.Parse(Script, "determinism.play"),
-            play,
-            folder,
-            skip: seconds =>
-            {
-                world.Step(seconds);
+        var run = new PlayRun(PlayScript.Parse(Script, "determinism.play"), play, folder, skip: seconds =>
+        {
+            world.Step(seconds);
 
-                return null;
-            }
-        );
+            return null;
+        });
         for (var frame = 0; frame < 1000 && !run.Finished; frame++)
         {
             world.Step(CombatWorld.Tick);

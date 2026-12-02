@@ -77,16 +77,11 @@ public readonly record struct AvoidanceTraits(bool AvoidMe, int AvoidanceClass, 
         {
             if (!read.TryGetValue(name, out var traits))
             {
-                read[name] = traits = definitions.TryGetValue(name, out var definition)
-                    ? Read(
-                        definition,
-                        text =>
-                        {
-                            Log.Warn(Area.Combat, text);
-                            report(text);
-                        }
-                    )
-                    : Default;
+                read[name] = traits = definitions.TryGetValue(name, out var definition) ? Read(definition, text =>
+                    {
+                        Log.Warn(Area.Combat, text);
+                        report(text);
+                    }) : Default;
             }
 
             return traits;

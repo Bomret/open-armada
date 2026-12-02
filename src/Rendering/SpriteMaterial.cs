@@ -16,8 +16,7 @@ public static class SpriteMaterial
     /// </summary>
     public static void Blend(StandardMaterial3D material, string? renderType)
     {
-        var blend =
-            (renderType == null ? null : ModelRules.Blend(renderType))
+        var blend = (renderType == null ? null : ModelRules.Blend(renderType))
             ?? new BlendState { Mode = BlendMode.Alpha, Opacity = 1f };
         material.Transparency = blend.Mode switch
         {

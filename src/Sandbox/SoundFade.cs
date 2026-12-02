@@ -95,11 +95,8 @@ public sealed record SoundFade
 
         var rolloff = Key("rolloffFactor", fade.Rolloff, "no number of 0 or more", v => v >= 0);
         var minimum = Key("minimumDistance3D", fade.MinimumDistance, "no number above 0", v => v > 0);
-        var maximum = Key(
-            "maximumDistance3D",
-            fade.MaximumDistance,
-            "no number above the minimum distance",
-            v => v > minimum
+        var maximum = Key("maximumDistance3D", fade.MaximumDistance, "no number above the minimum distance", v =>
+            v > minimum
         );
 
         return (

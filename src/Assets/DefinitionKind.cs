@@ -89,9 +89,8 @@ public sealed class DefinitionKind : AssetKind
         return AssetReferences
             .Missing(ownMissing, _ => false)
             .Concat(
-                AssetReferences.Missing(
-                    Of(ModelKeys),
-                    n => Has(n.EndsWith(".sod", StringComparison.OrdinalIgnoreCase) ? n : n + ".sod")
+                AssetReferences.Missing(Of(ModelKeys), n =>
+                    Has(n.EndsWith(".sod", StringComparison.OrdinalIgnoreCase) ? n : n + ".sod")
                 )
             )
             .Concat(AssetReferences.Missing(Of(DefinitionKeys), Has))
@@ -102,9 +101,8 @@ public sealed class DefinitionKind : AssetKind
                 )
             )
             .Concat(
-                AssetReferences.Missing(
-                    Of(VisualKeys),
-                    n => AssetReferences.HasTexture(files, n) || AssetReferences.SpriteNames(files).Contains(n)
+                AssetReferences.Missing(Of(VisualKeys), n =>
+                    AssetReferences.HasTexture(files, n) || AssetReferences.SpriteNames(files).Contains(n)
                 )
             )
             .ToList();

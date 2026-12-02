@@ -2450,11 +2450,10 @@ public class CombatWorldTests
             ],
         };
         // UnitPoses offers no way to forget a unit, so the fixture reaches its private dictionary.
-        var posesField =
-            typeof(UnitPoses).GetField(
-                "_poses",
-                System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance
-            ) ?? throw new AssertFailedException("UnitPoses has no private field _poses: update PoseThiefWorld");
+        var posesField = typeof(UnitPoses).GetField(
+            "_poses",
+            System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance
+        ) ?? throw new AssertFailedException("UnitPoses has no private field _poses: update PoseThiefWorld");
         var posesByUnit = (Dictionary<PlacedObject, ShipPose>)posesField.GetValue(poses)!;
         world.Move(mover, 0, 500);
         ships[^1].Motion!.Avoidance = (_, _, direction) =>

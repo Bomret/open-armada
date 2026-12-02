@@ -577,9 +577,7 @@ public class PlayRunTests
         call.Status.Should().Be(1);
         Calls.Should().Be(1);
         // 5 checks of 0.02 s: the grace follows the check interval.
-        (clock.Elapsed < TimeSpan.FromSeconds(3))
-            .Should()
-            .BeTrue($"the takeover took {clock.Elapsed}");
+        (clock.Elapsed < TimeSpan.FromSeconds(3)).Should().BeTrue($"the takeover took {clock.Elapsed}");
     }
 
     [TestMethod]

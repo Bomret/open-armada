@@ -1553,8 +1553,7 @@ public sealed class CombatWorld
     AvoidanceBody Body(UnitCombatState u)
     {
         var (traits, starbase) = _avoidance[u];
-        var target =
-            u.Motion?.Order?.Goal
+        var target = u.Motion?.Order?.Goal
             ?? (u.Intent.Kind == MoveKind.MoveTo ? new Vector3(u.Intent.X, u.Intent.Y, u.Intent.Z) : (Vector3?)null);
 
         return new AvoidanceBody

@@ -176,6 +176,62 @@ public class ModelCheckTests
     }
 
     [TestMethod]
+    public void CheckReportsAnAnimationReferenceOfAnUnknownTypeNamingTheNodeAndType()
+    {
+        var files = Install(
+            (
+                "SOD/m.sod",
+                Latin1(
+                    new SodBytes(1.8f)
+                        .Lighting(("lit", 1f, 1))
+                        .Nodes(
+                            new NodeSpec
+                            {
+                                Name = "hull",
+                                Parent = "",
+                                Mesh = Triangle(),
+                            }
+                        )
+                        .End((7, "hull", "spin", 0f))
+                )
+            )
+        );
+        var note = new ModelKind().Check(files, "m.sod").Single();
+        StringAssert.Contains(note, "'hull'");
+        StringAssert.Contains(note, "type 7");
+    }
+
+    [TestMethod]
+    public void CheckReportsAnAnimationOfACountOfZeroFromATable()
+    {
+        var files = Install(
+            (
+                "Sprites/t.spr",
+                "sprite_table\n@animation flip\noffset 0 1.0 step\n@auto=square\n@keyframes\n@reference=128\n"
+            ),
+            (
+                "SOD/m.sod",
+                Latin1(
+                    new SodBytes(1.8f)
+                        .Lighting(("lit", 1f, 1))
+                        .Nodes(
+                            new NodeSpec
+                            {
+                                Name = "hull",
+                                Parent = "",
+                                Mesh = Triangle(),
+                            }
+                        )
+                        .End((4, "hull", "flip", 0f))
+                )
+            )
+        );
+        var note = new ModelKind().Check(files, "m.sod").Single();
+        StringAssert.Contains(note, "'flip'");
+        StringAssert.Contains(note, "no frames");
+    }
+
+    [TestMethod]
     public void BrokenModelIsReportedForThatModelAndTheCheckGoesOn()
     {
         var bad = Triangle() with { Corners = new[] { (0, 0), (1, 1), (50, 2) } };

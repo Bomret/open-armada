@@ -82,6 +82,7 @@ public class PlayRunTests
         Write("OpenArmada.csproj", "<Project />");
         Write("global.json", "{}");
         Write("Directory.Build.props", "<Project />");
+        Write("Directory.Packages.props", "<Project />");
         Write("play/demo.play", "wait 1");
         Write("layouts/demo.jsonc", "{}");
         Write("README.md", "readme");
@@ -211,6 +212,7 @@ public class PlayRunTests
     [DataRow("renamed")]
     [DataRow("project")]
     [DataRow("build-props")]
+    [DataRow("package-props")]
     [DataRow("script")]
     [DataRow("layout")]
     [DataRow("map")]
@@ -242,6 +244,9 @@ public class PlayRunTests
                 break;
             case "build-props":
                 Write("Directory.Build.props", "<Project><!-- changed --></Project>");
+                break;
+            case "package-props":
+                Write("Directory.Packages.props", "<Project><!-- changed --></Project>");
                 break;
             case "script":
                 Write("play/demo.play", "wait 2");

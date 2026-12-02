@@ -34,6 +34,9 @@
 - Shared build settings: `Directory.Build.props` applies `Nullable` and `TreatWarningsAsErrors` to every
   project, so any compiler or analyzer warning fails the build. `TargetFramework` stays in each `.csproj`,
   where the Godot editor checks it.
+- Package versions: `Directory.Packages.props` turns on central package management. A `PackageReference`
+  names no version; its `PackageVersion` in that file does. The project SDKs (`Godot.NET.Sdk`, `MSTest.Sdk`)
+  keep their version in each `.csproj`'s `Sdk` attribute.
 - Formatter: CSharpier `1.3.0`, a local dotnet tool pinned in `dotnet-tools.json`;
   `.csharpierrc.json` sets `printWidth: 120` and leaves every other option at its default. CSharpier
   reads `.gitignore`, so `.godot/`, `bin/`, `obj/`, and `.superdev/` are skipped.

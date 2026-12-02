@@ -462,6 +462,17 @@ public class ResolvedDefinitionTests
     }
 
     [TestMethod]
+    public void TheReadFailurePredicateAcceptsTheFourReadFailureTypesAndRejectsOthers()
+    {
+        Assert.IsTrue(ResolvedDefinition.IsReadFailure(new System.IO.IOException()));
+        Assert.IsTrue(ResolvedDefinition.IsReadFailure(new System.IO.FileNotFoundException()));
+        Assert.IsTrue(ResolvedDefinition.IsReadFailure(new System.UnauthorizedAccessException()));
+        Assert.IsTrue(ResolvedDefinition.IsReadFailure(new OpenArmada.Formats.UnsupportedFormatException("x")));
+        Assert.IsTrue(ResolvedDefinition.IsReadFailure(new System.IO.InvalidDataException()));
+        Assert.IsFalse(ResolvedDefinition.IsReadFailure(new System.InvalidOperationException()));
+    }
+
+    [TestMethod]
     public void NameWithWindows1252CharacterKeepsIt()
     {
         var install = new GameFileSystem(temp.MakeInstall(("addon/a.odf", "name = \"Kahless\u0092 Ship\"")));

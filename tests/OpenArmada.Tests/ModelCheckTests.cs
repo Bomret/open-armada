@@ -434,6 +434,45 @@ public class ModelCheckTests
         Assert.IsTrue(kind.Check(files, kind.Enumerate(files).Single()).Any(n => n.Contains("teamcolor.odf")));
     }
 
+    GameFileSystem InstallWithCompressedTeamColors() =>
+        Install(("addon/x.zfs", Latin1(ZfsBuilder.Build(0, ZfsBuilder.M("teamcolor.odf", "red = 1 0 0\n", 2)))));
+
+    [TestMethod]
+    public void ReadOfACompressedTeamColorFileIsAllBlackWithOneProblemNamingFileAndReason()
+    {
+        var team = TeamColors.Read(InstallWithCompressedTeamColors());
+        Assert.IsTrue(TeamColors.SlotNames.All(s => team.Color(s) == Vector3.Zero));
+        StringAssert.Contains(team.ReadProblem, "teamcolor.odf");
+        StringAssert.Contains(team.ReadProblem, "compressed");
+        Assert.AreEqual(0, team.Notes.Count);
+    }
+
+    [TestMethod]
+    public void ReadOfAMissingTeamColorFileKeepsTheMissingFileNote()
+    {
+        var team = TeamColors.Read(Install());
+        Assert.IsNull(team.ReadProblem);
+        Assert.AreEqual("teamcolor.odf not found: every team color is black", team.Notes.Single());
+    }
+
+    [TestMethod]
+    public void ReadOfAReadableTeamColorFileHasNoProblem()
+    {
+        var team = TeamColors.Read(Install(("addon/teamcolor.odf", "red = 1 0 0\n")));
+        Assert.IsNull(team.ReadProblem);
+        Assert.AreEqual(new Vector3(1f, 0f, 0f), team.Color("red"));
+    }
+
+    [TestMethod]
+    public void AssetCheckStillReportsACompressedTeamColorFileUnsupported()
+    {
+        var files = InstallWithCompressedTeamColors();
+        var kind = new TeamColorKind();
+        Assert.ThrowsExactly<OpenArmada.Formats.UnsupportedFormatException>(() =>
+            kind.Check(files, kind.Enumerate(files).Single())
+        );
+    }
+
     [TestMethod]
     public void AnimationReferenceToAMissingNodeIsReported()
     {

@@ -175,6 +175,13 @@ The focused command selects every test a changed path can affect.
 
 `dotnet tool restore`
 
+## CI
+
+`none`
+
+The CI check Format, unit tests, build runs only part of the full command: it skips the asset check, which needs a
+local Armada install. Ship therefore takes the full-suite evidence from a local run.
+
 ## Verify skill
 
 `none`

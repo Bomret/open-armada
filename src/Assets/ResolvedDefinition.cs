@@ -147,10 +147,7 @@ public sealed class ResolvedDefinition
         {
             bytes = files.ReadAllBytes(name);
         }
-        catch (Exception e)
-            when (path.Count > 0
-                && e is IOException or UnauthorizedAccessException or UnsupportedFormatException or InvalidDataException
-            )
+        catch (Exception e) when (path.Count > 0 && IsReadFailure(e))
         {
             if (e is FileNotFoundException)
             {
@@ -310,6 +307,13 @@ public sealed class ResolvedDefinition
 
         throw Wrong(key, "a number", t);
     }
+
+    /// <summary>
+    /// Whether an exception is a failure to read a file: an I/O or access error, an unsupported (compressed)
+    /// member, or malformed data. Any other exception is a fault and is never caught as a read failure.
+    /// </summary>
+    internal static bool IsReadFailure(Exception e) =>
+        e is IOException or UnauthorizedAccessException or UnsupportedFormatException or InvalidDataException;
 
     /// <summary>
     /// Parses one definition number: invariant culture, at most one <c>f</c> or <c>F</c> suffix, and finite.

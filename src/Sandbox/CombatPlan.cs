@@ -569,7 +569,9 @@ public sealed class CombatPlan
                 var w = new Values(weapon, gaps);
 
                 // A special weapon the sandbox does not run: one gap per weapon, naming the units that carry it.
-                void Unrun() => unit.Gap($"special weapon {name} is not run by the sandbox, left out");
+                // Definition lookups ignore case, so the name is lowercased to keep one gap per definition.
+                void Unrun() =>
+                    unit.Gap($"special weapon {name.ToLowerInvariant()} is not run by the sandbox, left out");
 
                 var label = w.Str("classLabel");
                 if (label.Length == 0)

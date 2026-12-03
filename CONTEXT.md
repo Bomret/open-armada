@@ -481,3 +481,16 @@ _Avoid_: virtual mouse, fake cursor, hover point
 The text lines a play run writes at one step, one line per unit, naming each unit as a play script
 addresses it and giving its combat state.
 _Avoid_: snapshot, state export
+
+## Roadmap
+
+**Milestone**
+One step of the roadmap (`docs/roadmap.md`): a playable loop the engine adds, ending in a mode a person can run and
+check by hand. Each milestone is planned as its own feature.
+_Avoid_: phase, epic, sprint
+
+**Skirmish release**
+The first goal of the roadmap: an Instant Action skirmish, started from the command line, in which a person plays one of
+the four stock races against an AI team on a stock multiplayer map to a win or a loss, on the stand-in
+interface.
+_Avoid_: MVP, version 1.0, Instant Action release

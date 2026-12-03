@@ -137,6 +137,26 @@ public class UnitHistoryRuleTests
     }
 
     [TestMethod]
+    public void AShieldGeneratorRepairedBackFlipsShieldDownInTheRepairChange()
+    {
+        var unit = new Spec(
+            Placed("a", 1, 0),
+            Profile(systems: [Sys("ShieldGenerator", hitPoints: 5, repairTime: 0.04f)])
+        );
+        var world = WorldOf(unit);
+        var state = world.State(unit.Object)!;
+        state.Systems["ShieldGenerator"].HitPoints = 0;
+        state.DestroySystem("ShieldGenerator");
+        Ticks(world, 10);
+
+        Of(world, "a-1", ChangeKind.Repair)
+            .Last()
+            .Fields.Should()
+            .Contain(new FieldChange("ShieldGenerator.destroyed", "true", "false"))
+            .And.Contain(new FieldChange("shieldDown", "true", "false"));
+    }
+
+    [TestMethod]
     public void ALifeSupportLossRecordsASustainChangeAndTheCrewThatMakesTheUnitDerelict()
     {
         var unit = new Spec(
@@ -155,10 +175,10 @@ public class UnitHistoryRuleTests
         last.Fields.Should().Contain(f => f.Field == "derelict" && f.New == "true");
     }
 
-    [TestMethod]
-    public void AHoldingBeamTickRecordsOneSpecialChangeOnTheHeldTargetWithItsPositionAndAnglesNamingTheOrder()
-    {
-        var beam = new SpecialWeaponProfile
+    static readonly Cause CubeOrder = new(CauseRoot.SpecialWeapon, "cube-1", "cube-1");
+
+    static SpecialWeaponProfile HoldingBeam() =>
+        new()
         {
             Slot = 4,
             Range = 300,
@@ -169,20 +189,28 @@ public class UnitHistoryRuleTests
             BoardingInterval = 1,
             BoardingDelay = 1,
         };
-        var cube = new Spec(
+
+    static Spec Cube() =>
+        new(
             Placed("cube", 1, 0),
             Profile(maxSpecialEnergy: 1000, crew: 100, maximumCrew: 100) with
             {
-                SpecialWeapons = [beam],
+                SpecialWeapons = [HoldingBeam()],
             }
         );
+
+    [TestMethod]
+    public void AHoldingBeamTickRecordsOneSpecialChangeOnTheHeldTargetWithItsPositionAndAnglesNamingTheOrder()
+    {
+        var cube = Cube();
         var ship = new Spec(
             Placed("ship", 2, 100),
             Profile(maxHealth: 100),
             Motion: FlightFixtures.Cruiser(Placed("ship", 2, 100).Position)
         );
         var world = WorldOf(cube, ship);
-        world.Move(ship.Object, 1000, 0);
+        // the destination lies behind and beside the ship, so the drive turns it
+        world.Move(ship.Object, -1000, 1000);
         world.SpecialWeapon(cube.Object, 4, ship.Object).Should().BeTrue();
         // the beam holds the pose of its first tick; from the second tick the drive moves the ship and the hold puts it back
         Ticks(world, 3);
@@ -193,9 +221,49 @@ public class UnitHistoryRuleTests
         held.Should()
             .AllSatisfy(c =>
             {
-                c.Cause.Should().Be(new Cause(CauseRoot.SpecialWeapon, "cube-1", "cube-1"));
+                c.Cause.Should().Be(CubeOrder);
                 c.Fields.Select(f => f.Field).Should().Contain("pos");
+                c.Fields.Should().Contain(f => f.Field == "yaw" && f.Old != f.New);
             });
+    }
+
+    [TestMethod]
+    public void AHoldingBeamPartyLandsUnderTheOrderAndTheShooterRecordsTheCrewItSent()
+    {
+        var cube = Cube();
+        var ship = new Spec(Placed("ship", 2, 100), Profile(maxHealth: 100, crew: 50, maximumCrew: 100));
+        var world = WorldOf(cube, ship);
+        world.SpecialWeapon(cube.Object, 4, ship.Object).Should().BeTrue();
+        Ticks(world, 60);
+
+        var landings = world
+            .History.ChangesOf("ship-1")
+            .Where(c => c.Kind is ChangeKind.Boarding or ChangeKind.Capture)
+            .ToList();
+
+        landings.Should().NotBeEmpty().And.AllSatisfy(c => c.Cause.Should().Be(CubeOrder));
+        Of(world, "cube-1", ChangeKind.Special)
+            .Should()
+            .Contain(c => c.Fields.Any(f => f.Field == "crew" && f.Old == "100" && f.New == "80"));
+    }
+
+    [TestMethod]
+    public void ARunningSpecialWeaponWhoseEnergyRunsOutEndsInOneSpecialChangeOnTheShooterAlone()
+    {
+        var cube = Cube();
+        var ship = new Spec(Placed("ship", 2, 100), Profile(maxHealth: 100, crew: 50, maximumCrew: 100));
+        var world = WorldOf(cube, ship);
+        world.SpecialWeapon(cube.Object, 4, ship.Object).Should().BeTrue();
+        world.State(cube.Object)!.SpecialEnergy = 0;
+        Ticks(world, 1);
+
+        var ended = Of(world, "cube-1", ChangeKind.Special).Should().ContainSingle().Subject;
+
+        ended.Cause.Should().Be(CubeOrder);
+        ended.Fields.Should().ContainSingle().Which.Field.Should().Be("specialWeapon");
+        ended.Fields[0].Old.Should().EndWith("@ship-1");
+        ended.Fields[0].New.Should().Be("none");
+        Of(world, "ship-1", ChangeKind.Special).Should().BeEmpty();
     }
 
     [TestMethod]

@@ -534,17 +534,14 @@ public sealed class CombatWorld
         {
             var order = u.SpecialOrder!;
             // one application: the shooter's tick; the shooter and its target are the units it can change
-            _history.Record(
-                ChangeKind.Special,
-                new Cause(CauseRoot.SpecialWeapon, u.Tag, u.Tag),
-                [u, order.Target],
-                () => RunSpecial(u, order, events)
-            );
+            var cause = new Cause(CauseRoot.SpecialWeapon, u.Tag, u.Tag);
+            _history.Record(ChangeKind.Special, cause, [u, order.Target], () => RunSpecial(u, order, cause, events));
         }
     }
 
-    // One shooter's tick of its running special weapon, or the end of its order (see RunSpecials).
-    void RunSpecial(UnitCombatState u, SpecialWeaponOrder order, List<CombatEvent> events)
+    // One shooter's tick of its running special weapon, or the end of its order (see RunSpecials). `cause` is the order;
+    // a boarding party the Holding Beam sends carries it.
+    void RunSpecial(UnitCombatState u, SpecialWeaponOrder order, Cause cause, List<CombatEvent> events)
     {
         var target = order.Target;
         var assimilates = order.Weapon.Kind == SpecialWeaponKind.AutoAssimilator;
@@ -579,7 +576,7 @@ public sealed class CombatWorld
         else
         {
             Hold(order);
-            Board(u, order, new Cause(CauseRoot.SpecialWeapon, u.Tag, u.Tag), events);
+            Board(u, order, cause, events);
         }
     }
 

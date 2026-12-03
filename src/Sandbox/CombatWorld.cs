@@ -588,43 +588,50 @@ public sealed class CombatWorld
         foreach (var u in _units.Values.Where(u => u.SpecialOrder != null).ToList())
         {
             var order = u.SpecialOrder!;
-            var target = order.Target;
-            var assimilates = order.Weapon.Kind == SpecialWeaponKind.AutoAssimilator;
-            var range = order.Weapon.Range * (assimilates ? 1 : BeamLeaveRange);
-            var drain = order.Weapon.EnergyCost * Tick;
-            if (
-                u.Dying
-                || target.Destroyed
-                || target.Dying
-                || target.Team == u.Team
-                || Vector3.DistanceSquared(Position(u), Position(target)) > range * range
-                || u.SpecialEnergy + Epsilon < drain
-                || (
-                    assimilates && (target.Derelict || _avoidance[u].Starbase || target.Profile.DefinedMaximumCrew <= 0)
-                )
-            )
-            {
-                u.SpecialOrder = null;
+            // one application: the shooter's tick; the shooter and its target are the units it can change
+            var cause = new Cause(CauseRoot.SpecialWeapon, u.Tag, u.Tag);
+            _history.Record(ChangeKind.Special, cause, [u, order.Target], () => RunSpecial(u, order, cause, events));
+        }
+    }
 
-                continue;
-            }
+    // One shooter's tick of its running special weapon, or the end of its order (see RunSpecials). `cause` is the order;
+    // a boarding party the Holding Beam sends carries it.
+    void RunSpecial(UnitCombatState u, SpecialWeaponOrder order, Cause cause, List<CombatEvent> events)
+    {
+        var target = order.Target;
+        var assimilates = order.Weapon.Kind == SpecialWeaponKind.AutoAssimilator;
+        var range = order.Weapon.Range * (assimilates ? 1 : BeamLeaveRange);
+        var drain = order.Weapon.EnergyCost * Tick;
+        if (
+            u.Dying
+            || target.Destroyed
+            || target.Dying
+            || target.Team == u.Team
+            || Vector3.DistanceSquared(Position(u), Position(target)) > range * range
+            || u.SpecialEnergy + Epsilon < drain
+            || (assimilates && (target.Derelict || _avoidance[u].Starbase || target.Profile.DefinedMaximumCrew <= 0))
+        )
+        {
+            u.SpecialOrder = null;
 
-            if (!order.Started)
-            {
-                order.Started = true;
-                events.Add(new SpecialWeaponStarted { Unit = u.Unit, Weapon = order.Weapon });
-            }
+            return;
+        }
 
-            u.SpecialEnergy = Math.Max(0, u.SpecialEnergy - drain);
-            if (assimilates)
-            {
-                Assimilate(u, order);
-            }
-            else
-            {
-                Hold(order);
-                Board(u, order, events);
-            }
+        if (!order.Started)
+        {
+            order.Started = true;
+            events.Add(new SpecialWeaponStarted { Unit = u.Unit, Weapon = order.Weapon });
+        }
+
+        u.SpecialEnergy = Math.Max(0, u.SpecialEnergy - drain);
+        if (assimilates)
+        {
+            Assimilate(u, order);
+        }
+        else
+        {
+            Hold(order);
+            Board(u, order, cause, events);
         }
     }
 
@@ -654,7 +661,7 @@ public sealed class CombatWorld
     // that lands at once, shields ignored (0x55f620 with race 0 and team -1), and the timer resets to boardingInterval.
     // inferred: when the crew conditions fail the timer stays below zero and the next tick tries again.
     // stand-in: the weapon's lifeSpan does not end the beam; the end conditions of RunSpecials and the energy do.
-    void Board(UnitCombatState shooter, SpecialWeaponOrder order, List<CombatEvent> events)
+    void Board(UnitCombatState shooter, SpecialWeaponOrder order, Cause cause, List<CombatEvent> events)
     {
         var weapon = order.Weapon;
         var timer = (order.BoardingTimer ?? weapon.BoardingDelay) - Tick;
@@ -676,7 +683,8 @@ public sealed class CombatWorld
                 shooter.Team,
                 shooter.Race,
                 shooter.RaceName,
-                0
+                0,
+                cause
             )
         );
         events.Add(new PartySent { Source = shooter.Unit, Target = target.Unit });
@@ -1428,12 +1436,15 @@ public sealed class CombatWorld
             }
 
             Fire(u, events);
-            CombatRules.RegainShields(u, Tick);
-            CombatRules.RegainSpecialEnergy(u, Tick);
+            _history.Record(ChangeKind.Regain, new Cause(CauseRoot.Regain), u, () =>
+            {
+                CombatRules.RegainShields(u, Tick);
+                CombatRules.RegainSpecialEnergy(u, Tick);
+            });
             FillCrewPool(u);
-            CombatRules.Sustain(u, Tick);
+            _history.Record(ChangeKind.Sustain, new Cause(CauseRoot.Sustain), u, () => CombatRules.Sustain(u, Tick));
             Spark(u, events); // before the repair of the tick, as 0x4683d0 sparks before it adds hit points
-            CombatRules.Repair(u, Tick);
+            _history.Record(ChangeKind.Repair, new Cause(CauseRoot.Repair), u, () => CombatRules.Repair(u, Tick));
         }
 
         RunParties(events);

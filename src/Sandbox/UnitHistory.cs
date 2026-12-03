@@ -48,6 +48,18 @@ public enum ChangeKind
 
     /// <summary>A unit without thrust lost its move order.</summary>
     OrderEnd,
+
+    /// <summary>The unit's tick of regaining shields and special energy.</summary>
+    Regain,
+
+    /// <summary>The unit's tick of repairing its damaged systems.</summary>
+    Repair,
+
+    /// <summary>The unit's tick of life-support crew loss.</summary>
+    Sustain,
+
+    /// <summary>One shooter's tick of a running special weapon, or its end.</summary>
+    Special,
 }
 
 /// <summary>
@@ -104,6 +116,15 @@ public enum CauseRoot
 
     /// <summary>The coasting clear of a move order, acting on its own.</summary>
     OrderEnd,
+
+    /// <summary>A unit's regain of shields and special energy acting on its own.</summary>
+    Regain,
+
+    /// <summary>A unit's repair acting on its own.</summary>
+    Repair,
+
+    /// <summary>A unit's life-support loss acting on its own.</summary>
+    Sustain,
 }
 
 /// <summary>

@@ -26,7 +26,7 @@ public sealed class BoardingParty(
     RaceValues race,
     string raceName,
     double delay,
-    Cause cause = default
+    Cause cause
 )
 {
     /// <summary>

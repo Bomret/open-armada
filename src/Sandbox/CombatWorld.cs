@@ -297,13 +297,15 @@ public sealed class CombatWorld
         }
 
         _history = new UnitHistory(
-            u =>
-                RecordedFields.Of(
-                    u,
-                    _poses.Pose(u.Unit),
-                    _models.GetValueOrDefault(u.Unit),
-                    _debrisMade.TryGetValue(u, out var made) ? made : null
-                ),
+            (u, scope) =>
+                scope == RecordScope.Controls
+                    ? RecordedFields.Controls(u)
+                    : RecordedFields.Of(
+                        u,
+                        _poses.Pose(u.Unit),
+                        _models.GetValueOrDefault(u.Unit),
+                        _debrisMade.TryGetValue(u, out var made) ? made : null
+                    ),
             () => _ticks
         );
         foreach (var state in _units.Values)
@@ -417,17 +419,44 @@ public sealed class CombatWorld
             return false;
         if (!CombatRules.Hostile(a.Team, t.Team) || a.Weapons.Count == 0)
             return false;
-        t.BoardedBy.Remove(a.Team); // an attack order on the unit lifts its team's boarding block (0x427616)
-        a.Order = t;
-        a.OrderRelation = CombatRules.RelationOf(a, t);
-        a.AutoMove = false;
-        a.Returning = false;
-        a.PlayerMove = null;
-        a.Planned = null;
-        a.Intent = default;
-        a.Motion?.EndMove();
+        _history.Record(
+            ChangeKind.Order,
+            new Cause(CauseRoot.Attack, a.Tag),
+            a,
+            () =>
+            {
+                t.BoardedBy.Remove(a.Team); // an attack order on the unit lifts its team's boarding block (0x427616)
+                a.Order = t;
+                a.OrderRelation = CombatRules.RelationOf(a, t);
+                a.AutoMove = false;
+                a.Returning = false;
+                a.PlayerMove = null;
+                a.Planned = null;
+                a.Intent = default;
+                a.Motion?.EndMove();
+            },
+            nextTick: true
+        );
 
         return true;
+    }
+
+    /// <summary>
+    /// Sets the alert stance of <c>unit</c>; does nothing for a unit the world has lost. The stance is the player's order,
+    /// so it is recorded as one change when it differs from the current stance.
+    /// </summary>
+    public void SetAlert(PlacedObject unit, AlertStance stance)
+    {
+        if (State(unit) is { } s)
+        {
+            _history.Record(
+                ChangeKind.Alert,
+                new Cause(CauseRoot.Alert, s.Tag),
+                s,
+                () => s.Alert = stance,
+                nextTick: true
+            );
+        }
     }
 
     /// <summary>
@@ -449,23 +478,33 @@ public sealed class CombatWorld
         if (s.Transporting && ReferenceEquals(s.TransportTarget, t))
             return true; // a repeat order on the current target changes nothing and restarts no effect or sound
 
-        // stand-in: an order on a transporting unit ends its earlier transport first, also where the source lacks the
-        // crew to start the new one; the game's handler overwrites the target without a stop
-        StopTransport(s, _queued);
-        if (s.Crew <= Transporter.Max)
-        {
-            _queued.Add(new TransportOrdered { Source = source, Target = target }); // the order's voice line still plays
-            return true; // the start needs more crew than one party (0x466f70)
-        }
+        _history.Record(
+            ChangeKind.Order,
+            new Cause(CauseRoot.Transport, s.Tag),
+            s,
+            () =>
+            {
+                // stand-in: an order on a transporting unit ends its earlier transport first, also where the source lacks the
+                // crew to start the new one; the game's handler overwrites the target without a stop
+                StopTransport(s, _queued);
+                if (s.Crew <= Transporter.Max)
+                {
+                    _queued.Add(new TransportOrdered { Source = source, Target = target }); // the order's voice line still plays
 
-        s.Transporting = true;
-        s.TransportTarget = t;
-        if (t.Team != s.Team)
-        {
-            t.BoardedBy.Add(s.Team); // no team of the sandbox is an AI team (0x466f70 skips those)
-        }
+                    return; // the start needs more crew than one party (0x466f70)
+                }
 
-        _queued.Add(new TransportStarted { Source = source, Target = target });
+                s.Transporting = true;
+                s.TransportTarget = t;
+                if (t.Team != s.Team)
+                {
+                    t.BoardedBy.Add(s.Team); // no team of the sandbox is an AI team (0x466f70 skips those)
+                }
+
+                _queued.Add(new TransportStarted { Source = source, Target = target });
+            },
+            nextTick: true
+        );
 
         return true;
     }
@@ -491,7 +530,14 @@ public sealed class CombatWorld
         {
             if (running.Weapon.Slot != slot)
                 return false;
-            u.SpecialOrder = null; // ordering the slot again turns it off, with no refund
+            // ordering the slot again turns it off, with no refund
+            _history.Record(
+                ChangeKind.Order,
+                new Cause(CauseRoot.SpecialWeapon, u.Tag),
+                u,
+                () => u.SpecialOrder = null,
+                nextTick: true
+            );
 
             return true;
         }
@@ -510,8 +556,17 @@ public sealed class CombatWorld
             || Vector3.DistanceSquared(Position(u), Position(t)) > weapon.Range * weapon.Range
         )
             return false;
-        u.SpecialEnergy -= weapon.EnergyCost;
-        u.SpecialOrder = new SpecialWeaponOrder(weapon, t);
+        _history.Record(
+            ChangeKind.Order,
+            new Cause(CauseRoot.SpecialWeapon, u.Tag),
+            u,
+            () =>
+            {
+                u.SpecialEnergy -= weapon.EnergyCost;
+                u.SpecialOrder = new SpecialWeaponOrder(weapon, t);
+            },
+            nextTick: true
+        );
 
         return true;
     }
@@ -533,43 +588,50 @@ public sealed class CombatWorld
         foreach (var u in _units.Values.Where(u => u.SpecialOrder != null).ToList())
         {
             var order = u.SpecialOrder!;
-            var target = order.Target;
-            var assimilates = order.Weapon.Kind == SpecialWeaponKind.AutoAssimilator;
-            var range = order.Weapon.Range * (assimilates ? 1 : BeamLeaveRange);
-            var drain = order.Weapon.EnergyCost * Tick;
-            if (
-                u.Dying
-                || target.Destroyed
-                || target.Dying
-                || target.Team == u.Team
-                || Vector3.DistanceSquared(Position(u), Position(target)) > range * range
-                || u.SpecialEnergy + Epsilon < drain
-                || (
-                    assimilates && (target.Derelict || _avoidance[u].Starbase || target.Profile.DefinedMaximumCrew <= 0)
-                )
-            )
-            {
-                u.SpecialOrder = null;
+            // one application: the shooter's tick; the shooter and its target are the units it can change
+            var cause = new Cause(CauseRoot.SpecialWeapon, u.Tag, u.Tag);
+            _history.Record(ChangeKind.Special, cause, [u, order.Target], () => RunSpecial(u, order, cause, events));
+        }
+    }
 
-                continue;
-            }
+    // One shooter's tick of its running special weapon, or the end of its order (see RunSpecials). `cause` is the order;
+    // a boarding party the Holding Beam sends carries it.
+    void RunSpecial(UnitCombatState u, SpecialWeaponOrder order, Cause cause, List<CombatEvent> events)
+    {
+        var target = order.Target;
+        var assimilates = order.Weapon.Kind == SpecialWeaponKind.AutoAssimilator;
+        var range = order.Weapon.Range * (assimilates ? 1 : BeamLeaveRange);
+        var drain = order.Weapon.EnergyCost * Tick;
+        if (
+            u.Dying
+            || target.Destroyed
+            || target.Dying
+            || target.Team == u.Team
+            || Vector3.DistanceSquared(Position(u), Position(target)) > range * range
+            || u.SpecialEnergy + Epsilon < drain
+            || (assimilates && (target.Derelict || _avoidance[u].Starbase || target.Profile.DefinedMaximumCrew <= 0))
+        )
+        {
+            u.SpecialOrder = null;
 
-            if (!order.Started)
-            {
-                order.Started = true;
-                events.Add(new SpecialWeaponStarted { Unit = u.Unit, Weapon = order.Weapon });
-            }
+            return;
+        }
 
-            u.SpecialEnergy = Math.Max(0, u.SpecialEnergy - drain);
-            if (assimilates)
-            {
-                Assimilate(u, order);
-            }
-            else
-            {
-                Hold(order);
-                Board(u, order, events);
-            }
+        if (!order.Started)
+        {
+            order.Started = true;
+            events.Add(new SpecialWeaponStarted { Unit = u.Unit, Weapon = order.Weapon });
+        }
+
+        u.SpecialEnergy = Math.Max(0, u.SpecialEnergy - drain);
+        if (assimilates)
+        {
+            Assimilate(u, order);
+        }
+        else
+        {
+            Hold(order);
+            Board(u, order, cause, events);
         }
     }
 
@@ -599,7 +661,7 @@ public sealed class CombatWorld
     // that lands at once, shields ignored (0x55f620 with race 0 and team -1), and the timer resets to boardingInterval.
     // inferred: when the crew conditions fail the timer stays below zero and the next tick tries again.
     // stand-in: the weapon's lifeSpan does not end the beam; the end conditions of RunSpecials and the energy do.
-    void Board(UnitCombatState shooter, SpecialWeaponOrder order, List<CombatEvent> events)
+    void Board(UnitCombatState shooter, SpecialWeaponOrder order, Cause cause, List<CombatEvent> events)
     {
         var weapon = order.Weapon;
         var timer = (order.BoardingTimer ?? weapon.BoardingDelay) - Tick;
@@ -621,7 +683,8 @@ public sealed class CombatWorld
                 shooter.Team,
                 shooter.Race,
                 shooter.RaceName,
-                0
+                0,
+                cause
             )
         );
         events.Add(new PartySent { Source = shooter.Unit, Target = target.Unit });
@@ -645,7 +708,13 @@ public sealed class CombatWorld
     {
         if (State(source) is { } s)
         {
-            StopTransport(s, _queued);
+            _history.Record(
+                ChangeKind.Order,
+                new Cause(CauseRoot.CancelTransport, s.Tag),
+                s,
+                () => StopTransport(s, _queued),
+                nextTick: true
+            );
         }
     }
 
@@ -767,7 +836,23 @@ public sealed class CombatWorld
     /// (<see cref="FlightModel.HasArrived"/>), and a ship that makes no progress has its path planned again
     /// (<see cref="PlannedMove"/>). The destination, at the goal's height, becomes the tether point (0x42704e).
     /// </summary>
-    public void Move(PlacedObject unit, float x, float z)
+    public void Move(PlacedObject unit, float x, float z) => Move(unit, x, z, CauseRoot.Move);
+
+    // The move order of the root: the player's move, or one ship's share of a group move (one order, one change).
+    void Move(PlacedObject unit, float x, float z, CauseRoot root)
+    {
+        if (State(unit) is not { } ordered)
+            return;
+        _history.Record(
+            ChangeKind.Order,
+            new Cause(root, ordered.Tag),
+            ordered,
+            () => MoveOrdered(unit, x, z),
+            nextTick: true
+        );
+    }
+
+    void MoveOrdered(PlacedObject unit, float x, float z)
     {
         ClearOrder(unit);
         if (State(unit) is { } state)
@@ -815,7 +900,7 @@ public sealed class CombatWorld
         var taking = ships.Where(s => State(s) is { Mobile: true, Immobile: false }).ToList();
         if (taking.Count == 1)
         {
-            Move(taking[0], click.X, click.Y);
+            Move(taking[0], click.X, click.Y, CauseRoot.GroupMove);
 
             return;
         }
@@ -837,7 +922,7 @@ public sealed class CombatWorld
         for (var i = 0; i < taking.Count; i++)
         {
             var cell = MoveGeometry.ClampToMap(new Vector2(cells[i].X, -cells[i].Y), bounds);
-            Move(taking[i], cell.X, cell.Y);
+            Move(taking[i], cell.X, cell.Y, CauseRoot.GroupMove);
         }
     }
 
@@ -870,7 +955,15 @@ public sealed class CombatWorld
             }
 
             u.Position = at;
-            EndArrivedMove(u);
+            // a move order that ends here takes effect in the next tick, as an order given between steps does
+            _history.Record(
+                ChangeKind.Flight,
+                new Cause(CauseRoot.Flight, Actor: u.Tag),
+                u,
+                () => EndArrivedMove(u),
+                RecordScope.Controls,
+                nextTick: true
+            );
         }
 
         _pending += Math.Max(0, seconds);
@@ -918,61 +1011,75 @@ public sealed class CombatWorld
     {
         foreach (var u in _units.Values.Where(u => u.Motion != null).ToList())
         {
-            var motion = u.Motion!;
-            if (!u.Coasting)
-            {
-                try
-                {
-                    Process(u, motion);
-                }
-                catch (Exception e)
-                {
-                    // the controls stay as the process left them and the step runs; its own cause key keeps it apart
-                    // from a flight fault; the cause is the exception's type, so a message that changes each tick is
-                    // reported once
-                    if (_flightFaults.Add((u, "process: " + e.GetType().Name)))
-                    {
-                        Log.Error(Area.Combat, $"process of {u.Unit.Label} failed: {e.Message}");
-                    }
-                }
-            }
+            // one flight application per unit and tick; only the control fields are compared, so the flight's own
+            // position, velocity, and orientation are no part of the change (an ended order is)
+            _history.Record(
+                ChangeKind.Flight,
+                new Cause(CauseRoot.Flight, Actor: u.Tag),
+                u,
+                () => Fly(u),
+                RecordScope.Controls
+            );
+        }
+    }
 
-            // the nebula pass (0x43edc0) gives the cap; the Borg branch of the step does not read it, and no ship is phased yet
-            if (!motion.BorgPhysics)
-            {
-                foreach (var kind in Nebulae.At(motion.Pose.Position))
-                {
-                    motion.CapSpeed(kind.Coefficient, kind.Limit);
-                }
-            }
-
+    // One unit's flight for one tick, see RunMotions.
+    void Fly(UnitCombatState u)
+    {
+        var motion = u.Motion!;
+        if (!u.Coasting)
+        {
             try
             {
-                motion.Step(Tick, u.Dying, !(u.Derelict || u.SystemDestroyed(SystemNames.Engines)));
-            }
-            catch (InvalidOperationException e)
-            {
-                // the step restored the ship at rest; each ship and cause is reported once (labels can repeat)
-                if (_flightFaults.Add((u, e.Message)))
-                {
-                    Log.Error(Area.Combat, $"flight of {u.Unit.Label} failed: {e.Message}");
-                }
-            }
-
-            try
-            {
-                u.Position = _poses.Record(u.Unit, motion).Position;
-                u.Velocity = motion.Velocity;
-                u.Stopped = motion.Speed < RestSpeed;
-                EndArrivedMove(u);
+                Process(u, motion);
             }
             catch (Exception e)
             {
-                // the pose sink or the arrival test failed: the other ships still run this tick
-                if (_flightFaults.Add((u, "record: " + e.GetType().Name)))
+                // the controls stay as the process left them and the step runs; its own cause key keeps it apart
+                // from a flight fault; the cause is the exception's type, so a message that changes each tick is
+                // reported once
+                if (_flightFaults.Add((u, "process: " + e.GetType().Name)))
                 {
-                    Log.Error(Area.Combat, $"recording the flight of {u.Unit.Label} failed: {e.Message}");
+                    Log.Error(Area.Combat, $"process of {u.Unit.Label} failed: {e.Message}");
                 }
+            }
+        }
+
+        // the nebula pass (0x43edc0) gives the cap; the Borg branch of the step does not read it, and no ship is phased yet
+        if (!motion.BorgPhysics)
+        {
+            foreach (var kind in Nebulae.At(motion.Pose.Position))
+            {
+                motion.CapSpeed(kind.Coefficient, kind.Limit);
+            }
+        }
+
+        try
+        {
+            motion.Step(Tick, u.Dying, !(u.Derelict || u.SystemDestroyed(SystemNames.Engines)));
+        }
+        catch (InvalidOperationException e)
+        {
+            // the step restored the ship at rest; each ship and cause is reported once (labels can repeat)
+            if (_flightFaults.Add((u, e.Message)))
+            {
+                Log.Error(Area.Combat, $"flight of {u.Unit.Label} failed: {e.Message}");
+            }
+        }
+
+        try
+        {
+            u.Position = _poses.Record(u.Unit, motion).Position;
+            u.Velocity = motion.Velocity;
+            u.Stopped = motion.Speed < RestSpeed;
+            EndArrivedMove(u);
+        }
+        catch (Exception e)
+        {
+            // the pose sink or the arrival test failed: the other ships still run this tick
+            if (_flightFaults.Add((u, "record: " + e.GetType().Name)))
+            {
+                Log.Error(Area.Combat, $"recording the flight of {u.Unit.Label} failed: {e.Message}");
             }
         }
     }
@@ -1311,22 +1418,41 @@ public sealed class CombatWorld
         {
             if (u.Destroyed)
                 continue;
-            Think(u);
+            // the pick of a target and an order the unit AI drops are one application of the unit's think
+            _history.Record(
+                ChangeKind.Think,
+                new Cause(CauseRoot.Pick, Actor: u.Tag),
+                u,
+                () => Think(u),
+                RecordScope.Controls
+            );
             if (u.Coasting)
             {
-                u.Intent = new MoveIntent { Kind = MoveKind.Stop }; // no order moves a ship without thrust
-                u.PlayerMove = null;
-                u.Returning = false;
-                u.Motion?.EndMove();
+                _history.Record(
+                    ChangeKind.OrderEnd,
+                    new Cause(CauseRoot.OrderEnd, Actor: u.Tag),
+                    u,
+                    () =>
+                    {
+                        u.Intent = new MoveIntent { Kind = MoveKind.Stop }; // no order moves a ship without thrust
+                        u.PlayerMove = null;
+                        u.Returning = false;
+                        u.Motion?.EndMove();
+                    },
+                    RecordScope.Controls
+                );
             }
 
             Fire(u, events);
-            CombatRules.RegainShields(u, Tick);
-            CombatRules.RegainSpecialEnergy(u, Tick);
+            _history.Record(ChangeKind.Regain, new Cause(CauseRoot.Regain), u, () =>
+            {
+                CombatRules.RegainShields(u, Tick);
+                CombatRules.RegainSpecialEnergy(u, Tick);
+            });
             FillCrewPool(u);
-            CombatRules.Sustain(u, Tick);
+            _history.Record(ChangeKind.Sustain, new Cause(CauseRoot.Sustain), u, () => CombatRules.Sustain(u, Tick));
             Spark(u, events); // before the repair of the tick, as 0x4683d0 sparks before it adds hit points
-            CombatRules.Repair(u, Tick);
+            _history.Record(ChangeKind.Repair, new Cause(CauseRoot.Repair), u, () => CombatRules.Repair(u, Tick));
         }
 
         RunParties(events);
@@ -1351,8 +1477,39 @@ public sealed class CombatWorld
         }
     }
 
-    // A party lands (0x55f750); it reads the target only, and the team and race it was sent with.
+    // A party lands (0x55f750); it reads the target only, and the team and race it was sent with. One landing is one
+    // application on the target: a `capture` change where it captures, else a `boarding` change, under the party's cause.
     void Land(BoardingParty party, List<CombatEvent> events)
+    {
+        var survivors = CaptureSurvivors(party);
+        _history.Record(survivors == null ? ChangeKind.Boarding : ChangeKind.Capture, party.Cause, party.Target, () =>
+            Resolve(party, survivors, events)
+        );
+    }
+
+    // The crew a landing of the party would leave the captured target with, or null where it captures nothing. It only
+    // reads, and the target's state before the landing is the state Resolve fights against.
+    static double? CaptureSurvivors(BoardingParty party)
+    {
+        var target = party.Target;
+        if (
+            target.Destroyed
+            || target.Dying
+            || target.Profile.DefinedMaximumCrew < 1
+            || !CombatRules.Hostile(party.Team, target.Team)
+        )
+            return null;
+        if (target.Derelict)
+            return party.Size;
+        double a = party.Race.BoardingStrength,
+            d = target.Race.BoardingStrength;
+        var strength = a / d * party.Size;
+        var survivors = strength > target.Crew ? d / a * (strength - target.Crew) : 0;
+
+        return survivors > 0 ? survivors : null;
+    }
+
+    void Resolve(BoardingParty party, double? survivors, List<CombatEvent> events)
     {
         var target = party.Target;
         // stand-in: a dying target counts as gone; the game tests only that the target is found
@@ -1387,16 +1544,13 @@ public sealed class CombatWorld
 
         // The fight: the party's strength in defender crew, E. The target loses all of E; the party survives with
         // (d / a) * (E - C) when it outnumbers the crew C, and dies otherwise.
-        double a = party.Race.BoardingStrength,
-            d = target.Race.BoardingStrength;
-        var strength = a / d * party.Size;
-        var survivors = strength > target.Crew ? d / a * (strength - target.Crew) : 0;
+        var strength = party.Race.BoardingStrength / target.Race.BoardingStrength * party.Size;
         events.Add(new BoardingFight { Source = party.Source, Target = target.Unit });
         target.Crew = Math.Max(0, target.Crew - strength);
         CombatRules.CheckCrew(target);
-        if (survivors > 0)
+        if (survivors is { } left)
         {
-            Capture(party, target, survivors, events);
+            Capture(party, target, left, events);
         }
     }
 
@@ -1441,51 +1595,59 @@ public sealed class CombatWorld
             u.TransportTimer -= Tick;
             if (!u.Transporting || u.TransportTarget is not { } t)
                 continue;
-            if (u.Dying || u.Destroyed || u.Derelict)
-            {
-                StopTransport(u, events);
+            // one unit's transporter for one tick is one application, under its transport order; the order ends in it
+            var cause = new Cause(CauseRoot.Transport, u.Tag, u.Tag);
+            _history.Record(ChangeKind.Transport, cause, u, () => RunTransport(u, t, cause, events));
+        }
+    }
 
-                continue;
-            }
+    // One tick of one transporting unit's cycle; the party it sends carries the order's cause.
+    void RunTransport(UnitCombatState u, UnitCombatState t, Cause cause, List<CombatEvent> events)
+    {
+        if (u.Dying || u.Destroyed || u.Derelict)
+        {
+            StopTransport(u, events);
 
-            if (u.TransportTimer > Epsilon)
-                continue;
-            var hostile = CombatRules.Hostile(u.Team, t.Team);
-            var shields = t.Profile.MaxHealth > 0 ? t.Shields / t.Profile.MaxHealth : 0;
-            if (
-                t.Destroyed
-                || t.Dying
-                || !WithinTransporterRange(u, t)
-                || hostile && shields > BoardingShieldFraction
-                || !hostile && t.Crew >= t.Profile.DefinedMaximumCrew
-            )
-            {
-                StopTransport(u, events);
+            return;
+        }
 
-                continue;
-            }
+        if (u.TransportTimer > Epsilon)
+            return;
+        var hostile = CombatRules.Hostile(u.Team, t.Team);
+        var shields = t.Profile.MaxHealth > 0 ? t.Shields / t.Profile.MaxHealth : 0;
+        if (
+            t.Destroyed
+            || t.Dying
+            || !WithinTransporterRange(u, t)
+            || hostile && shields > BoardingShieldFraction
+            || !hostile && t.Crew >= t.Profile.DefinedMaximumCrew
+        )
+        {
+            StopTransport(u, events);
 
-            if (hostile)
-            {
-                t.ShieldDown = t.Profile.ShieldDelay; // every boarding cycle holds the shields down (0x467050)
-            }
+            return;
+        }
 
-            // the party is TRANSPORTER_MAX crew, or what the source has; the subtraction is the full TRANSPORTER_MAX
-            var size = Math.Min(u.Crew, Transporter.Max);
-            u.Crew = Math.Max(0, u.Crew - Transporter.Max);
-            CombatRules.CheckCrew(u);
-            // the red-status stop below is the game's test right after the party is sent (0x4672d0-0x467300): the
-            // source's crew is already lowered (0x4674d0, called by 0x55f620), so (crew - TRANSPORTER_MAX) / maximum
-            // crew against crewRedStatus asks whether the NEXT party would take the source to red
-            _parties.Add(
-                new BoardingParty(u.Unit, t, size, u.Team, u.Race, u.RaceName, hostile ? Transporter.ActionDelay : 0)
-            );
-            events.Add(new PartySent { Source = u.Unit, Target = t.Unit });
-            u.TransportTimer = Transporter.Delay;
-            if (u.Derelict || (u.Crew - Transporter.Max) / u.Profile.MaximumCrew <= u.Race.CrewRedStatus)
-            {
-                StopTransport(u, events);
-            }
+        if (hostile)
+        {
+            t.ShieldDown = t.Profile.ShieldDelay; // every boarding cycle holds the shields down (0x467050)
+        }
+
+        // the party is TRANSPORTER_MAX crew, or what the source has; the subtraction is the full TRANSPORTER_MAX
+        var size = Math.Min(u.Crew, Transporter.Max);
+        u.Crew = Math.Max(0, u.Crew - Transporter.Max);
+        CombatRules.CheckCrew(u);
+        // the red-status stop below is the game's test right after the party is sent (0x4672d0-0x467300): the
+        // source's crew is already lowered (0x4674d0, called by 0x55f620), so (crew - TRANSPORTER_MAX) / maximum
+        // crew against crewRedStatus asks whether the NEXT party would take the source to red
+        _parties.Add(
+            new BoardingParty(u.Unit, t, size, u.Team, u.Race, u.RaceName, hostile ? Transporter.ActionDelay : 0, cause)
+        );
+        events.Add(new PartySent { Source = u.Unit, Target = t.Unit });
+        u.TransportTimer = Transporter.Delay;
+        if (u.Derelict || (u.Crew - Transporter.Max) / u.Profile.MaximumCrew <= u.Race.CrewRedStatus)
+        {
+            StopTransport(u, events);
         }
     }
 

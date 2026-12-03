@@ -52,7 +52,7 @@ static class RecordedFields
         fields.Add(("alert", s.Alert.ToString()));
         fields.Add(("order", Tag(s.Order)));
         fields.Add(("target", Tag(s.Target)));
-        fields.Add(("move", s.PlayerMove is { } move ? $"{Number(move.X)},{Number(move.Z)}" : "none"));
+        fields.Add(("move", Move(s)));
         fields.Add(("shieldDown", Flag(s.ShieldDownOverlay)));
         var damage = DamageNodes.Showing(model, s);
         fields.Add(("damage", damage.Count == 0 ? "none" : string.Join(',', damage)));
@@ -67,6 +67,16 @@ static class RecordedFields
 
         return fields;
     }
+
+    /// <summary>
+    /// The fields a unit's own control rules write (the unit AI's think, the ship's flight, the coasting clear): the
+    /// attack order, the target, and the move order, as <see cref="Of"/> prints them. A change to any other field is no
+    /// write of those rules, so it is no part of their comparison.
+    /// </summary>
+    public static IReadOnlyList<(string Field, string Value)> Controls(UnitCombatState s) =>
+        [("order", Tag(s.Order)), ("target", Tag(s.Target)), ("move", Move(s))];
+
+    static string Move(UnitCombatState s) => s.PlayerMove is { } move ? $"{Number(move.X)},{Number(move.Z)}" : "none";
 
     static string Number(float value) => value.ToString("R", CultureInfo.InvariantCulture);
 

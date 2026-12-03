@@ -12,7 +12,7 @@ namespace OpenArmada.Sandbox;
 /// pieces its end made (<c>none</c> until the unit ends). The shield-down timer, the dying time, and the AI's steering state are no recorded fields.
 /// Values print in invariant culture at full round-trip precision, so two values print alike only where they are
 /// alike; a value that refers to a unit prints as its unit tag. Each field has one formatter, which every list of
-/// fields here shares.
+/// fields here shares; a printed value read back has its reading beside the formatter that printed it.
 /// </summary>
 static class RecordedFields
 {
@@ -83,7 +83,7 @@ static class RecordedFields
             RecordScope.Sustain => [Shields(s), Crew(s), Derelict(s)],
             RecordScope.Repair => Systems(s),
             RecordScope.Pull => [Vel(s)],
-            RecordScope.Push => pose() is var p ? [Pos(p), Vel(s), Pitch(p), Yaw(p), Roll(p), Move(s)] : [],
+            RecordScope.Push => Pushed(s, pose()),
             RecordScope.Derived when was == null =>
             [
                 Immobile(s.Immobile),
@@ -103,9 +103,9 @@ static class RecordedFields
     )
     {
         string? Was(string field) => was.FirstOrDefault(f => f.Field == field).Value;
-        bool Destroyed(string name) => Was(name + ".destroyed") is { } flag ? flag == "true" : s.SystemDestroyed(name);
-        var derelict = Was("derelict") is { } d ? d == "true" : s.Derelict;
-        var crew = Was("crew") is { } c ? double.Parse(c, CultureInfo.InvariantCulture) : s.Crew;
+        bool Destroyed(string name) => Was(name + ".destroyed") is { } flag ? FlagOf(flag) : s.SystemDestroyed(name);
+        var derelict = Was("derelict") is { } d ? FlagOf(d) : s.Derelict;
+        var crew = Was("crew") is { } c ? NumberOf(c) : s.Crew;
         var immobile = s.ImmobileWhen(derelict, Destroyed(SystemNames.Engines));
 
         return
@@ -116,6 +116,10 @@ static class RecordedFields
             Damage(DamageNodes.ShowingNodes(model, s, crew, Destroyed).Select(n => n.Name).ToList()),
         ];
     }
+
+    // The fields a push writes, the pose read once.
+    static IReadOnlyList<(string Field, string Value)> Pushed(UnitCombatState s, ShipPose p) =>
+        [Pos(p), Vel(s), Pitch(p), Yaw(p), Roll(p), Move(s)];
 
     static (string, string) Team(UnitCombatState s) => ("team", Number(s.Team));
 
@@ -174,9 +178,15 @@ static class RecordedFields
 
     static string Number(double value) => value.ToString("R", CultureInfo.InvariantCulture);
 
+    // The inverse of Number(double): the value a printed number holds.
+    static double NumberOf(string printed) => double.Parse(printed, CultureInfo.InvariantCulture);
+
     static string Number(int value) => value.ToString(CultureInfo.InvariantCulture);
 
     static string Flag(bool value) => value ? "true" : "false";
+
+    // The inverse of Flag: the value a printed flag holds.
+    static bool FlagOf(string printed) => printed == Flag(true);
 
     static string Tag(UnitCombatState? unit) => unit == null ? "none" : unit.Tag;
 }

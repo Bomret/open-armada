@@ -224,9 +224,6 @@ public sealed class UnitHistory
 
     // Per unit: the number of its changes after its entry, one slot per kind, and the total in the last slot.
     readonly Dictionary<string, int[]> _counts = [];
-
-    // Per unit: each recorded field's place in its entry, the order every change lists its fields in.
-    readonly Dictionary<string, Dictionary<string, int>> _places = [];
     static readonly int Total = Enum.GetValues<ChangeKind>().Length;
     readonly HashSet<(string Unit, Type Fault)> _faults = [];
 
@@ -292,7 +289,6 @@ public sealed class UnitHistory
             ),
         ];
         _counts[unit.Tag] = new int[Total + 1];
-        _places[unit.Tag] = fields.Select((f, i) => (f.Field, i)).ToDictionary(f => f.Field, f => f.i);
     }
 
     /// <summary>Runs <c>application</c> on one unit and records its change; see the overload for several units.</summary>
@@ -368,8 +364,9 @@ public sealed class UnitHistory
                             }
                         }
 
-                        var places = _places[units[i].Tag];
-                        fields.Sort((a, b) => places[a.Field].CompareTo(places[b.Field]));
+                        // the entry change lists every recorded field, in the order every change lists its fields in
+                        var places = list[0].Fields.Select(f => f.Field).ToList();
+                        fields.Sort((a, b) => places.IndexOf(a.Field).CompareTo(places.IndexOf(b.Field)));
                     }
 
                     if (fields.Count > 0)

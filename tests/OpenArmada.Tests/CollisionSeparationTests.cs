@@ -583,4 +583,19 @@ public class CollisionSeparationTests
         rig.Tick();
         (rig.At("a").X < 100 && rig.At("b").X > 120).Should().BeTrue("pushed apart by the long ellipsoid axis");
     }
+
+    [TestMethod]
+    public void TwoOverlappingShipsRecordOneSeparationChangeEachInTheSameTickNamingTheOtherShip()
+    {
+        var rig = Build(new Ship("a", Vector3.Zero), new Ship("b", new Vector3(0, 0, 12)));
+        rig.Tick();
+
+        var a = rig.World.History.ChangesOf("s-1").Single(c => c.Kind == ChangeKind.Separation);
+        var b = rig.World.History.ChangesOf("s-2").Single(c => c.Kind == ChangeKind.Separation);
+
+        (a.Tick, b.Tick).Should().Be((1, 1));
+        a.Cause.Should().Be(new Cause(CauseRoot.Separation, Actor: "s-2"));
+        b.Cause.Should().Be(new Cause(CauseRoot.Separation, Actor: "s-1"));
+        a.Fields.Select(f => f.Field).Should().Contain(["pos", "vel"]);
+    }
 }

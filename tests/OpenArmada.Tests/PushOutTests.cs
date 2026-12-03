@@ -270,4 +270,37 @@ public class PushOutTests
         Overlapping.All(o => Outside(at[0], o)).Should().BeTrue($"the ship rests at {at[0]}");
         Rests(at).Should().BeTrue($"the ship moved: {string.Join(" ", at.Distinct().Take(4))}");
     }
+
+    [TestMethod]
+    public void AShipInsideAFieldRecordsPushOutWithItsPositionAndAShipFlyingFreelyRecordsNoChangeForItsMotion()
+    {
+        var free = Build(Vector3.Zero, null, 25);
+        free.World.Move(free.Unit, 0, 50);
+        free.Tick(10);
+        free.World.History.Count("s-1").Should().Be(0);
+
+        var inside = Build(new Vector3(0, 0, 100), null, 25, Field);
+        inside.Tick();
+        var change = inside.World.History.ChangesOf("s-1").Single(c => c.Kind == ChangeKind.PushOut);
+
+        change.Cause.Should().Be(new Cause(CauseRoot.PushOut));
+        change.Fields.Select(f => f.Field).Should().Contain(["pos", "vel"]);
+        change.Fields.Single(f => f.Field == "pos").Old.Should().NotBe(change.Fields.Single(f => f.Field == "pos").New);
+    }
+
+    [TestMethod]
+    public void APushOutThatLandsAShipOnItsMoveGoalRecordsTheMoveClearedInTheSameChange()
+    {
+        var rig = Build(Vector3.Zero, null, 25, Field);
+        rig.World.Move(rig.Unit, 0, 100);
+        rig.Tick(600);
+
+        var ended = rig
+            .World.History.ChangesOf("s-1")
+            .Where(c => c.Kind == ChangeKind.PushOut)
+            .Single(c => c.Fields.Any(f => f.Field == "move"));
+
+        ended.Fields.Single(f => f.Field == "move").Should().Be(new FieldChange("move", "0,100", "none"));
+        ended.Fields.Select(f => f.Field).Should().Contain("pos");
+    }
 }

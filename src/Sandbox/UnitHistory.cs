@@ -24,6 +24,15 @@ public enum ChangeKind
 
     /// <summary>The unit's dying phase ended and it left the world.</summary>
     Removal,
+
+    /// <summary>A black hole's gravity pulled the ship, which has no thrust.</summary>
+    Pull,
+
+    /// <summary>An obstacle or a black hole's ring pushed the ship out.</summary>
+    PushOut,
+
+    /// <summary>A collision with another unit separated the ship.</summary>
+    Separation,
 }
 
 /// <summary>
@@ -43,6 +52,12 @@ public enum CauseRoot
 
     /// <summary>A black hole acting on its own.</summary>
     BlackHole,
+
+    /// <summary>The push-out of a ship from an obstacle or a black hole's ring.</summary>
+    PushOut,
+
+    /// <summary>The separation of two colliding units.</summary>
+    Separation,
 }
 
 /// <summary>

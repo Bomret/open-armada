@@ -69,6 +69,7 @@ so docs converge on the standard as they are touched.
 every glob listed here:
 
 - `docs/rules/*.md`
+- `docs/milestones/*.md`
 - `docs/*.md`
 - `docs/agents/CODING*.md`
 - `tools/GhidraDump/README.md`

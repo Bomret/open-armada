@@ -12,6 +12,7 @@ format notes.
 - How the game draws a unit's status in the world: `docs/rules/selection-display.md`.
 - Where a function, rule, class, or ODF key lives in `Armada.exe`: `docs/rules/program-index.md`.
 - Decisions: `docs/adr/`. Invariants: `docs/invariants.md`.
+- The milestones to the skirmish release and their order: `docs/roadmap.md`; the leads where a milestone's investigation starts: `docs/milestones/`.
 - Source layout, controls, the asset check, how to open a layout, and how to run a play script: `README.md`.
 - The log of a run: `godot.log` in Godot's user-data folder; its path per system, entry format, levels, and areas are in `README.md`, "Read the log". The asset check's report appears there and on standard output. After a run, read its `WARN` and `ERROR` entries first.
 - Logging rules: `docs/invariants.md` (INV-0004, INV-0005) and `docs/adr/0005-runs-log-into-godots-own-log.md`. All output goes through `Log` in `src/Diagnostics/`; parsers and asset kinds never log.

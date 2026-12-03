@@ -146,6 +146,8 @@ public sealed class PlayRun(
                 return null;
             case DumpStep dump:
                 return PlayState.Write(outputFolder, dump.Name, state.Dump());
+            case HistoryStep history:
+                return PlayState.Write(outputFolder, history.Name + ".history", state.HistoryText());
             case ExpectStep expect:
                 return state.Expect(expect);
             case FastForwardStep fastForward:

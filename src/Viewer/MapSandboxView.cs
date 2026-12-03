@@ -277,7 +277,8 @@ public partial class MapSandboxView(MapSandbox sandbox, string? screenshot, Play
                 orders.Combat.Units.ToList(),
                 ModelOf,
                 () => orders.Combat.Debris.Count,
-                () => orders.Combat.CrewPools
+                () => orders.Combat.CrewPools,
+                orders.Combat.History
             );
             var folder = ProjectSettings.GlobalizePath($"res://play-out/{play.Stem}");
             var input = new PlayInput(

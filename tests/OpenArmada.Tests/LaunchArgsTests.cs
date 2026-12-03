@@ -16,6 +16,37 @@ public class LaunchArgsTests
     }
 
     [TestMethod]
+    [DataRow("--layout", "l.jsonc")]
+    [DataRow("--map", "2duel")]
+    [DataRow("--check", "x")]
+    [DataRow("--game", "x")]
+    public void APlayOnlyFlagOutsideAPlayRunIsANoteNamingItThatStopsNothing(string flag, string value)
+    {
+        var args = new LaunchArgs(new[] { flag, value, "--minimized" });
+
+        args.PlayOnly("--minimized").Should().Be("--minimized applies only to a play run (--play)");
+
+        // a launch-argument problem stops the map sandbox from opening; this flag never does
+        args.Problems.Should().BeEmpty();
+    }
+
+    [TestMethod]
+    public void APlayOnlyFlagInAPlayRunIsNoNote()
+    {
+        var args = new LaunchArgs(new[] { "--layout", "l.jsonc", "--play", "p.play", "--minimized" });
+
+        args.PlayOnly("--minimized").Should().BeNull();
+    }
+
+    [TestMethod]
+    public void AnAbsentPlayOnlyFlagIsNoNote()
+    {
+        var args = new LaunchArgs(new[] { "--layout", "l.jsonc" });
+
+        args.PlayOnly("--minimized").Should().BeNull();
+    }
+
+    [TestMethod]
     public void AnAbsentFlagHasNoValueAndNoProblem()
     {
         var args = new LaunchArgs(new[] { "--game", "x" });

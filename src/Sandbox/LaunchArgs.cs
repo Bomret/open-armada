@@ -44,6 +44,13 @@ public sealed class LaunchArgs
         }
     }
 
+    /// <summary>
+    /// The WARN line naming the flag when it is given outside a play run (<see cref="Mode"/> not <c>play</c>), or null.
+    /// It is no entry of <see cref="Problems"/>, which stop the map sandbox from opening: the mode opens as usual.
+    /// </summary>
+    public string? PlayOnly(string flag) =>
+        Has(flag) && Mode() != "play" ? $"{flag} applies only to a play run (--play)" : null;
+
     /// <summary>The value of the flag; null when the flag is absent or has no value (the latter is a problem).</summary>
     public string? Value(string flag)
     {

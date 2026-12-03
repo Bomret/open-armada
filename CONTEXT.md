@@ -504,6 +504,21 @@ A screen point: where a play run's last mouse step left the cursor. It is outsid
 In a play run it stands for the cursor, so the hovered unit is the unit under it.
 _Avoid_: virtual mouse, fake cursor, hover point
 
+**Play-run size**
+The fixed size, 1152 × 648, that a play run's 3D view renders at, whatever the size of its window or the
+scale of the display. Its frames, its shots, and the screen points its mouse steps aim at are all in it.
+_Avoid_: resolution, window size
+
+**Hidden run**
+A play run whose window is minimized from its first frame. It draws and writes every frame as a visible
+run does.
+_Avoid_: headless run, background run
+
+**Repro check**
+The play-run wrapper's mode that runs one play script twice with the same inputs, once as a visible run and
+once as a hidden run, and compares the exit statuses and every file the two runs wrote, byte for byte.
+_Avoid_: repro mode, determinism check, double run
+
 **State dump**
 The text lines a play run writes at one step, one line per unit, naming each unit as a play script
 addresses it and giving its combat state.

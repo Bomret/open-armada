@@ -14,7 +14,8 @@ namespace OpenArmada.Viewer;
 /// before the first event: a step that fails sends none. Mouse events enter the viewport directly in viewport
 /// coordinates; key events go through the Input singleton, so polled keys see them until the release, and are flushed
 /// at once, so key and mouse steps of one frame reach the handlers in file order. Every mouse event moves the play
-/// pointer to where it lands.
+/// pointer to where it lands. Every event it sends it first records with its <see cref="Gate"/>: during a play run
+/// only those reach the sandbox (<see cref="PlayInputGate"/>, INV-0018).
 /// </summary>
 public sealed class PlayInput(
     Node host,
@@ -38,6 +39,17 @@ public sealed class PlayInput(
     /// window, before the first mouse event and after a <c>leave</c> (<see cref="PlayPointer"/>).
     /// </summary>
     public Vector2? Pointer => _pointer.At is { } at ? new Vector2(at.X, at.Y) : null;
+
+    /// <summary>The events this executor created, which alone reach the sandbox during the run (INV-0018).</summary>
+    public PlayGate Gate { get; } = new();
+
+    /// <summary>Whether the run holds the key of the name (<c>Left</c>), alone or in a chord.</summary>
+    public bool Holds(string name)
+    {
+        var code = (long)OS.FindKeycodeFromString(name);
+
+        return _held.Any(k => KeyMask.Split((long)k).Code == code);
+    }
 
     /// <summary>Runs one input step; returns its problem, or null. The caller maps a throw to a problem naming the line.</summary>
     public string? Run(PlayStep step)
@@ -208,7 +220,7 @@ public sealed class PlayInput(
     }
 
     // A key press and release of the chord, flushed at once so a click after it reaches the handlers in file order.
-    static void PressChord(KeyChord chord)
+    void PressChord(KeyChord chord)
     {
         var code = OS.FindKeycodeFromString(chord.Key);
         var key = (Key)(
@@ -336,23 +348,24 @@ public sealed class PlayInput(
 
     // A chord's key name ("Shift+G") gives the key with modifier bits; the event carries the bare key and the
     // modifier flags, as a player's key press does. A chord carries its modifiers on the key's own event; it does not
-    // press the modifier key itself, so Input.IsKeyPressed(Key.Shift) stays false while Shift+G is held.
-    static void Press(Key key, bool pressed, bool echo = false)
+    // press the modifier key itself, so Input.IsKeyPressed(Key.Shift) stays false while Shift+G is held. The gate
+    // passes the event by its identity, so a real event the same flush releases is still dropped.
+    void Press(Key key, bool pressed, bool echo = false)
     {
         var (code, shift, control, alt, meta) = KeyMask.Split((long)key);
-        Input.ParseInputEvent(
-            new InputEventKey
-            {
-                Keycode = (Key)code,
-                PhysicalKeycode = (Key)code,
-                ShiftPressed = shift,
-                CtrlPressed = control,
-                AltPressed = alt,
-                MetaPressed = meta,
-                Pressed = pressed,
-                Echo = echo,
-            }
-        );
+        var e = new InputEventKey
+        {
+            Keycode = (Key)code,
+            PhysicalKeycode = (Key)code,
+            ShiftPressed = shift,
+            CtrlPressed = control,
+            AltPressed = alt,
+            MetaPressed = meta,
+            Pressed = pressed,
+            Echo = echo,
+        };
+        Gate.Created(e.GetInstanceId());
+        Input.ParseInputEvent(e);
     }
 
     string? Scroll(ScrollStep scroll)
@@ -442,6 +455,7 @@ public sealed class PlayInput(
     void Send(InputEventMouse e)
     {
         _pointer.Land(ToNumerics(e.Position));
+        Gate.Created(e.GetInstanceId());
         View.PushInput(e, true);
     }
 

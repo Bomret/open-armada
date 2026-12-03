@@ -11,9 +11,12 @@ using Microsoft.VisualStudio.TestTools.UnitTesting;
 namespace OpenArmada.Tests;
 
 // tools/play-run.sh runs in a throwaway git repository against a fake Godot set through PLAY_RUN_GODOT and a
-// fake dotnet set through PLAY_RUN_DOTNET. The fake Godot counts its calls, writes a dump, two named shots,
-// numbered frames, a WAV and log lines, and exits with FAKE_STATUS after FAKE_SLEEP seconds. The fake dotnet
-// exits with FAKE_BUILD_STATUS. Both append their name and arguments to the order file.
+// fake dotnet set through PLAY_RUN_DOTNET. The fake Godot counts its calls, keeps each call's arguments, writes a
+// dump, two named shots, numbered frames, a WAV and log lines, and exits with FAKE_STATUS after FAKE_SLEEP seconds.
+// A call with --minimized (the repro check's hidden run) exits with FAKE_HIDDEN_STATUS where set, and with
+// FAKE_HIDDEN_SHOT, FAKE_HIDDEN_FRAME, and FAKE_NEVER_HIDDEN writes another shot, one more frame, and the
+// never-hidden line. The fake dotnet exits with FAKE_BUILD_STATUS. Both append their name and arguments to the
+// order file.
 // tools/play-run.sh is a POSIX shell script.
 [TestClass]
 [OSCondition(ConditionMode.Exclude, OperatingSystems.Windows)]
@@ -32,9 +35,12 @@ public class PlayRunTests
         echo call >> "$FAKE_DIR/calls"
         echo godot >> "$FAKE_DIR/order"
         printf '%s\n' "$@" > "$FAKE_DIR/args"
+        printf '%s\n' "$@" > "$FAKE_DIR/args-$(wc -l < "$FAKE_DIR/calls" | tr -d ' ')"
         prev=
+        hidden=
         for a; do
           [ "$prev" = --write-movie ] && out=$(dirname "$a")
+          [ "$a" = --minimized ] && hidden=1
           prev=$a
         done
         sleep "${FAKE_SLEEP:-0}"
@@ -44,10 +50,20 @@ public class PlayRunTests
         echo frame > "$out/frame00000000.png"
         echo frame > "$out/frame00000001.png"
         echo wav > "$out/frame.wav"
+        mkdir -p "$out/dumps"
+        echo dump > "$out/dumps/a.txt"
         echo "WARN: a warning"
         echo "plain output"
         echo "ERROR: an error" >&2
-        exit "${FAKE_STATUS:-0}"
+        status=${FAKE_STATUS:-0}
+        if [ -n "$hidden" ]; then
+          [ "${FAKE_HIDDEN_SHOT:-}" = 1 ] && echo "other shot" > "$out/hull.png"
+          [ "${FAKE_HIDDEN_FRAME:-}" = 1 ] && echo frame > "$out/frame00000002.png"
+          [ "${FAKE_HIDDEN_NESTED:-}" = 1 ] && echo "other dump" > "$out/dumps/a.txt"
+          [ "${FAKE_NEVER_HIDDEN:-}" = 1 ] && echo "WARN sandbox: play run: the window was never hidden"
+          status=${FAKE_HIDDEN_STATUS:-$status}
+        fi
+        exit "$status"
         """;
 
     const string FakeDotnet = """
@@ -880,6 +896,229 @@ public class PlayRunTests
         call.Wait();
 
         Calls.Should().Be(2);
+    }
+
+    static readonly string[] Repro = [.. Layout, "--repro"];
+
+    string LastOutcome => LogLines.Last().Split('\t')[8];
+
+    string LastExit => LogLines.Last().Split('\t')[7];
+
+    [TestMethod]
+    public void AReproWithEqualOutputsMatches()
+    {
+        var (status, stdout, _) = Run(Repro);
+
+        status.Should().Be(0, stdout);
+        stdout.Should().Contain("repro: visible run exit 0, hidden run exit 0");
+        stdout.Should().Contain("repro: match");
+        LogLines.Should().ContainSingle();
+        (LastExit, LastOutcome).Should().Be(("exit=0", "repro-match"));
+    }
+
+    [TestMethod]
+    public void AReproMatchOfTwoFailingRunsIsNoPass()
+    {
+        var (status, stdout, _) = Run(Repro, new Dictionary<string, string?> { ["FAKE_STATUS"] = "1" });
+
+        status.Should().Be(8, stdout);
+        stdout.Should().Contain("repro: visible run exit 1, hidden run exit 1");
+        stdout.Should().Contain("repro: failing match: both runs exited 1 and their output matches");
+        stdout.Should().NotContain("repro: match");
+        (LastExit, LastOutcome).Should().Be(("exit=8", "repro-match-failing"));
+    }
+
+    [TestMethod]
+    [DataRow("FAKE_HIDDEN_SHOT", "Files play-out/demo/hull.png and play-out/.repro/demo/hidden/hull.png differ")]
+    [DataRow("FAKE_HIDDEN_FRAME", "Only in play-out/.repro/demo/hidden: frame00000002.png")]
+    [DataRow(
+        "FAKE_HIDDEN_NESTED",
+        "Files play-out/demo/dumps/a.txt and play-out/.repro/demo/hidden/dumps/a.txt differ"
+    )]
+    public void AReproWhoseOutputsDifferNamesTheFirstDifference(string fault, string difference)
+    {
+        var (status, stdout, _) = Run(Repro, new Dictionary<string, string?> { [fault] = "1" });
+
+        status.Should().Be(5, stdout);
+        stdout.Should().Contain($"repro: no match: {difference}\n");
+        (LastExit, LastOutcome).Should().Be(("exit=5", "repro-differ"));
+    }
+
+    // A diff shim first on PATH that fails as diff does on an unreadable file: a message on stderr, exit 2.
+    const string FailingDiffShim = """
+        #!/bin/sh
+        echo "diff: play-out/demo/hull.png: Permission denied" >&2
+        exit 2
+        """;
+
+    [TestMethod]
+    public void AReproWhoseComparisonFailsIsNoMatch()
+    {
+        var shims = Path.Combine(root, "shims");
+        Directory.CreateDirectory(shims);
+        File.WriteAllText(Path.Combine(shims, "diff"), FailingDiffShim);
+        File.SetUnixFileMode(
+            Path.Combine(shims, "diff"),
+            UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute
+        );
+        var env = new Dictionary<string, string?>
+        {
+            ["PATH"] = shims + ":" + Environment.GetEnvironmentVariable("PATH"),
+        };
+
+        var (status, stdout, _) = Run(Repro, env);
+
+        status.Should().Be(5, stdout);
+        stdout
+            .Should()
+            .Contain("repro: no match: diff -rq exited 2: diff: play-out/demo/hull.png: Permission denied\n");
+        (LastExit, LastOutcome).Should().Be(("exit=5", "repro-differ"));
+    }
+
+    [TestMethod]
+    public void AReproWhoseRunsExitDifferentlyNamesBothStatuses()
+    {
+        var (status, stdout, _) = Run(Repro, new Dictionary<string, string?> { ["FAKE_HIDDEN_STATUS"] = "1" });
+
+        status.Should().Be(5, stdout);
+        stdout.Should().Contain("repro: visible run exit 0, hidden run exit 1");
+        stdout.Should().Contain("repro: no match: exit status 0 and 1");
+        (LastExit, LastOutcome).Should().Be(("exit=5", "repro-differ"));
+    }
+
+    [TestMethod]
+    public void AReproWhoseHiddenRunWasNeverHiddenComparesNothing()
+    {
+        var (status, stdout, _) = Run(Repro, new Dictionary<string, string?> { ["FAKE_NEVER_HIDDEN"] = "1" });
+
+        status.Should().Be(6, stdout);
+        stdout.Should().Contain("repro: no comparison: the hidden run's window was never hidden");
+        stdout.Should().NotContain("repro: match");
+        (LastExit, LastOutcome).Should().Be(("exit=6", "repro-never-hidden"));
+    }
+
+    [TestMethod]
+    [DataRow("4", "0")]
+    [DataRow("4", "1")]
+    public void AReproWhoseHiddenRunDidNotEndComparesNothing(string hiddenStatus, string neverHidden)
+    {
+        var env = new Dictionary<string, string?>
+        {
+            ["FAKE_HIDDEN_STATUS"] = hiddenStatus,
+            ["FAKE_NEVER_HIDDEN"] = neverHidden,
+        };
+
+        var (status, stdout, _) = Run(Repro, env);
+
+        status.Should().Be(7, stdout);
+        stdout.Should().Contain($"repro: visible run exit 0, hidden run exit {hiddenStatus}");
+        stdout.Should().Contain("repro: no comparison: a run did not end with exit 0 or 1");
+        (LastExit, LastOutcome).Should().Be(("exit=7", "repro-run"));
+    }
+
+    [TestMethod]
+    public void AGodotStatusIsNeverTheReproStatus()
+    {
+        var (status, stdout, _) = Run(Repro, new Dictionary<string, string?> { ["FAKE_STATUS"] = "5" });
+
+        status.Should().Be(7, stdout);
+        stdout.Should().Contain("repro: visible run exit 5, hidden run exit 5");
+        (LastExit, LastOutcome).Should().Be(("exit=7", "repro-run"));
+    }
+
+    [TestMethod]
+    public void AReproWhoseBuildFailsRunsNoGodot()
+    {
+        var (status, stdout, _) = Run(Repro, new Dictionary<string, string?> { ["FAKE_BUILD_STATUS"] = "1" });
+
+        status.Should().Be(3, stdout);
+        stdout.Should().Contain("build output");
+        Calls.Should().Be(0);
+        (LastExit, LastOutcome).Should().Be(("exit=3", "repro-build"));
+    }
+
+    [TestMethod]
+    public void AReproWritesBothRunsApartAndLeavesTheStoredResultsAlone()
+    {
+        Run(Layout);
+        string[] Stored() =>
+            Directory.GetFiles(Out(".cache"), "*", SearchOption.AllDirectories).Order(StringComparer.Ordinal).ToArray();
+        var stored = Stored();
+        Directory.CreateDirectory(Out(".repro/demo/hidden"));
+        File.WriteAllText(Out(".repro/demo/hidden/leftover.txt"), "old");
+        File.Delete(Path.Combine(fake, "calls"));
+
+        var (status, stdout, _) = Run([.. Repro, "--fresh"]);
+
+        status.Should().Be(0, stdout);
+        File.Exists(Out("demo/end.txt")).Should().BeTrue();
+        File.Exists(Out("demo/frame00000001.png")).Should().BeTrue();
+        File.Exists(Out(".repro/demo/hidden/end.txt")).Should().BeTrue();
+        File.Exists(Out(".repro/demo/hidden/leftover.txt")).Should().BeFalse();
+        Stored().Should().Equal(stored);
+        Calls.Should().Be(2);
+        var visible = File.ReadAllLines(Path.Combine(fake, "args-1"));
+        var hidden = File.ReadAllLines(Path.Combine(fake, "args-2"));
+        visible.Should().Contain("play-out/demo/frame.png").And.NotContain("--minimized");
+        hidden
+            .Should()
+            .Equal(
+                visible
+                    .Select(a => a == "play-out/demo/frame.png" ? "play-out/.repro/demo/hidden/frame.png" : a)
+                    .Append("--minimized")
+            );
+    }
+
+    [TestMethod]
+    public void ACallStartedDuringAReproWaitsForTheWholeCheckThenRuns()
+    {
+        var repro = Task.Run(() => Run(Repro, new Dictionary<string, string?> { ["FAKE_SLEEP"] = "1" }));
+        Thread.Sleep(500);
+        var call = Task.Run(() => Run([.. Layout, "--fresh"]));
+
+        repro.Result.Status.Should().Be(0, repro.Result.Stdout);
+        call.Result.Status.Should().Be(0);
+        call.Result.Stderr.Should().Contain("waiting on play-out/.lock-demo");
+        Calls.Should().Be(3);
+        LogLines.Select(l => l.Split('\t')[8]).Should().Equal("repro-match", "run");
+        Directory.Exists(Out(".lock-demo")).Should().BeFalse();
+    }
+
+    [TestMethod]
+    public void ARepeatedReproIsABadArgument() => AssertUsageError(Run([.. Repro, "--repro"]), "repeated --repro");
+
+    [TestMethod]
+    [DataRow(".cache")]
+    [DataRow(".repro")]
+    [DataRow(".x")]
+    public void AStemStartingWithADotIsABadArgument(string stem)
+    {
+        Write($"play/{stem}.play", "wait 1");
+        Run(Layout);
+        File.Delete(Path.Combine(fake, "calls"));
+        string[] Cache() =>
+            Directory.GetFiles(Out(".cache"), "*", SearchOption.AllDirectories).Order(StringComparer.Ordinal).ToArray();
+        var cache = Cache();
+        var lines = LogLines.Length;
+
+        foreach (
+            var args in new[]
+            {
+                new[] { stem, "--layout", "layouts/demo.jsonc", "--fps", "10" },
+                [stem, "--layout", "layouts/demo.jsonc", "--fps", "10", "--repro"],
+            }
+        )
+        {
+            var (status, _, stderr) = Run(args);
+
+            status.Should().Be(2, stem);
+            stderr.Should().Contain($"bad stem: {stem}");
+        }
+
+        Calls.Should().Be(0);
+        Cache().Should().Equal(cache);
+        LogLines.Length.Should().Be(lines);
+        Directory.Exists(Out(".repro")).Should().BeFalse();
     }
 
     [TestMethod]

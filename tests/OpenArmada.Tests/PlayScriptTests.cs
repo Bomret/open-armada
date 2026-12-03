@@ -253,6 +253,9 @@ public class PlayScriptTests
     [DataRow("shot", "a:b")]
     [DataRow("shot", ":")]
     [DataRow("dump", "NUL")]
+    [DataRow("history", "..")]
+    [DataRow("history", "a/b")]
+    [DataRow("history", "nul.x")]
     [DataRow("shot", "con")]
     [DataRow("dump", "com1.x")]
     [DataRow("shot", "Aux.txt")]
@@ -264,7 +267,10 @@ public class PlayScriptTests
     [DataRow("dump", "Com³")]
     [DataRow("dump", "CONIN$")]
     [DataRow("shot", "conout$.x")]
-    public void ADumpOrShotNameThatIsNoPlainFileNameIsOneProblemAndTheNextLineStillParses(string step, string name)
+    public void ADumpHistoryOrShotNameThatIsNoPlainFileNameIsOneProblemAndTheNextLineStillParses(
+        string step,
+        string name
+    )
     {
         var script = PlayScript.Parse($"{step} {name}\nwait 1\n", "play/x.play");
 

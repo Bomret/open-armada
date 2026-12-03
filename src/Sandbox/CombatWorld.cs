@@ -141,6 +141,12 @@ public sealed class CombatWorld
     // The events of orders given between two Step calls; the next Step returns them first.
     readonly List<CombatEvent> _queued = new();
     readonly DebrisField _debris;
+
+    // The history of the run, the debris pieces each unit's end made (a recorded field), and the cause of the change that
+    // doomed each dying unit, which its removal records too. Rules only write the history through its Record method.
+    readonly UnitHistory _history;
+    readonly Dictionary<UnitCombatState, int> _debrisMade = new(ReferenceEqualityComparer.Instance);
+    readonly Dictionary<UnitCombatState, Cause> _doomedBy = new(ReferenceEqualityComparer.Instance);
     readonly Dictionary<PlacedObject, Sod?> _models = new(ReferenceEqualityComparer.Instance);
 
     // The units' avoidance values and the avoidance of each ship, once OBSTACLE_AVOIDANCE is on (Avoidance).
@@ -289,7 +295,28 @@ public sealed class CombatWorld
             counts[stem] = counts.GetValueOrDefault(stem) + 1;
             state.Tag = $"{stem}-{counts[stem]}";
         }
+
+        _history = new UnitHistory(
+            u =>
+                RecordedFields.Of(
+                    u,
+                    _poses.Pose(u.Unit),
+                    _models.GetValueOrDefault(u.Unit),
+                    _debrisMade.TryGetValue(u, out var made) ? made : null
+                ),
+            () => _ticks
+        );
+        foreach (var state in _units.Values)
+        {
+            _history.Enter(state);
+        }
     }
+
+    /// <summary>
+    /// The unit history of the run: every change the combat rules made, each unit's history opening with its entry at
+    /// tick 0 (ADR 0013). Only the play state reads it.
+    /// </summary>
+    public UnitHistory History => _history;
 
     /// <summary>
     /// The cap of each team's crew pool: <c>cfgMaxCrew</c> of RTS_CFG.h (team record +0x24, set by 0x448c60 from the
@@ -1062,10 +1089,12 @@ public sealed class CombatWorld
     // (0x44da40). A fault in one unit's test is reported once per unit and exception type and the run goes on.
     void SwallowUnits()
     {
-        foreach (var hole in BlackHoles)
+        for (var n = 0; n < BlackHoles.Count; n++)
         {
+            var hole = BlackHoles[n];
             if (hole.EventRadius == 0) // the game skips the horizon of such a hole (0x44da40)
                 continue;
+            var cause = new Cause(CauseRoot.BlackHole, Actor: $"black-hole:{n + 1}");
             var reach = hole.EventRadius * hole.EventRadius;
             foreach (var u in _units.Values)
             {
@@ -1077,9 +1106,13 @@ public sealed class CombatWorld
                     var (dx, dz) = (at.X - hole.Center.X, at.Z - hole.Center.Z);
                     if (dx * dx + dz * dz > reach)
                         continue;
-                    u.Dying = true;
-                    u.DyingRemaining = 0;
-                    u.Swallowed = true;
+                    _history.Record(ChangeKind.Swallow, cause, u, () =>
+                    {
+                        u.Dying = true;
+                        u.DyingRemaining = 0;
+                        u.Swallowed = true;
+                        _doomedBy[u] = cause;
+                    });
                 }
                 catch (Exception e)
                 {
@@ -1551,23 +1584,29 @@ public sealed class CombatWorld
         u.DyingRemaining -= Tick;
         if (u.DyingRemaining > Epsilon)
             return;
-        u.Dying = false; // the phase is over: the unit is destroyed
-        u.Destroyed = true;
-        _units.Remove(u.Unit);
-        StopTransport(u, events);
-        Shatter(u);
+        _history.Record(ChangeKind.Removal, _doomedBy.GetValueOrDefault(u), u, () =>
+        {
+            u.Dying = false; // the phase is over: the unit is destroyed
+            u.Destroyed = true;
+            _units.Remove(u.Unit);
+            StopTransport(u, events);
+            Shatter(u);
+        });
+        _doomedBy.Remove(u);
         events.Add(
             new UnitDestroyed { Unit = u.Unit, Cause = u.Swallowed ? DestroyCause.BlackHole : DestroyCause.Fireball }
         );
     }
 
     // The unit ends in pieces: its model's showing faces become debris pieces at the unit's pose (0x58cef0). Whatever ends
-    // a unit calls this, with the unit already removed from the world. A unit without a model leaves none.
+    // a unit calls this, with the unit already removed from the world. A unit without a model leaves none. The pieces made
+    // are the unit's recorded debris field, which has no value until the unit ends.
     void Shatter(UnitCombatState u)
     {
+        _debrisMade[u] = 0;
         if (_models.GetValueOrDefault(u.Unit) is { } model)
         {
-            _debris.Shatter(u.Unit, model, u, _poses.Pose(u.Unit), _random);
+            _debrisMade[u] = _debris.Shatter(u.Unit, model, u, _poses.Pose(u.Unit), _random);
         }
     }
 
@@ -1969,7 +2008,14 @@ public sealed class CombatWorld
             from,
             toward == Vector3.Zero ? Vector3.UnitZ : Vector3.Normalize(toward),
             hardpoint
-        );
+        )
+        {
+            // an attack order's own target is the order's cause; any other target is the unit's pick
+            Cause =
+                shooter.Order == target
+                    ? new Cause(CauseRoot.Attack, shooter.Tag, shooter.Tag)
+                    : new Cause(CauseRoot.Pick, Actor: shooter.Tag),
+        };
         if (hits)
         {
             _shots.Add(shot);
@@ -2145,7 +2191,11 @@ public sealed class CombatWorld
     // The shot lands: its damage and hit location are rolled and applied to the target.
     // A projectile that entered the shield brings its contact, which raises the shield hit effect after the damage
     // (0x4ec288, 0x4ed45e); the gate read the shields before the damage.
-    void Land(Shot shot, List<CombatEvent> events, (Vector3 Direction, Vector3 Contact)? shieldHit)
+    // The history records it as one application: one hit on the target, under the shot's own cause.
+    void Land(Shot shot, List<CombatEvent> events, (Vector3 Direction, Vector3 Contact)? shieldHit) =>
+        _history.Record(ChangeKind.Hit, shot.Cause, shot.Target, () => Hit(shot, events, shieldHit));
+
+    void Hit(Shot shot, List<CombatEvent> events, (Vector3 Direction, Vector3 Contact)? shieldHit)
     {
         var target = shot.Target;
         var damage = CombatRules.Damage(shot.Weapon.Ordnance, target.DefinitionName, _random());
@@ -2167,6 +2217,7 @@ public sealed class CombatWorld
         if (!hit.Destroyed)
             return;
         // the unit is dying now (CombatRules.Apply); shots in flight at it still land (0x4ee620) and cut its time
+        _doomedBy.TryAdd(target, shot.Cause); // the hit that doomed it stays the cause of its removal
         target.Order = null;
         target.Target = null;
     }

@@ -8,13 +8,14 @@ using static OpenArmada.Tests.CombatFixtures;
 
 namespace OpenArmada.Tests;
 
-// INV-0008: one play script over one sandbox plan writes identical state dumps on every run. The plan is built in
+// INV-0008: one play script over one sandbox plan writes identical state dumps and unit histories on every run. The plan is built in
 // code (INV-0001): two fighters whose weapons roll a hit chance and a damage variance, so the dumps depend on the
 // combat random source. The run steps the combat world at the fixed tick before each Advance, as the viewer does.
 [TestClass]
 public class PlayRunDeterminismTests
 {
-    const string Script = "dump first\nfast-forward until b shields < 60 max 20\ndump middle\nwait 1\ndump last";
+    const string Script =
+        "dump first\nfast-forward until b shields < 60 max 20\ndump middle\nwait 1\ndump last\nhistory fight";
 
     // Runs the script over a fresh world of the plan, with the combat random source `random`, writing the dumps to
     // `folder`.
@@ -36,7 +37,12 @@ public class PlayRunDeterminismTests
         var world = new CombatWorld(poses, [Unit(a), Unit(b)], 1, random, (_, _, pose) => pose.Position);
         world.Attack(a, b);
         world.Attack(b, a);
-        var play = new PlayState(new UnitNames([a, b]), poses.Pose, [world.State(a)!, world.State(b)!]);
+        var play = new PlayState(
+            new UnitNames([a, b]),
+            poses.Pose,
+            [world.State(a)!, world.State(b)!],
+            history: world.History
+        );
         var run = new PlayRun(PlayScript.Parse(Script, "determinism.play"), play, folder, skip: seconds =>
         {
             world.Step(seconds);
@@ -56,7 +62,7 @@ public class PlayRunDeterminismTests
     // The folder's dumps in file-name order: first, last, middle.
     static string[] Dumps(string folder)
     {
-        var files = Directory.GetFiles(folder).Order().ToArray();
+        var files = Directory.GetFiles(folder).Where(f => !f.EndsWith(".history.txt")).Order().ToArray();
         files
             .Select(Path.GetFileName)
             .ToArray()
@@ -84,6 +90,9 @@ public class PlayRunDeterminismTests
             var two = Once("two");
 
             two.Should().Equal(one, "the two runs write the same dumps");
+            var history = (string run) => File.ReadAllText(Path.Combine(root, run, "fight.history.txt"));
+            history("two").Should().Be(history("one"), "the two runs write the same unit history");
+            history("one").Should().Contain(" hit cause=attack(a-1) actor=a-1 ", "the fight is in the history");
             one[1].Should().NotBe(one[0], "the fight changes the state between the first and the last dump");
         }
         finally

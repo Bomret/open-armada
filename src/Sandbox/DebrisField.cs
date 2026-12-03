@@ -30,7 +30,8 @@ sealed class DebrisField(DebrisLimits limits)
     /// away per piece. A mesh shows unless it lies under the model's <c>damage</c> group at a node
     /// <see cref="DamageNodes.ShowingNodes"/> does not show, or under a LOD control node at a level other than the one
     /// <see cref="Sod.ShownLodLevel"/> shows (inferred: inactive LOD levels are hidden). The meshes are walked from the
-    /// model's root, a mesh before its children. A cap, a density, or a lifetime of 0 or less leaves no pieces.
+    /// model's root, a mesh before its children. A cap, a density, or a lifetime of 0 or less leaves no pieces. Returns the
+    /// number of pieces made, those the cap then dropped included.
     /// </summary>
     /// <remarks>
     /// stand-in: the game's node flags (bit 0 skips a node's own mesh, bit 1 its children) are taken to be the hidden
@@ -41,10 +42,11 @@ sealed class DebrisField(DebrisLimits limits)
     /// acceptance bounds the live count by the cap, so a shatter leaves the newest pieces within the cap, oldest removed
     /// first, as a removal before each spawn that would pass it would (removed in batches, not one per spawn).
     /// </remarks>
-    public void Shatter(PlacedObject unit, Sod model, UnitCombatState state, ShipPose pose, Func<double> random)
+    public int Shatter(PlacedObject unit, Sod model, UnitCombatState state, ShipPose pose, Func<double> random)
     {
         if (!limits.AllowsDebris)
-            return;
+            return 0;
+        var made = 0;
         var showing = DamageNodes.ShowingNodes(model, state).ToHashSet();
         var damage = model.Nodes.FirstOrDefault(n => n.Name.Equals("damage", StringComparison.OrdinalIgnoreCase));
         var hidden =
@@ -115,6 +117,7 @@ sealed class DebrisField(DebrisLimits limits)
                             Vector3 Mirror(Vector3 v) => new(v.X, v.Y, -v.Z);
                             var centroidAt = Mirror(centroid);
                             var (life, velocity, tumble) = Draws(random);
+                            made++;
                             _pieces.Add(
                                 new DebrisPiece
                                 {
@@ -144,6 +147,8 @@ sealed class DebrisField(DebrisLimits limits)
         {
             DropOldest();
         }
+
+        return made;
     }
 
     // Removes the oldest pieces over the cap.

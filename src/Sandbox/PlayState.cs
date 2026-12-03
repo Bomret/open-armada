@@ -22,13 +22,15 @@ public sealed class PlayState
     readonly Func<PlacedObject, Sod?> _model;
     readonly Func<int> _debris;
     readonly Func<IReadOnlyDictionary<int, CrewPool>> _pools;
+    readonly UnitHistory? _history;
     readonly Dictionary<PlacedObject, UnitCombatState> _states = new(ReferenceEqualityComparer.Instance);
 
     /// <summary>
     /// <c>names</c> holds the addressable units; <c>pose</c> reads a unit's current pose; <c>states</c> are the
     /// combat states of the units in the combat world at the start of the run; <c>model</c> reads a unit's model
     /// for the damage nodes of its dump line (null: no unit has one); <c>pools</c> reads each team's crew pool for the
-    /// dump's pool lines and <c>expect pool</c> (null: no pools).
+    /// dump's pool lines and <c>expect pool</c> (null: no pools); <c>history</c> is the run's unit history for the history
+    /// file and <c>expect changes</c> (null: no history).
     /// </summary>
     public PlayState(
         UnitNames names,
@@ -36,9 +38,11 @@ public sealed class PlayState
         IEnumerable<UnitCombatState> states,
         Func<PlacedObject, Sod?>? model = null,
         Func<int>? debris = null,
-        Func<IReadOnlyDictionary<int, CrewPool>>? pools = null
+        Func<IReadOnlyDictionary<int, CrewPool>>? pools = null,
+        UnitHistory? history = null
     )
     {
+        _history = history;
         _pools = pools ?? (() => new Dictionary<int, CrewPool>());
         _debris = debris ?? (() => 0);
         _names = names;
@@ -133,7 +137,7 @@ public sealed class PlayState
     /// <summary>
     /// Checks one <c>expect</c> step. Returns null when it holds, else the problem without script or line:
     /// an unresolvable unit, a unit without combat state, a unit that was destroyed and removed (only
-    /// <c>destroyed</c> and <c>dying</c> can be asked of it), a system the unit lacks, or the expected and the actual value.
+    /// <c>destroyed</c>, <c>dying</c>, and <c>changes</c> can be asked of it), a system the unit lacks, or the expected and the actual value.
     /// </summary>
     public string? Expect(ExpectStep step) => Check(step).Problem;
 
@@ -149,12 +153,24 @@ public sealed class PlayState
             return (false, problem);
         if (!_states.TryGetValue(unit, out var state))
             return (false, $"unit '{step.Unit}' has no combat state");
-        if (state.Destroyed && step.Field is not ("destroyed" or "dying"))
+        var changes = step.Field == "changes" || step.Field.StartsWith("changes:", StringComparison.Ordinal);
+        if (state.Destroyed && step.Field is not ("destroyed" or "dying") && !changes)
             return (false, $"unit '{step.Unit}' was destroyed and removed");
         string actual;
         bool holds;
         switch (step.Field)
         {
+            case var _ when changes:
+                if (_history == null)
+                    return (false, "the run keeps no unit history");
+                var count = _history.Count(
+                    state.Tag,
+                    step.Field.Length > "changes".Length ? UnitHistory.KindNamed(step.Field["changes:".Length..]) : null
+                );
+                actual = count.ToString(CultureInfo.InvariantCulture);
+                holds = Compare(count, step.Op, step.Number!.Value); // the parser accepts only a number here
+
+                break;
             case "destroyed":
                 actual = Flag(state.Destroyed);
                 holds = actual == step.Value;
@@ -228,6 +244,11 @@ public sealed class PlayState
                 : $"expectation failed: {step.Unit} {step.Field}: expected {step.Op} {step.Value}, actual {actual}"
         );
     }
+
+    /// <summary>
+    /// The history file's text: the run's unit history so far (<see cref="UnitHistory.Text"/>); empty without a history.
+    /// </summary>
+    public string HistoryText() => _history?.Text() ?? "";
 
     /// <summary>
     /// Writes <c>text</c> to <c>&lt;folder&gt;/&lt;name&gt;.txt</c>, creating the folder when it is missing and

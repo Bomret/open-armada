@@ -56,9 +56,10 @@ changes the sandbox, a play script, or a layout. A new play script gets its row 
 ## Sandbox Definition-of-Done lines
 
 Verify a Definition-of-Done line about what a player sees or hears in the map sandbox with a play
-run, and judge the result yourself. Do not ask the operator to play. Write a play script in `play/`
-that sets up the situation and takes named screenshots, then run it on a layout under Movie Maker
-through the play-run wrapper, from the repository root:
+run, and judge the result yourself. Do not ask the operator to play. Real input never reaches a play
+run: only the script's steps act, so a mouse, keyboard, or joypad in use beside a run changes none of
+its output. Write a play script in `play/` that sets up the situation and takes named screenshots, then
+run it on a layout under Movie Maker through the play-run wrapper, from the repository root:
 
 ```sh
 sh tools/play-run.sh <stem> --layout layouts/<layout>.jsonc --fps <fps>

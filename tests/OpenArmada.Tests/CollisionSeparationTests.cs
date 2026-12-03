@@ -96,7 +96,7 @@ public class CollisionSeparationTests
                     ),
             };
         });
-        var world = new CombatWorld(poses, units, 1, () => 0, (_, _, pose) => pose.Position)
+        var world = new CombatWorld(poses, units, 1, () => 0, (_, _, pose) => pose.Position, recordHistory: true)
         {
             MaxPreventionRotation = maxPrevention,
         };
@@ -592,8 +592,8 @@ public class CollisionSeparationTests
         var (beforeA, beforeB) = (rig.At("a"), rig.At("b"));
         rig.Tick();
 
-        var a = rig.World.History.ChangesOf("s-1").Single(c => c.Kind == ChangeKind.Separation);
-        var b = rig.World.History.ChangesOf("s-2").Single(c => c.Kind == ChangeKind.Separation);
+        var a = rig.World.History!.ChangesOf("s-1").Single(c => c.Kind == ChangeKind.Separation);
+        var b = rig.World.History!.ChangesOf("s-2").Single(c => c.Kind == ChangeKind.Separation);
         static Vector3 Parse(string s)
         {
             var n = s.Split(',').Select(x => float.Parse(x, CultureInfo.InvariantCulture)).ToArray();
@@ -611,5 +611,21 @@ public class CollisionSeparationTests
         a.Cause.Should().Be(new Cause(CauseRoot.Separation, Actor: "s-2"));
         b.Cause.Should().Be(new Cause(CauseRoot.Separation, Actor: "s-1"));
         a.Fields.Select(f => f.Field).Should().Contain(["pos", "yaw"]);
+    }
+
+    [TestMethod]
+    public void ASeparationWithACollisionTurnRecordsTheSameHistoryNarrowedAsWithEveryFieldCompared()
+    {
+        UnitHistoryRuleTests.SameBothWays(
+            () => Build(SideBySide(false, aSpeed: 5, bSpeed: 5, bHeading: MathF.PI)).World,
+            world =>
+            {
+                for (var i = 0; i < 10; i++)
+                {
+                    world.Step(CombatWorld.Tick);
+                }
+            },
+            ChangeKind.Separation
+        );
     }
 }

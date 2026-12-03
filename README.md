@@ -158,7 +158,7 @@ Each unit line of a state dump that has combat state (not `state=none`) ends wit
 
 The combat random source is seeded with a fixed number and the asteroids animate on frame time, so two runs of one map or layout and one script at one frame rate write byte-identical dumps (INV-0008). Runs at different frame rates can differ: a step takes effect at a frame and the asteroids animate on frame time. The combat itself runs fixed ticks of 0.02 s and carries the rest of a frame to the next, so the outcome of each tick does not depend on the frame rate (`FrameRateTests`).
 
-The unit history is the record of every change the combat rules and the player's orders made to the units of the run (`docs/adr/0013-*`). The `history` step writes one line per change, the units in the order they entered and each unit's changes in the order they happened:
+The unit history is the record of every change the combat rules and the player's orders made to the units of the play run (`docs/adr/0013-*`). A sandbox run opened with `--map` or `--layout` and no `--play` script (free play) keeps none (`docs/adr/0015-*`). The `history` step writes one line per change, the units in the order they entered and each unit's changes in the order they happened:
 
 ```text
 tick=<n> unit=<tag> <what> cause=<root>[(<ordered>)] actor=<actor> <field>=<old>-><new> ...

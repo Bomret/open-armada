@@ -59,7 +59,8 @@ public class TransportTests
             }),
             1,
             () => 0,
-            (_, _, pose) => pose.Position
+            (_, _, pose) => pose.Position,
+            recordHistory: true
         )
         {
             Transporter = values ?? TransporterValues.Stock,
@@ -876,9 +877,9 @@ public class TransportTests
         Run(world, 8);
         var cause = new Cause(CauseRoot.Transport, "s-1", "s-1");
 
-        var sent = world.History.ChangesOf("s-1").Where(c => c.Kind == ChangeKind.Transport).ToList();
-        var fights = world.History.ChangesOf("t-1").Where(c => c.Kind == ChangeKind.Boarding).ToList();
-        var captures = world.History.ChangesOf("t-1").Where(c => c.Kind == ChangeKind.Capture).ToList();
+        var sent = world.History!.ChangesOf("s-1").Where(c => c.Kind == ChangeKind.Transport).ToList();
+        var fights = world.History!.ChangesOf("t-1").Where(c => c.Kind == ChangeKind.Boarding).ToList();
+        var captures = world.History!.ChangesOf("t-1").Where(c => c.Kind == ChangeKind.Capture).ToList();
 
         sent.Should().NotBeEmpty();
         sent.Select(c => c.Cause).Should().OnlyContain(c => c == cause);
@@ -907,7 +908,7 @@ public class TransportTests
         Run(world, 1.5);
 
         world
-            .History.ChangesOf("t-1")
+            .History!.ChangesOf("t-1")
             .Where(c => c.Kind == ChangeKind.Boarding)
             .Should()
             .ContainSingle()
@@ -927,7 +928,7 @@ public class TransportTests
         Run(world, 1.02);
 
         world
-            .History.ChangesOf("t-1")
+            .History!.ChangesOf("t-1")
             .Single(c => c.Kind == ChangeKind.Capture)
             .Fields.Should()
             .Contain(new FieldChange("race", "klingon", "borg"));

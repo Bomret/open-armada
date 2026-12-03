@@ -1,6 +1,7 @@
 # 13. The unit history records what each combat rule changed
 
 **Status:** Accepted
+**Amended by:** ADR 0015
 
 Play scripts need to follow a unit over a run and see why it changed, and the economy milestones build on that. The
 engine keeps one unit history per run, after

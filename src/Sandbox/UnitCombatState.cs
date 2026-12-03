@@ -234,10 +234,19 @@ public sealed class UnitCombatState(
     /// Whether the unit has no thrust and no order moves it: derelict, with its engines destroyed, or dying. The one
     /// place that decides it.
     /// </summary>
-    public bool Immobile => Derelict || SystemDestroyed(SystemNames.Engines) || Dying;
+    public bool Immobile => ImmobileWhen(Derelict, SystemDestroyed(SystemNames.Engines));
+
+    /// <summary>
+    /// <see cref="Immobile"/> for a derelict flag and an engines state that may be earlier ones of the unit's (the unit
+    /// history reads the value a change started from).
+    /// </summary>
+    internal bool ImmobileWhen(bool derelict, bool enginesDestroyed) => derelict || enginesDestroyed || Dying;
 
     /// <summary>Whether the unit coasts (ADR 0008): a unit that moves at all and has no thrust.</summary>
-    public bool Coasting => Mobile && Immobile;
+    public bool Coasting => CoastingWhen(Immobile);
+
+    /// <summary><see cref="Coasting"/> for an <see cref="Immobile"/> value that may be an earlier one.</summary>
+    internal bool CoastingWhen(bool immobile) => Mobile && immobile;
 
     /// <summary>
     /// Whether the unit shows the shield-down overlay: its shield generator is destroyed and it is not derelict
@@ -245,7 +254,10 @@ public sealed class UnitCombatState(
     /// created again 0x466f07 when the crew recovers while the generator is still offline). One flag, so a unit never
     /// has more than one overlay.
     /// </summary>
-    public bool ShieldDownOverlay => !Derelict && SystemDestroyed(SystemNames.ShieldGenerator);
+    public bool ShieldDownOverlay => ShieldDownWhen(Derelict, SystemDestroyed(SystemNames.ShieldGenerator));
+
+    /// <summary><see cref="ShieldDownOverlay"/> for a derelict flag and a generator state that may be earlier ones.</summary>
+    internal static bool ShieldDownWhen(bool derelict, bool generatorDestroyed) => !derelict && generatorDestroyed;
 
     /// <summary>
     /// The unit's flight, which the combat world steps on its ticks and takes its orders into; null for a unit

@@ -72,16 +72,41 @@ public enum ChangeKind
 }
 
 /// <summary>
-/// Which of a unit's recorded fields an application is compared on: every field, or only the ones a unit's own control
-/// rules write (<c>order</c>, <c>target</c>, <c>move</c>), which spares the per-tick think and flight the full snapshot.
+/// Which of a unit's recorded fields an application is compared on: every field, or only the ones its rule can write,
+/// which spares the per-tick rules the full snapshot (INV-0019). A scope that can change a derived field (the stored
+/// fields it depends on change) also reads <see cref="Derived"/>, but only once one of its own fields changed.
 /// </summary>
 internal enum RecordScope
 {
     /// <summary>Every recorded field.</summary>
     All,
 
-    /// <summary>The attack order, the target, and the move order.</summary>
+    /// <summary>The attack order, the target, and the move order: the unit's think, order end, and flight.</summary>
     Controls,
+
+    /// <summary>The shields and the special energy: the regain.</summary>
+    Regain,
+
+    /// <summary>The shields, the crew, and <c>derelict</c>, and the derived fields: life-support loss and its crew check.</summary>
+    Sustain,
+
+    /// <summary>Each system's hit points and <c>.destroyed</c>, and the derived fields: the repair.</summary>
+    Repair,
+
+    /// <summary>The velocity: a black hole's pull.</summary>
+    Pull,
+
+    /// <summary>
+    /// The position, the velocity, the orientation, and the move order: the push route of a push-out or a separation, a
+    /// separation's collision turn, and the move a push ends.
+    /// </summary>
+    Push,
+
+    /// <summary>
+    /// The fields derived from others: <c>immobile</c>, <c>coasting</c>, <c>shieldDown</c>, and <c>damage</c>. No
+    /// application is compared on it alone.
+    /// </summary>
+    Derived,
 }
 
 /// <summary>
@@ -187,17 +212,33 @@ public sealed record Change(long Tick, string Unit, ChangeKind Kind, Cause Cause
 /// </summary>
 public sealed class UnitHistory
 {
-    readonly Func<UnitCombatState, RecordScope, IReadOnlyList<(string Field, string Value)>> _snapshot;
+    readonly Func<
+        UnitCombatState,
+        RecordScope,
+        IReadOnlyList<(string Field, string Value)>?,
+        IReadOnlyList<(string Field, string Value)>
+    > _snapshot;
     readonly Func<long> _tick;
     readonly List<string> _order = [];
     readonly Dictionary<string, List<Change>> _changes = [];
+
+    // Per unit: the number of its changes after its entry, one slot per kind, and the total in the last slot.
+    readonly Dictionary<string, int[]> _counts = [];
+    static readonly int Total = Enum.GetValues<ChangeKind>().Length;
     readonly HashSet<(string Unit, Type Fault)> _faults = [];
 
     /// <summary>
-    /// <c>snapshot</c> reads the recorded fields of a unit in a fixed order; <c>tick</c> reads the world tick.
+    /// <c>snapshot</c> reads the recorded fields of a unit in a fixed order, those of the scope it is given; for
+    /// <see cref="RecordScope.Derived"/> it may be given the fields an earlier snapshot of the unit read, and reads the
+    /// derived fields as they were with those (null: as they are). <c>tick</c> reads the world tick.
     /// </summary>
     internal UnitHistory(
-        Func<UnitCombatState, RecordScope, IReadOnlyList<(string Field, string Value)>> snapshot,
+        Func<
+            UnitCombatState,
+            RecordScope,
+            IReadOnlyList<(string Field, string Value)>?,
+            IReadOnlyList<(string Field, string Value)>
+        > snapshot,
         Func<long> tick
     )
     {
@@ -247,6 +288,7 @@ public sealed class UnitHistory
                 fields.Select(f => new FieldChange(f.Field, "", f.Value)).ToList()
             ),
         ];
+        _counts[unit.Tag] = new int[Total + 1];
     }
 
     /// <summary>Runs <c>application</c> on one unit and records its change; see the overload for several units.</summary>
@@ -265,7 +307,10 @@ public sealed class UnitHistory
     /// application that changes none records nothing. An application that throws is recorded for what it wrote before
     /// it threw, and the exception goes on. A snapshot that cannot be read records nothing for that unit and is logged once
     /// per unit and exception type.
-    /// <c>scope</c> limits the fields compared to those the application can write; <c>nextTick</c> stamps the change
+    /// <c>scope</c> limits the fields compared to those the application can write. Under
+    /// <see cref="RecordScope.Sustain"/> and <see cref="RecordScope.Repair"/>, a unit whose compared fields changed also
+    /// has its derived fields compared, their values before read with the scope's fields as its first snapshot held
+    /// them (INV-0019). <c>nextTick</c> stamps the change
     /// with the tick after the world's current one, for an order given between steps, which takes effect in the next
     /// tick before that tick's rules run.
     /// </summary>
@@ -302,9 +347,37 @@ public sealed class UnitHistory
                         }
                     }
 
+                    if (fields.Count > 0 && scope is RecordScope.Sustain or RecordScope.Repair)
+                    {
+                        // a derived field changes only with the fields it derives from, so it is read only now, as it
+                        // was with the fields before the application and as it is
+                        if (
+                            Take(units[i], RecordScope.Derived, was) is not { } then
+                            || Take(units[i], RecordScope.Derived) is not { } derived
+                        )
+                            continue;
+                        for (var f = 0; f < derived.Count; f++)
+                        {
+                            if (then[f].Value != derived[f].Value)
+                            {
+                                fields.Add(new FieldChange(derived[f].Field, then[f].Value, derived[f].Value));
+                            }
+                        }
+
+                        // the entry change lists every recorded field, in the order every change lists its fields in
+                        var places = list[0].Fields.Select(f => f.Field).ToList();
+                        fields.Sort((a, b) => places.IndexOf(a.Field).CompareTo(places.IndexOf(b.Field)));
+                    }
+
                     if (fields.Count > 0)
                     {
                         list.Add(new Change(_tick() + (nextTick ? 1 : 0), units[i].Tag, kind, cause, fields));
+                        if (kind != ChangeKind.Enter) // the entry is never counted
+                        {
+                            var counts = _counts[units[i].Tag];
+                            counts[(int)kind]++;
+                            counts[Total]++;
+                        }
                     }
                 }
             }
@@ -312,11 +385,15 @@ public sealed class UnitHistory
     }
 
     // The unit's recorded fields, or null when they cannot be read.
-    IReadOnlyList<(string Field, string Value)>? Take(UnitCombatState unit, RecordScope scope)
+    IReadOnlyList<(string Field, string Value)>? Take(
+        UnitCombatState unit,
+        RecordScope scope,
+        IReadOnlyList<(string Field, string Value)>? was = null
+    )
     {
         try
         {
-            return _snapshot(unit, scope);
+            return _snapshot(unit, scope, was);
         }
         catch (Exception e) // one unit's unreadable snapshot never stops the history of the others (INV-0002, INV-0007)
         {
@@ -333,9 +410,12 @@ public sealed class UnitHistory
     /// <summary>The changes of the unit with the tag, entry first; none for an unknown tag.</summary>
     public IReadOnlyList<Change> ChangesOf(string tag) => _changes.GetValueOrDefault(tag) ?? [];
 
-    /// <summary>The number of the unit's changes after its entry, of one kind or of every kind.</summary>
+    /// <summary>
+    /// The number of the unit's changes after its entry, of one kind or of every kind; 0 for an unknown tag and for the
+    /// entry kind. It reads counts kept as changes are recorded, so its cost does not grow with the unit's changes.
+    /// </summary>
     public int Count(string tag, ChangeKind? kind = null) =>
-        ChangesOf(tag).Count(c => c.Kind != ChangeKind.Enter && (kind == null || c.Kind == kind));
+        _counts.TryGetValue(tag, out var counts) ? counts[kind is { } k ? (int)k : Total] : 0;
 
     /// <summary>
     /// The history file's text: the units in the order they entered, each unit's changes in the order they happened, one

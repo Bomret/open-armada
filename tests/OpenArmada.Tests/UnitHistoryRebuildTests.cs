@@ -31,7 +31,7 @@ public class UnitHistoryRebuildTests
     );
 
     // The model's damage group: the crew chain and the system nodes, so the dump's damage field shows nodes.
-    static readonly Sod DamageModel = new()
+    internal static readonly Sod DamageModel = new()
     {
         Version = 1.8f,
         Nodes =
@@ -227,7 +227,8 @@ public class UnitHistoryRebuildTests
             }),
             1,
             new Random(7).NextDouble,
-            (_, _, pose) => pose.Position
+            (_, _, pose) => pose.Position,
+            recordHistory: true
         )
         {
             BlackHoles =
@@ -392,7 +393,7 @@ public class UnitHistoryRebuildTests
                 var name = line.Split(' ')[0];
                 var tag = fight.NameOfTag.Single(t => t.Value == name).Key;
                 var written = Written(line);
-                var expected = Expected(Rebuilt(fight.World.History, tag), fight.NameOfTag);
+                var expected = Expected(Rebuilt(fight.World.History!, tag), fight.NameOfTag);
                 foreach (var key in written.Keys.Union(expected.Keys).Order())
                 {
                     compared++;
@@ -421,7 +422,7 @@ public class UnitHistoryRebuildTests
         }
 
         var same = fight
-            .NameOfTag.Keys.SelectMany(tag => fight.World.History.ChangesOf(tag))
+            .NameOfTag.Keys.SelectMany(tag => fight.World.History!.ChangesOf(tag))
             .SelectMany(c => c.Fields.Select(f => (Change: c, Field: f)))
             .Where(p => p.Change.Kind != ChangeKind.Enter && p.Field.Old == p.Field.New)
             .Select(p => $"{p.Change} {p.Field.Field}")
@@ -441,7 +442,7 @@ public class UnitHistoryRebuildTests
         }
 
         var seen = fight
-            .NameOfTag.Keys.SelectMany(tag => fight.World.History.ChangesOf(tag))
+            .NameOfTag.Keys.SelectMany(tag => fight.World.History!.ChangesOf(tag))
             .Select(c => c.Kind)
             .Distinct()
             .Order()
@@ -457,7 +458,7 @@ public class UnitHistoryRebuildTests
         Orders(fight, 0);
 
         var tags = fight.NameOfTag.Where(t => t.Value is "wing1" or "wing2").Select(t => t.Key).ToList();
-        var causes = tags.SelectMany(t => fight.World.History.ChangesOf(t)).Where(c => c.Kind == ChangeKind.Order);
+        var causes = tags.SelectMany(t => fight.World.History!.ChangesOf(t)).Where(c => c.Kind == ChangeKind.Order);
 
         causes.Should().HaveCount(2).And.OnlyContain(c => c.Cause.Root == CauseRoot.GroupMove);
     }

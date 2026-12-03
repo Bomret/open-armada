@@ -50,7 +50,8 @@ public partial class UnitOrders : Node3D
     /// <c>band</c> is the camera rig's combat band (the rig reports its stand-ins): its middle is the plane orders aim
     /// at, the plane the camera looks at, and its limits clamp the steering's climb and sink; <c>bounds</c> are the ones the rig clamps its look-at
     /// point to. <c>move</c> holds the physics definitions of the ships that can move. <c>combat</c> holds every unit's combat values; the units fight in a CombatWorld that this node steps
-    /// and whose state it shows through Combat. <c>model</c> reads a unit's model for its damage nodes. <c>seed</c> seeds the combat random source; null seeds it from the
+    /// and whose state it shows through Combat. <c>model</c> reads a unit's model for its damage nodes. <c>recordHistory</c> asks the
+    /// combat world to record its unit history (ADR 0015). <c>seed</c> seeds the combat random source; null seeds it from the
     /// system, so every run differs.
     /// </summary>
     public UnitOrders(
@@ -65,6 +66,7 @@ public partial class UnitOrders : Node3D
         Action<string> gap,
         Func<PlacedObject, string, ShipPose, System.Numerics.Vector3> hardpointPosition,
         Func<PlacedObject, Sod?> model,
+        bool recordHistory,
         int? seed = null
     )
     {
@@ -148,7 +150,8 @@ public partial class UnitOrders : Node3D
             random.NextDouble,
             hardpointPosition,
             combat.SystemHitpointsBonus,
-            combat.Debris
+            combat.Debris,
+            recordHistory
         )
         {
             MaxPreventionRotation = combat.MaxPreventionRotation,

@@ -18,8 +18,8 @@ public class PlayRunDeterminismTests
         "dump first\nfast-forward until b shields < 60 max 20\ndump middle\nwait 1\ndump last\nhistory fight";
 
     // Runs the script over a fresh world of the plan, with the combat random source `random`, writing the dumps to
-    // `folder`.
-    static void Run(string folder, Func<double> random)
+    // `folder`; the world records its unit history unless `history` is false.
+    static void Run(string folder, Func<double> random, bool history = true)
     {
         var a = Placed("a", 1, 0);
         var b = Placed("b", 2, 50);
@@ -34,7 +34,14 @@ public class PlayRunDeterminismTests
                 Mobile = false,
             };
         var poses = new UnitPoses([a, b]);
-        var world = new CombatWorld(poses, [Unit(a), Unit(b)], 1, random, (_, _, pose) => pose.Position);
+        var world = new CombatWorld(
+            poses,
+            [Unit(a), Unit(b)],
+            1,
+            random,
+            (_, _, pose) => pose.Position,
+            recordHistory: history
+        );
         world.Attack(a, b);
         world.Attack(b, a);
         var play = new PlayState(
@@ -94,6 +101,38 @@ public class PlayRunDeterminismTests
             history("two").Should().Be(history("one"), "the two runs write the same unit history");
             history("one").Should().Contain(" hit cause=attack(a-1) actor=a-1 ", "the fight is in the history");
             one[1].Should().NotBe(one[0], "the fight changes the state between the first and the last dump");
+        }
+        finally
+        {
+            if (Directory.Exists(root))
+            {
+                Directory.Delete(root, true);
+            }
+        }
+    }
+
+    // INV-0016: recording the history changes no rule's decision, so a run without it writes the same dumps.
+    [TestMethod]
+    public void ARunWritesTheSameDumpsWhetherItsWorldRecordsAHistoryOrNot()
+    {
+        var root = Path.Combine(Path.GetTempPath(), "play-determinism-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            string[] Once(string name, bool history)
+            {
+                var folder = Path.Combine(root, name);
+                Run(folder, new Random(PlayScript.Seed).NextDouble, history);
+
+                return Dumps(folder);
+            }
+
+            var recorded = Once("recorded", history: true);
+            var unrecorded = Once("unrecorded", history: false);
+
+            unrecorded.Should().Equal(recorded);
+            File.ReadAllText(Path.Combine(root, "unrecorded", "fight.history.txt"))
+                .Should()
+                .BeEmpty("a world without the opt-in has no history to write");
         }
         finally
         {

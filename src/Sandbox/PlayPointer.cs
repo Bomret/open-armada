@@ -22,11 +22,18 @@ public sealed class PlayPointer
     /// <summary>
     /// A hover on <c>name</c> aimed at <c>at</c> in a viewport of <c>viewport</c> pixels, where <c>picked</c> names
     /// the unit picked at a point (null: none). Returns the problem (<see cref="PlayTarget.HoverProblem"/>, then
-    /// <see cref="PlayTarget.PickProblem"/>), or null with the pointer at <c>at</c>.
+    /// <see cref="PlayTarget.PickProblem"/>, with <c>resolved</c> as it reads it), or null with the pointer at <c>at</c>.
     /// </summary>
-    public string? Hover(string name, Vector2 at, Vector2 viewport, Func<Vector2, string?> picked)
+    public string? Hover(
+        string name,
+        Vector2 at,
+        Vector2 viewport,
+        Func<Vector2, string?> picked,
+        string? resolved = null
+    )
     {
-        var problem = PlayTarget.HoverProblem(name, at, viewport) ?? PlayTarget.PickProblem(name, picked(at));
+        var problem =
+            PlayTarget.HoverProblem(name, at, viewport) ?? PlayTarget.PickProblem(name, picked(at), resolved);
         if (problem == null)
             Land(at);
 

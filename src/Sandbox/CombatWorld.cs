@@ -349,7 +349,10 @@ public sealed class CombatWorld
     /// <summary>The units still in the fight.</summary>
     public IEnumerable<UnitCombatState> Units => _units.Values;
 
-    /// <summary>The unit tag of each unit the world holds (<see cref="UnitCombatState.Tag"/>).</summary>
+    /// <summary>
+    /// The unit tag of each unit the world holds (<see cref="UnitCombatState.Tag"/>). Removed units are absent, so call
+    /// it before the fight.
+    /// </summary>
     public IReadOnlyDictionary<PlacedObject, string> Tags()
     {
         var tags = new Dictionary<PlacedObject, string>(ReferenceEqualityComparer.Instance);

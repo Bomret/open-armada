@@ -39,9 +39,11 @@ public static class PlayTarget
     /// <summary>
     /// The problem with a click on <c>name</c> whose pick under the cursor is <c>picked</c> (null: no unit), or null
     /// when the pick is the named unit. A step that sends such a click would select or order something else.
+    /// <c>resolved</c> is the name <see cref="UnitNames.Name"/> gives the unit <c>name</c> addresses, which <c>picked</c>
+    /// is compared with; it defaults to <c>name</c>, which a <c>@tag</c> is not.
     /// </summary>
-    public static string? PickProblem(string name, string? picked) =>
-        picked == name ? null : $"the click on '{name}' would pick {(picked == null ? "no unit" : $"'{picked}'")}";
+    public static string? PickProblem(string name, string? picked, string? resolved = null) =>
+        picked == (resolved ?? name) ? null : $"the click on '{name}' would pick {(picked == null ? "no unit" : $"'{picked}'")}";
 
     /// <summary>
     /// The problem with an attack step on <c>name</c> when each entry of <c>hostile</c> says whether <c>name</c> is

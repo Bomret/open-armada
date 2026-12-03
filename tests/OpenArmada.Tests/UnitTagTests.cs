@@ -26,8 +26,6 @@ public class UnitTagTests
             (_, _, pose) => pose.Position
         );
 
-    static IReadOnlyDictionary<PlacedObject, string> TagsOf(CombatWorld world) => world.Tags();
-
     [TestMethod]
     public void TagsCountPerDefinitionFromOneInPlanOrderInLowerCase()
     {
@@ -55,9 +53,22 @@ public class UnitTagTests
         var a = Placed("a", 1, 0);
         var world = WorldOf((a, "kvorcha.odf"));
         var state = world.State(a)!;
-        state.Destroyed = true;
+        state.Dying = true;
+        state.DyingRemaining = 0;
+        world.Step(0.1);
 
+        world.State(a).Should().BeNull();
         state.Tag.Should().Be("kvorcha-1");
+    }
+
+    [TestMethod]
+    public void ALabelThatStartsWithAtIsPrintedQuotedAndAddressesNoUnit()
+    {
+        var a = Placed("@alpha", 1, 0);
+        var names = new UnitNames([a], WorldOf((a, "kvorcha.odf")).Tags());
+
+        names.Name(a).Should().Be("\"@alpha\"");
+        names.Resolve("@alpha").Problem.Should().Be("unknown unit tag '@alpha'");
     }
 
     [TestMethod]
@@ -65,7 +76,7 @@ public class UnitTagTests
     {
         var k1 = Placed("a", 1, 0);
         var k2 = Placed("b", 1, 10);
-        var names = new UnitNames([k1, k2], TagsOf(WorldOf((k1, "kvorcha.odf"), (k2, "kvorcha.odf"))));
+        var names = new UnitNames([k1, k2], WorldOf((k1, "kvorcha.odf"), (k2, "kvorcha.odf")).Tags());
 
         names.Resolve("@KVORCHA-2").Unit.Should().BeSameAs(k2);
     }
@@ -74,7 +85,7 @@ public class UnitTagTests
     public void AnUnknownTagIsAProblemNamingTheTag()
     {
         var k1 = Placed("a", 1, 0);
-        var names = new UnitNames([k1], TagsOf(WorldOf((k1, "kvorcha.odf"))));
+        var names = new UnitNames([k1], WorldOf((k1, "kvorcha.odf")).Tags());
 
         names.Resolve("@kvorcha-9").Should().Be(((PlacedObject?)null, "unknown unit tag '@kvorcha-9'"));
     }
@@ -94,7 +105,7 @@ public class UnitTagTests
         var k1 = Placed("a", 1, 0);
         var f1 = Placed("b", 2, 10);
         var world = WorldOf((k1, "kvorcha.odf"), (f1, "fdestroy.odf"));
-        var names = new UnitNames([k1, f1], TagsOf(world));
+        var names = new UnitNames([k1, f1], world.Tags());
         var play = new PlayState(names, new UnitPoses([k1, f1]).Pose, world.Units.ToList());
         world.State(k1)!.Target = world.State(f1);
 
@@ -106,7 +117,7 @@ public class UnitTagTests
     {
         var k1 = Placed("a", 1, 0);
         var world = WorldOf((k1, "kvorcha.odf"));
-        var play = new PlayState(new UnitNames([k1], TagsOf(world)), new UnitPoses([k1]).Pose, world.Units.ToList());
+        var play = new PlayState(new UnitNames([k1], world.Tags()), new UnitPoses([k1]).Pose, world.Units.ToList());
         world.State(k1)!.Destroyed = true;
 
         play.Expect(Expect("@kvorcha-1 destroyed = true")).Should().BeNull();
@@ -116,6 +127,7 @@ public class UnitTagTests
     public void SelectingAnUnknownTagIsAProblemNamingTheScriptAndLineAndTheRunFails()
     {
         // The driver quits with 1 when Problems is not empty (PlayDriver); the executor resolves like PlayInput.Aim.
+        // The pick check a tagged step then goes through is pinned by PlayTargetTests and PlayPointerTests.
         var k1 = Placed("a", 1, 0);
         var world = WorldOf((k1, "kvorcha.odf"));
         var play = new PlayState(new UnitNames([k1], world.Tags()), new UnitPoses([k1]).Pose, world.Units.ToList());

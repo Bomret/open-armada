@@ -8,7 +8,9 @@ namespace OpenArmada.Sandbox;
 /// The names a play script addresses units by. A unit is named by its map label, or by its class when the label
 /// is empty. When several units share a name, <c>name#k</c> is the k-th of them (from 1) in the order the units
 /// were given, and the bare name is ambiguous. A label that itself reads like such a name (<c>ship#2</c> beside
-/// two units named <c>ship</c>) is ambiguous too, and <see cref="Name"/> gives it in quotes.
+/// two units named <c>ship</c>) is ambiguous too, and <see cref="Name"/> gives it in quotes. <c>@tag</c> addresses a unit by
+/// its unit tag, matched without regard to case; it never names a label, so a label that starts with <c>@</c> is given
+/// in quotes too.
 /// </summary>
 public sealed class UnitNames
 {
@@ -56,10 +58,15 @@ public sealed class UnitNames
         }
 
         // A label that equals another unit's generated name would repeat it in the dump: show the label quoted.
-        // Resolve reports that name as a problem, so no script addresses either unit by it.
+        // Resolve reports that name as a problem, so no script addresses either unit by it. A label that starts with
+        // '@' reads as a tag, which Resolve never matches to a label, so it is shown quoted as well.
         foreach (var unit in Units)
         {
-            if (unit.Label.Length > 0 && _names[unit] == unit.Label && _names.Count(n => n.Value == unit.Label) > 1)
+            if (
+                unit.Label.Length > 0
+                && _names[unit] == unit.Label
+                && (unit.Label.StartsWith('@') || _names.Count(n => n.Value == unit.Label) > 1)
+            )
             {
                 _names[unit] = $"\"{unit.Label}\"";
             }

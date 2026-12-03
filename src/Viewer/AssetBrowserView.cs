@@ -80,7 +80,11 @@ public partial class AssetBrowserView : Control
         // that names the play run that failed to open instead.
         if (mode != "play")
         {
-            args.PlayOnly("--minimized");
+            if (args.PlayOnly("--minimized") is { } note)
+            {
+                Log.Warn(Area.Run, note);
+            }
+
             foreach (var problem in args.Problems)
             {
                 Log.Warn(Area.Run, problem);

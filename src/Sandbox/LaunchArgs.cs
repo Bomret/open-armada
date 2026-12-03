@@ -15,7 +15,7 @@ public sealed class LaunchArgs
     /// <summary><c>args</c> are the user arguments after <c>--</c>; the array is kept, not copied.</summary>
     public LaunchArgs(string[] args) => _args = args;
 
-    /// <summary>One line per flag that a <see cref="Value"/> lookup found without a value, per pair <see cref="Exclusive"/> found together, and per flag <see cref="PlayOnly"/> found outside a play run.</summary>
+    /// <summary>One line per flag that a <see cref="Value"/> lookup found without a value, and per pair <see cref="Exclusive"/> found together.</summary>
     public IReadOnlyList<string> Problems => _problems;
 
     /// <summary>Whether any argument equals <c>flag</c> exactly (case-sensitive), whether or not it has a value.</summary>
@@ -44,15 +44,12 @@ public sealed class LaunchArgs
         }
     }
 
-    /// <summary>Adds a problem naming the flag when it is given outside a play run (<see cref="Mode"/> not <c>play</c>), once.</summary>
-    public void PlayOnly(string flag)
-    {
-        var problem = $"{flag} applies only to a play run (--play)";
-        if (Has(flag) && Mode() != "play" && !_problems.Contains(problem))
-        {
-            _problems.Add(problem);
-        }
-    }
+    /// <summary>
+    /// The WARN line naming the flag when it is given outside a play run (<see cref="Mode"/> not <c>play</c>), or null.
+    /// It is no entry of <see cref="Problems"/>, which stop the map sandbox from opening: the mode opens as usual.
+    /// </summary>
+    public string? PlayOnly(string flag) =>
+        Has(flag) && Mode() != "play" ? $"{flag} applies only to a play run (--play)" : null;
 
     /// <summary>The value of the flag; null when the flag is absent or has no value (the latter is a problem).</summary>
     public string? Value(string flag)

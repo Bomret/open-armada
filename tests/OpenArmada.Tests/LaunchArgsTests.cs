@@ -20,34 +20,30 @@ public class LaunchArgsTests
     [DataRow("--map", "2duel")]
     [DataRow("--check", "x")]
     [DataRow("--game", "x")]
-    public void APlayOnlyFlagOutsideAPlayRunIsOneProblemNamingIt(string flag, string value)
+    public void APlayOnlyFlagOutsideAPlayRunIsANoteNamingItThatStopsNothing(string flag, string value)
     {
         var args = new LaunchArgs(new[] { flag, value, "--minimized" });
 
-        args.PlayOnly("--minimized");
-        args.PlayOnly("--minimized");
+        args.PlayOnly("--minimized").Should().Be("--minimized applies only to a play run (--play)");
 
-        args.Problems.Should().Equal("--minimized applies only to a play run (--play)");
+        // a launch-argument problem stops the map sandbox from opening; this flag never does
+        args.Problems.Should().BeEmpty();
     }
 
     [TestMethod]
-    public void APlayOnlyFlagInAPlayRunIsNoProblem()
+    public void APlayOnlyFlagInAPlayRunIsNoNote()
     {
         var args = new LaunchArgs(new[] { "--layout", "l.jsonc", "--play", "p.play", "--minimized" });
 
-        args.PlayOnly("--minimized");
-
-        args.Problems.Should().BeEmpty();
+        args.PlayOnly("--minimized").Should().BeNull();
     }
 
     [TestMethod]
-    public void AnAbsentPlayOnlyFlagIsNoProblem()
+    public void AnAbsentPlayOnlyFlagIsNoNote()
     {
         var args = new LaunchArgs(new[] { "--layout", "l.jsonc" });
 
-        args.PlayOnly("--minimized");
-
-        args.Problems.Should().BeEmpty();
+        args.PlayOnly("--minimized").Should().BeNull();
     }
 
     [TestMethod]

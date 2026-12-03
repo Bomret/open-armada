@@ -24,6 +24,18 @@ public enum ChangeKind
 
     /// <summary>The unit's dying phase ended and it left the world.</summary>
     Removal,
+
+    /// <summary>The unit's tick of regaining shields and special energy.</summary>
+    Regain,
+
+    /// <summary>The unit's tick of repairing its damaged systems.</summary>
+    Repair,
+
+    /// <summary>The unit's tick of life-support crew loss.</summary>
+    Sustain,
+
+    /// <summary>One shooter's tick of a running special weapon, or its end.</summary>
+    Special,
 }
 
 /// <summary>
@@ -43,6 +55,18 @@ public enum CauseRoot
 
     /// <summary>A black hole acting on its own.</summary>
     BlackHole,
+
+    /// <summary>The player's special-weapon order on the unit that runs the weapon.</summary>
+    SpecialWeapon,
+
+    /// <summary>A unit's regain of shields and special energy acting on its own.</summary>
+    Regain,
+
+    /// <summary>A unit's repair acting on its own.</summary>
+    Repair,
+
+    /// <summary>A unit's life-support loss acting on its own.</summary>
+    Sustain,
 }
 
 /// <summary>

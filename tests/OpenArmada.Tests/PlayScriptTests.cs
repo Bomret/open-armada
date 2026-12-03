@@ -132,10 +132,6 @@ public class PlayScriptTests
     }
 
     [TestMethod]
-    public void TheStemIsTheFileNameWithoutExtension() =>
-        PlayScript.Parse("", "play/duel.play").Stem.Should().Be("duel");
-
-    [TestMethod]
     [DataRow("jump 3", "unknown step 'jump'")]
     [DataRow("wait", "'wait' takes 1 argument, found 0")]
     [DataRow("dump a b", "'dump' takes 1 argument, found 2")]

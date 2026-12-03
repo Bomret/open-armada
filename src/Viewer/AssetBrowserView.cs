@@ -80,6 +80,11 @@ public partial class AssetBrowserView : Control
         // that names the play run that failed to open instead.
         if (mode != "play")
         {
+            if (args.PlayOnly("--minimized") is { } note)
+            {
+                Log.Warn(Area.Run, note);
+            }
+
             foreach (var problem in args.Problems)
             {
                 Log.Warn(Area.Run, problem);
@@ -309,7 +314,7 @@ public partial class AssetBrowserView : Control
 
         // See the map branch of _Ready: a full-window Control would stop the sandbox's mouse events.
         MouseFilter = MouseFilterEnum.Ignore;
-        var view = new MapSandboxView(sandbox, null, script);
+        var view = new MapSandboxView(sandbox, null, script, args.Has("--minimized"));
         AddChild(view);
 
         // The view adds the driver last; a scene that failed to build has none, and would stay open forever.

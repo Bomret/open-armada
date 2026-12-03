@@ -22,16 +22,26 @@ public partial class TransportInput : Node
     readonly UnitSelection _selection;
     readonly Texture2D? _transport;
     readonly Texture2D? _noTransport;
+    readonly Func<Vector2?>? _playHover;
     TransportCursor _shown = TransportCursor.Default;
 
     /// <summary>
     /// Wires the control to the selection; reads the two cursor images of the install once. An image that cannot be read
-    /// leaves the default cursor, is logged as a WARN, and goes to <c>gap</c> once (INV-0002).
+    /// leaves the default cursor, is logged as a WARN, and goes to <c>gap</c> once (INV-0002). In a play run
+    /// <c>playHover</c> gives the play pointer's hover point, which the cursor follows in place of the real mouse
+    /// (INV-0018); null outside a play run.
     /// </summary>
-    public TransportInput(TransportControl control, UnitSelection selection, GameFileSystem files, Action<string> gap)
+    public TransportInput(
+        TransportControl control,
+        UnitSelection selection,
+        GameFileSystem files,
+        Action<string> gap,
+        Func<Vector2?>? playHover = null
+    )
     {
         _control = control;
         _selection = selection;
+        _playHover = playHover;
         _transport = Cursor(files, "Curs_Trans", 0, gap);
         _noTransport = Cursor(files, "Curs_NoAnim", NoTransportFrame, gap);
         selection.ClickTaker = control.Click;
@@ -81,7 +91,13 @@ public partial class TransportInput : Node
     /// <inheritdoc/>
     public override void _Process(double delta)
     {
-        var hovered = _selection.UnitAt(GetViewport().GetMousePosition())?.Object;
+        var mouse = GetViewport().GetMousePosition();
+        var point = PlaySources.TransportHover(
+            _playHover != null,
+            _playHover?.Invoke() is { } h ? new System.Numerics.Vector2(h.X, h.Y) : null,
+            new System.Numerics.Vector2(mouse.X, mouse.Y)
+        );
+        var hovered = point is { } p ? _selection.UnitAt(new Vector2(p.X, p.Y))?.Object : null;
         var choice = _control.Cursor(hovered);
         if (choice == _shown)
             return;

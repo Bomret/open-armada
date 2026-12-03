@@ -15,7 +15,7 @@ public sealed class LaunchArgs
     /// <summary><c>args</c> are the user arguments after <c>--</c>; the array is kept, not copied.</summary>
     public LaunchArgs(string[] args) => _args = args;
 
-    /// <summary>One line per flag that a <see cref="Value"/> lookup found without a value, and per pair <see cref="Exclusive"/> found together.</summary>
+    /// <summary>One line per flag that a <see cref="Value"/> lookup found without a value, per pair <see cref="Exclusive"/> found together, and per flag <see cref="PlayOnly"/> found outside a play run.</summary>
     public IReadOnlyList<string> Problems => _problems;
 
     /// <summary>Whether any argument equals <c>flag</c> exactly (case-sensitive), whether or not it has a value.</summary>
@@ -39,6 +39,16 @@ public sealed class LaunchArgs
     {
         var problem = $"{flag} and {other} cannot be given together";
         if (Has(flag) && Has(other) && !_problems.Contains(problem))
+        {
+            _problems.Add(problem);
+        }
+    }
+
+    /// <summary>Adds a problem naming the flag when it is given outside a play run (<see cref="Mode"/> not <c>play</c>), once.</summary>
+    public void PlayOnly(string flag)
+    {
+        var problem = $"{flag} applies only to a play run (--play)";
+        if (Has(flag) && Mode() != "play" && !_problems.Contains(problem))
         {
             _problems.Add(problem);
         }

@@ -14,12 +14,18 @@ namespace OpenArmada.Viewer;
 /// The map sandbox: one map of the install as a live 3D scene, built from the scene plan.
 ///   godot-mono --path . -- --game &lt;Armada dir&gt; --map &lt;name&gt; [--screenshot out.png]
 /// With a play script (<c>--play</c>, under Movie Maker) the sandbox adds a PlayDriver that runs the script's steps
-/// and quits, and seeds the combat random source with PlayScript.Seed.
+/// and quits, and seeds the combat random source with PlayScript.Seed; with <c>minimized</c> (<c>--minimized</c>) the
+/// run starts with its window minimized.
 /// Each later feature of the sandbox is one more node added in _Ready (the camera, the asteroid fields, the
 /// selection, the orders). A gap of the map or of the sandbox is printed and counted on screen; the map
 /// still opens (INV-0002).
 /// </summary>
-public partial class MapSandboxView(MapSandbox sandbox, string? screenshot, PlayScript? play = null) : Node3D
+public partial class MapSandboxView(
+    MapSandbox sandbox,
+    string? screenshot,
+    PlayScript? play = null,
+    bool minimized = false
+) : Node3D
 {
     readonly Dictionary<string, Sod> _sods = new(StringComparer.OrdinalIgnoreCase);
 
@@ -279,7 +285,8 @@ public partial class MapSandboxView(MapSandbox sandbox, string? screenshot, Play
                 () => orders.Combat.Debris.Count,
                 () => orders.Combat.CrewPools
             );
-            var folder = ProjectSettings.GlobalizePath($"res://play-out/{play.Stem}");
+            // Dumps and shots go beside the frames and the WAV, so two runs with different movie paths share no file.
+            var folder = PlayRun.OutputFolder(Engine.GetWriteMoviePath());
             var input = new PlayInput(
                 this,
                 names,
@@ -292,7 +299,7 @@ public partial class MapSandboxView(MapSandbox sandbox, string? screenshot, Play
             );
             _playInput = input;
             AddChild(new PlayKeys(input));
-            AddChild(new PlayDriver(new PlayRun(play, state, folder, input.Run, orders.Skip)));
+            AddChild(new PlayDriver(new PlayRun(play, state, folder, input.Run, orders.Skip), minimized));
         }
 
         sandbox.LogOpened(selection.Units.Count);

@@ -16,6 +16,41 @@ public class LaunchArgsTests
     }
 
     [TestMethod]
+    [DataRow("--layout", "l.jsonc")]
+    [DataRow("--map", "2duel")]
+    [DataRow("--check", "x")]
+    [DataRow("--game", "x")]
+    public void APlayOnlyFlagOutsideAPlayRunIsOneProblemNamingIt(string flag, string value)
+    {
+        var args = new LaunchArgs(new[] { flag, value, "--minimized" });
+
+        args.PlayOnly("--minimized");
+        args.PlayOnly("--minimized");
+
+        args.Problems.Should().Equal("--minimized applies only to a play run (--play)");
+    }
+
+    [TestMethod]
+    public void APlayOnlyFlagInAPlayRunIsNoProblem()
+    {
+        var args = new LaunchArgs(new[] { "--layout", "l.jsonc", "--play", "p.play", "--minimized" });
+
+        args.PlayOnly("--minimized");
+
+        args.Problems.Should().BeEmpty();
+    }
+
+    [TestMethod]
+    public void AnAbsentPlayOnlyFlagIsNoProblem()
+    {
+        var args = new LaunchArgs(new[] { "--layout", "l.jsonc" });
+
+        args.PlayOnly("--minimized");
+
+        args.Problems.Should().BeEmpty();
+    }
+
+    [TestMethod]
     public void AnAbsentFlagHasNoValueAndNoProblem()
     {
         var args = new LaunchArgs(new[] { "--game", "x" });

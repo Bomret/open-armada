@@ -96,6 +96,25 @@ public class PlayRunLaunchTests
     }
 
     [TestMethod]
+    public void TheOutputFolderIsTheMovieFilesFolder()
+    {
+        var folder = Path.Combine(Path.GetTempPath(), "x");
+
+        PlayRun.OutputFolder(Path.Combine(folder, "frame.png")).Should().Be(folder);
+    }
+
+    [TestMethod]
+    public void ARelativeMoviePathsFolderIsUnderTheWorkingDirectory() =>
+        PlayRun
+            .OutputFolder(Path.Combine("play-out", "duel", "frame.png"))
+            .Should()
+            .Be(Path.Combine(Environment.CurrentDirectory, "play-out", "duel"));
+
+    [TestMethod]
+    public void ABareMovieFileNamesFolderIsTheWorkingDirectory() =>
+        PlayRun.OutputFolder("frame.png").Should().Be(Environment.CurrentDirectory);
+
+    [TestMethod]
     public void TheClosedExitCodeIsNeitherSuccessNorProblem()
     {
         var code = PlayRun.ClosedExitCode;

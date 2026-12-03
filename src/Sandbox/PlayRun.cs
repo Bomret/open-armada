@@ -78,6 +78,14 @@ public sealed class PlayRun(
             : $"movie output folder '{folder}' does not exist: create it before the run";
     }
 
+    /// <summary>
+    /// The folder a play run writes its state dumps and shots to: the folder of <c>moviePath</c> (the
+    /// <c>--write-movie</c> value), beside the frames and the WAV, as a full path. A relative path is taken from the
+    /// working directory, as <see cref="MovieProblem"/> takes it.
+    /// </summary>
+    public static string OutputFolder(string moviePath) =>
+        System.IO.Path.GetDirectoryName(System.IO.Path.GetFullPath(moviePath))!;
+
     /// <summary>Whether the last step has run and its wait has passed, or a step failed.</summary>
     public bool Finished { get; private set; }
 

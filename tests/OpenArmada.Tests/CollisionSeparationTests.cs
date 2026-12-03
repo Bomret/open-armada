@@ -612,4 +612,20 @@ public class CollisionSeparationTests
         b.Cause.Should().Be(new Cause(CauseRoot.Separation, Actor: "s-1"));
         a.Fields.Select(f => f.Field).Should().Contain(["pos", "yaw"]);
     }
+
+    [TestMethod]
+    public void ASeparationWithACollisionTurnRecordsTheSameHistoryNarrowedAsWithEveryFieldCompared()
+    {
+        UnitHistoryRuleTests.SameBothWays(
+            () => Build(SideBySide(false, aSpeed: 5, bSpeed: 5, bHeading: MathF.PI)).World,
+            world =>
+            {
+                for (var i = 0; i < 10; i++)
+                {
+                    world.Step(CombatWorld.Tick);
+                }
+            },
+            ChangeKind.Separation
+        );
+    }
 }

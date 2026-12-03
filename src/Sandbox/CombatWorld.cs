@@ -302,15 +302,18 @@ public sealed class CombatWorld
         if (!recordHistory)
             return;
         _history = new UnitHistory(
-            (u, scope) =>
-                scope == RecordScope.Controls
-                    ? RecordedFields.Controls(u)
-                    : RecordedFields.Of(
+            (u, scope, was) =>
+            {
+                SnapshotAsked?.Invoke(u, scope);
+                return scope == RecordScope.All
+                    ? RecordedFields.Of(
                         u,
                         _poses.Pose(u.Unit),
                         _models.GetValueOrDefault(u.Unit),
                         _debrisMade.TryGetValue(u, out var made) ? made : null
-                    ),
+                    )
+                    : RecordedFields.In(scope, u, () => _poses.Pose(u.Unit), _models.GetValueOrDefault(u.Unit), was);
+            },
             () => _ticks
         );
         foreach (var state in _units.Values)
@@ -325,6 +328,15 @@ public sealed class CombatWorld
     /// play state reads it.
     /// </summary>
     public UnitHistory? History => _history;
+
+    /// <summary>
+    /// For tests only: every application compares every recorded field, whatever fields its rule can write, so a test can
+    /// check a narrowed comparison against the full one (INV-0019). It changes no rule's decision.
+    /// </summary>
+    internal bool CompareEveryField { get; set; }
+
+    /// <summary>For tests only: called with the unit and the scope each time the history reads a unit's fields.</summary>
+    internal Action<UnitCombatState, RecordScope>? SnapshotAsked { get; set; }
 
     // Runs one application of a rule or order: through the history, which records what it changed, when the world keeps
     // one, and on its own otherwise, with the same effect on the units and the world either way.
@@ -349,7 +361,7 @@ public sealed class CombatWorld
         if (_history == null)
             application();
         else
-            _history.Record(kind, cause, units, application, scope, nextTick);
+            _history.Record(kind, cause, units, application, CompareEveryField ? RecordScope.All : scope, nextTick);
     }
 
     /// <summary>
@@ -1276,19 +1288,25 @@ public sealed class CombatWorld
                     var force =
                         (double)hole.GravityForce * hole.GravityRadius * hole.GravityRadius / Math.Max(squared, 1);
                     var change = (float)Math.Min(force * Tick, 1e18);
-                    Record(ChangeKind.Pull, cause, s, () =>
-                    {
-                        motion.AddVelocity(to / MathF.Sqrt(squared) * change);
-                        var v = motion.Velocity;
-                        var cap = (float)motion.ImpulseSpeed;
-                        if (v.Length() is var speed && speed >= cap && speed > 0)
+                    Record(
+                        ChangeKind.Pull,
+                        cause,
+                        s,
+                        () =>
                         {
-                            motion.SetVelocity(v / speed * cap);
-                        }
+                            motion.AddVelocity(to / MathF.Sqrt(squared) * change);
+                            var v = motion.Velocity;
+                            var cap = (float)motion.ImpulseSpeed;
+                            if (v.Length() is var speed && speed >= cap && speed > 0)
+                            {
+                                motion.SetVelocity(v / speed * cap);
+                            }
 
-                        s.Velocity = motion.Velocity;
-                        s.Stopped = motion.Speed < RestSpeed;
-                    });
+                            s.Velocity = motion.Velocity;
+                            s.Stopped = motion.Speed < RestSpeed;
+                        },
+                        RecordScope.Pull
+                    );
                 }
                 catch (Exception e)
                 {
@@ -1380,7 +1398,7 @@ public sealed class CombatWorld
     {
         if (s.Destroyed || CollisionSeparation.PushOut(Position(s), s.ModelRadius, center, radius) is not { } by)
             return;
-        Record(ChangeKind.PushOut, new Cause(CauseRoot.PushOut), s, () => Push(s.Unit, by));
+        Record(ChangeKind.PushOut, new Cause(CauseRoot.PushOut), s, () => Push(s.Unit, by), RecordScope.Push);
     }
 
     // One ship's part of a separation: it moves by its share of v through the push route, then takes the collision
@@ -1389,28 +1407,34 @@ public sealed class CombatWorld
     {
         if (s.Motion is not { } motion)
             return;
-        Record(ChangeKind.Separation, new Cause(CauseRoot.Separation, Actor: o.Tag), s, () =>
-        {
-            Push(s.Unit, v * share);
-            if (contact.Coincide || s.Destroyed)
-                return;
-            var turn = CollisionSeparation.Turn(
-                motion.Pose,
-                Position(s),
-                Position(o),
-                share,
-                motion.BorgPhysics,
-                v,
-                contact.Penetration,
-                MaxPreventionRotation
-            );
-            if (turn is { } angles)
+        Record(
+            ChangeKind.Separation,
+            new Cause(CauseRoot.Separation, Actor: o.Tag),
+            s,
+            () =>
             {
-                motion.SetAngles(angles.Pitch, angles.Yaw, angles.Roll);
-                _poses.Record(s.Unit, motion);
-                s.Velocity = motion.Velocity;
-            }
-        });
+                Push(s.Unit, v * share);
+                if (contact.Coincide || s.Destroyed)
+                    return;
+                var turn = CollisionSeparation.Turn(
+                    motion.Pose,
+                    Position(s),
+                    Position(o),
+                    share,
+                    motion.BorgPhysics,
+                    v,
+                    contact.Penetration,
+                    MaxPreventionRotation
+                );
+                if (turn is { } angles)
+                {
+                    motion.SetAngles(angles.Pitch, angles.Yaw, angles.Roll);
+                    _poses.Record(s.Unit, motion);
+                    s.Velocity = motion.Velocity;
+                }
+            },
+            RecordScope.Push
+        );
     }
 
     void RunTick(List<CombatEvent> events)
@@ -1453,15 +1477,33 @@ public sealed class CombatWorld
             }
 
             Fire(u, events);
-            Record(ChangeKind.Regain, new Cause(CauseRoot.Regain), u, () =>
-            {
-                CombatRules.RegainShields(u, Tick);
-                CombatRules.RegainSpecialEnergy(u, Tick);
-            });
+            Record(
+                ChangeKind.Regain,
+                new Cause(CauseRoot.Regain),
+                u,
+                () =>
+                {
+                    CombatRules.RegainShields(u, Tick);
+                    CombatRules.RegainSpecialEnergy(u, Tick);
+                },
+                RecordScope.Regain
+            );
             FillCrewPool(u);
-            Record(ChangeKind.Sustain, new Cause(CauseRoot.Sustain), u, () => CombatRules.Sustain(u, Tick));
+            Record(
+                ChangeKind.Sustain,
+                new Cause(CauseRoot.Sustain),
+                u,
+                () => CombatRules.Sustain(u, Tick),
+                RecordScope.Sustain
+            );
             Spark(u, events); // before the repair of the tick, as 0x4683d0 sparks before it adds hit points
-            Record(ChangeKind.Repair, new Cause(CauseRoot.Repair), u, () => CombatRules.Repair(u, Tick));
+            Record(
+                ChangeKind.Repair,
+                new Cause(CauseRoot.Repair),
+                u,
+                () => CombatRules.Repair(u, Tick),
+                RecordScope.Repair
+            );
         }
 
         RunParties(events);

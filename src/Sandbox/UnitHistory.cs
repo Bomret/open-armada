@@ -72,16 +72,41 @@ public enum ChangeKind
 }
 
 /// <summary>
-/// Which of a unit's recorded fields an application is compared on: every field, or only the ones a unit's own control
-/// rules write (<c>order</c>, <c>target</c>, <c>move</c>), which spares the per-tick think and flight the full snapshot.
+/// Which of a unit's recorded fields an application is compared on: every field, or only the ones its rule can write,
+/// which spares the per-tick rules the full snapshot (INV-0019). A scope that can change a derived field (the stored
+/// fields it depends on change) also reads <see cref="Derived"/>, but only once one of its own fields changed.
 /// </summary>
 internal enum RecordScope
 {
     /// <summary>Every recorded field.</summary>
     All,
 
-    /// <summary>The attack order, the target, and the move order.</summary>
+    /// <summary>The attack order, the target, and the move order: the unit's think, order end, and flight.</summary>
     Controls,
+
+    /// <summary>The shields and the special energy: the regain.</summary>
+    Regain,
+
+    /// <summary>The shields, the crew, and <c>derelict</c>, and the derived fields: life-support loss and its crew check.</summary>
+    Sustain,
+
+    /// <summary>Each system's hit points and <c>.destroyed</c>, and the derived fields: the repair.</summary>
+    Repair,
+
+    /// <summary>The velocity: a black hole's pull.</summary>
+    Pull,
+
+    /// <summary>
+    /// The position, the velocity, the orientation, and the move order: the push route of a push-out or a separation, a
+    /// separation's collision turn, and the move a push ends.
+    /// </summary>
+    Push,
+
+    /// <summary>
+    /// The fields derived from others: <c>immobile</c>, <c>coasting</c>, <c>shieldDown</c>, and <c>damage</c>. No
+    /// application is compared on it alone.
+    /// </summary>
+    Derived,
 }
 
 /// <summary>
@@ -187,21 +212,36 @@ public sealed record Change(long Tick, string Unit, ChangeKind Kind, Cause Cause
 /// </summary>
 public sealed class UnitHistory
 {
-    readonly Func<UnitCombatState, RecordScope, IReadOnlyList<(string Field, string Value)>> _snapshot;
+    readonly Func<
+        UnitCombatState,
+        RecordScope,
+        IReadOnlyList<(string Field, string Value)>?,
+        IReadOnlyList<(string Field, string Value)>
+    > _snapshot;
     readonly Func<long> _tick;
     readonly List<string> _order = [];
     readonly Dictionary<string, List<Change>> _changes = [];
 
     // Per unit: the number of its changes after its entry, one slot per kind, and the total in the last slot.
     readonly Dictionary<string, int[]> _counts = [];
+
+    // Per unit: each recorded field's place in its entry, the order every change lists its fields in.
+    readonly Dictionary<string, Dictionary<string, int>> _places = [];
     static readonly int Total = Enum.GetValues<ChangeKind>().Length;
     readonly HashSet<(string Unit, Type Fault)> _faults = [];
 
     /// <summary>
-    /// <c>snapshot</c> reads the recorded fields of a unit in a fixed order; <c>tick</c> reads the world tick.
+    /// <c>snapshot</c> reads the recorded fields of a unit in a fixed order, those of the scope it is given; for
+    /// <see cref="RecordScope.Derived"/> it may be given the fields an earlier snapshot of the unit read, and reads the
+    /// derived fields as they were with those (null: as they are). <c>tick</c> reads the world tick.
     /// </summary>
     internal UnitHistory(
-        Func<UnitCombatState, RecordScope, IReadOnlyList<(string Field, string Value)>> snapshot,
+        Func<
+            UnitCombatState,
+            RecordScope,
+            IReadOnlyList<(string Field, string Value)>?,
+            IReadOnlyList<(string Field, string Value)>
+        > snapshot,
         Func<long> tick
     )
     {
@@ -252,6 +292,7 @@ public sealed class UnitHistory
             ),
         ];
         _counts[unit.Tag] = new int[Total + 1];
+        _places[unit.Tag] = fields.Select((f, i) => (f.Field, i)).ToDictionary(f => f.Field, f => f.i);
     }
 
     /// <summary>Runs <c>application</c> on one unit and records its change; see the overload for several units.</summary>
@@ -307,6 +348,27 @@ public sealed class UnitHistory
                         }
                     }
 
+                    if (fields.Count > 0 && scope is RecordScope.Sustain or RecordScope.Repair)
+                    {
+                        // a derived field changes only with the fields it derives from, so it is read only now, as it
+                        // was with the fields before the application and as it is
+                        if (
+                            Take(units[i], RecordScope.Derived, was) is not { } then
+                            || Take(units[i], RecordScope.Derived) is not { } derived
+                        )
+                            continue;
+                        for (var f = 0; f < derived.Count; f++)
+                        {
+                            if (then[f].Value != derived[f].Value)
+                            {
+                                fields.Add(new FieldChange(derived[f].Field, then[f].Value, derived[f].Value));
+                            }
+                        }
+
+                        var places = _places[units[i].Tag];
+                        fields.Sort((a, b) => places[a.Field].CompareTo(places[b.Field]));
+                    }
+
                     if (fields.Count > 0)
                     {
                         list.Add(new Change(_tick() + (nextTick ? 1 : 0), units[i].Tag, kind, cause, fields));
@@ -323,11 +385,15 @@ public sealed class UnitHistory
     }
 
     // The unit's recorded fields, or null when they cannot be read.
-    IReadOnlyList<(string Field, string Value)>? Take(UnitCombatState unit, RecordScope scope)
+    IReadOnlyList<(string Field, string Value)>? Take(
+        UnitCombatState unit,
+        RecordScope scope,
+        IReadOnlyList<(string Field, string Value)>? was = null
+    )
     {
         try
         {
-            return _snapshot(unit, scope);
+            return _snapshot(unit, scope, was);
         }
         catch (Exception e) // one unit's unreadable snapshot never stops the history of the others (INV-0002, INV-0007)
         {

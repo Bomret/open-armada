@@ -93,14 +93,16 @@ public class UnitHistoryTests
             )
         ) + $"\ndebris={world.Debris.Count}";
 
-    // Two fighters whose beams roll a hit chance and a damage variance, and a target they destroy.
-    static List<string> FightStates(bool history)
+    // Two fighters whose beams roll a hit chance and a damage variance and whose shields regain, and a target they
+    // destroy; `compareEveryField` sets the combat world's seam that compares every field in every application.
+    static List<string> FightStates(bool history, bool compareEveryField = false)
     {
         var beam = Beam(damage: 10, variance: 5, life: 0.1f);
+        var fighter = Profile([Weapon(beam, delay: 0.5f, range: 300, hitChance: 0.5f)], shieldRate: 5);
         var specs = new[]
         {
-            new Spec(Placed("a1", 1, 0), Profile([Weapon(beam, delay: 0.5f, range: 300, hitChance: 0.5f)])),
-            new Spec(Placed("a2", 1, 20), Profile([Weapon(beam, delay: 0.5f, range: 300, hitChance: 0.5f)])),
+            new Spec(Placed("a1", 1, 0), fighter),
+            new Spec(Placed("a2", 1, 20), fighter),
             new Spec(Placed("b", 2, 100), Profile([Weapon(beam, delay: 0.5f, range: 300)], maxHealth: 20, hull: 10)),
         };
         var poses = new UnitPoses(specs.Select(s => s.Object));
@@ -118,7 +120,10 @@ public class UnitHistoryTests
             new Random(11).NextDouble,
             (_, _, pose) => pose.Position,
             recordHistory: history
-        );
+        )
+        {
+            CompareEveryField = compareEveryField,
+        };
         world.Attack(specs[0].Object, specs[2].Object);
         var states = new List<string>();
         for (var i = 0; i < 600; i++)
@@ -140,6 +145,36 @@ public class UnitHistoryTests
         unrecorded.Should().Equal(recorded);
         recorded[^1].Should().Contain("gone", "the fight destroys the target");
         recorded[0].Should().NotBe(recorded[^1]);
+    }
+
+    [TestMethod]
+    public void TheSameFightWithEveryFieldComparedLeavesEveryUnitInTheSameStateAtEveryTick()
+    {
+        FightStates(history: true, compareEveryField: true).Should().Equal(FightStates(history: true));
+    }
+
+    static readonly System.Text.RegularExpressions.Regex SetsCompareEveryField = new(@"\bCompareEveryField\s*=(?!=)");
+
+    // The lines of src/ that turn the full-comparison seam on; it is for tests alone.
+    static List<string> SeamSetters(string name, IReadOnlyList<string> lines) =>
+        lines
+            .Select((line, i) => (Line: line.Trim(), Number: i + 1))
+            .Where(l => !l.Line.StartsWith("//") && SetsCompareEveryField.IsMatch(l.Line))
+            .Select(l => $"{name}:{l.Number}: {l.Line}")
+            .ToList();
+
+    [TestMethod]
+    public void NoSourceFileTurnsTheFullComparisonOnAndTheScanFindsASampleLineThatDoes()
+    {
+        var root = RepositoryRoot();
+        Directory
+            .GetFiles(Path.Combine(root, "src"), "*.cs", SearchOption.AllDirectories)
+            .SelectMany(f => SeamSetters(Path.GetFileName(f), File.ReadAllLines(f)))
+            .Should()
+            .BeEmpty();
+        SeamSetters("Other.cs", ["    CompareEveryField = true,"]).Should().ContainSingle();
+        SeamSetters("Other.cs", ["world.CompareEveryField=x;"]).Should().ContainSingle();
+        SeamSetters("Other.cs", ["if (CompareEveryField == true)"]).Should().BeEmpty();
     }
 
     [TestMethod]
@@ -393,7 +428,7 @@ public class UnitHistoryTests
         var (sa, sb) = (world.State(a.Object)!, world.State(b.Object)!);
         var (tick, broken) = (0L, false);
         var history = new UnitHistory(
-            (u, _) =>
+            (u, _, _) =>
                 broken && u == sb ? throw new InvalidOperationException("unreadable") : [("shields", $"{u.Shields}")],
             () => tick
         );

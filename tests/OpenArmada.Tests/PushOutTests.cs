@@ -310,4 +310,25 @@ public class PushOutTests
         ended.Fields.Single(f => f.Field == "move").Should().Be(new FieldChange("move", "0,100", "none"));
         ended.Fields.Select(f => f.Field).Should().Contain("pos");
     }
+
+    [TestMethod]
+    public void APushOutThatEndsAMoveRecordsTheSameHistoryNarrowedAsWithEveryFieldCompared()
+    {
+        UnitHistoryRuleTests.SameBothWays(
+            () =>
+            {
+                var rig = Build(Vector3.Zero, null, 25, Field);
+                rig.World.Move(rig.Unit, 0, 100);
+                return rig.World;
+            },
+            world =>
+            {
+                for (var i = 0; i < 600; i++)
+                {
+                    world.Step(CombatWorld.Tick);
+                }
+            },
+            ChangeKind.PushOut
+        );
+    }
 }

@@ -31,7 +31,7 @@ public class UnitHistoryRebuildTests
     );
 
     // The model's damage group: the crew chain and the system nodes, so the dump's damage field shows nodes.
-    static readonly Sod DamageModel = new()
+    internal static readonly Sod DamageModel = new()
     {
         Version = 1.8f,
         Nodes =

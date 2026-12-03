@@ -35,7 +35,7 @@ public class UnitHistoryCountTests
         );
         var (sa, sb) = (world.State(a)!, world.State(b)!);
         var history = new UnitHistory(
-            (u, _) =>
+            (u, _, _) =>
                 unreadable?.Invoke(u) == true
                     ? throw new InvalidOperationException("unreadable")
                     : [("shields", $"{u.Shields}"), ("crew", $"{u.Crew}")],

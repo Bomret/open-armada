@@ -1,7 +1,9 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using AwesomeAssertions;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
+using OpenArmada.Formats;
 using OpenArmada.Sandbox;
 using static OpenArmada.Tests.CombatFixtures;
 
@@ -12,7 +14,13 @@ namespace OpenArmada.Tests;
 [TestClass]
 public class UnitHistoryRuleTests
 {
-    sealed record Spec(PlacedObject Object, CombatProfile Profile, bool Mobile = false, FlightModel? Motion = null);
+    sealed record Spec(
+        PlacedObject Object,
+        CombatProfile Profile,
+        bool Mobile = false,
+        FlightModel? Motion = null,
+        Sod? Model = null
+    );
 
     static CombatWorld WorldOf(params Spec[] specs) =>
         new(
@@ -25,6 +33,7 @@ public class UnitHistoryRuleTests
                 Radius = 0,
                 Mobile = s.Mobile || s.Motion != null,
                 Motion = s.Motion,
+                Model = s.Model,
             }),
             1,
             () => 0,
@@ -111,6 +120,235 @@ public class UnitHistoryRuleTests
         Ticks(world, 5);
 
         world.History!.Count("a-1", ChangeKind.Regain).Should().Be(0);
+    }
+
+    // INV-0019: the history lines of the given rules in a scenario, recorded with each rule's narrowed comparison and
+    // with every field compared; the two must be the same. Lines of other rules are left out: a rule that keeps a
+    // narrowed comparison by design (the flight's controls) records more with every field compared.
+    internal static void SameBothWays(Func<CombatWorld> build, Action<CombatWorld> run, params ChangeKind[] kinds)
+    {
+        var names = kinds.Select(k => $" {UnitHistory.Name(k)} cause=").ToList();
+        string Lines(bool everyField)
+        {
+            var world = build();
+            world.CompareEveryField = everyField;
+            run(world);
+            return string.Join(
+                '\n',
+                world.History!.Text().Split('\n').Where(line => names.Any(name => line.Contains(name)))
+            );
+        }
+
+        var narrowed = Lines(false);
+
+        narrowed.Should().Be(Lines(true));
+        foreach (var name in names)
+        {
+            narrowed.Should().Contain(name, "the scenario reaches the rule");
+        }
+    }
+
+    // A ship with destroyed life support and shield generator and a model whose crew nodes show by the crew left: its
+    // crew runs out over the ticks and it turns derelict.
+    static Spec Suffocating() =>
+        new(
+            Placed("a", 1, 0),
+            Profile(
+                crew: 40,
+                maximumCrew: 100,
+                systems:
+                [
+                    Sys("LifeSupport", hitPoints: 5, repairTime: 0),
+                    Sys("ShieldGenerator", hitPoints: 5, repairTime: 0),
+                ],
+                lifeSupportLoss: 50
+            ),
+            Mobile: true,
+            Model: UnitHistoryRebuildTests.DamageModel
+        );
+
+    static CombatWorld Destroyed(Spec unit, params string[] systems)
+    {
+        var world = WorldOf(unit);
+        var state = world.State(unit.Object)!;
+        foreach (var name in systems)
+        {
+            state.Systems[name].HitPoints = 0;
+            state.DestroySystem(name);
+        }
+
+        return world;
+    }
+
+    // Engines and shield generator destroyed, both repaired back within the ticks, on a ship with a damage model.
+    static Spec Repairing() =>
+        new(
+            Placed("a", 1, 0),
+            Profile(
+                systems:
+                [
+                    Sys("Engines", hitPoints: 5, repairTime: 0.04f),
+                    Sys("ShieldGenerator", hitPoints: 5, repairTime: 0.06f),
+                    Sys("Sensors", hitPoints: 5, repairTime: 1),
+                ]
+            ),
+            Mobile: true,
+            Model: UnitHistoryRebuildTests.DamageModel
+        );
+
+    [TestMethod]
+    public void RegainSustainAndRepairRecordTheSameHistoryNarrowedAsWithEveryFieldCompared()
+    {
+        var regaining = new Spec(
+            Placed("a", 1, 0),
+            Profile(maxHealth: 100, shieldRate: 20, maxSpecialEnergy: 50, specialEnergyRate: 5)
+        );
+        SameBothWays(
+            () =>
+            {
+                var world = WorldOf(regaining);
+                world.State(regaining.Object)!.Shields = 50;
+                return world;
+            },
+            world => Ticks(world, 10),
+            ChangeKind.Regain
+        );
+        SameBothWays(
+            () => Destroyed(Suffocating(), "LifeSupport", "ShieldGenerator"),
+            world => Ticks(world, 300),
+            ChangeKind.Sustain
+        );
+        SameBothWays(
+            () => Destroyed(Repairing(), "Engines", "ShieldGenerator", "Sensors"),
+            world => Ticks(world, 20),
+            ChangeKind.Repair
+        );
+    }
+
+    [TestMethod]
+    public void ASustainThatMakesAUnitDerelictRecordsTheDerivedFlipsWithTheirValuesBeforeAndAfter()
+    {
+        var world = Destroyed(Suffocating(), "LifeSupport", "ShieldGenerator");
+        Ticks(world, 300);
+
+        var sustains = Of(world, "a-1", ChangeKind.Sustain);
+        sustains
+            .Single(c => c.Fields.Any(f => f.Field == "derelict"))
+            .Fields.Should()
+            .Contain([
+                new FieldChange("derelict", "false", "true"),
+                new FieldChange("immobile", "false", "true"),
+                new FieldChange("coasting", "false", "true"),
+                new FieldChange("shieldDown", "true", "false"),
+            ]);
+        var damage = sustains.SelectMany(c => c.Fields).Where(f => f.Field == "damage").ToList();
+        damage.Should().NotBeEmpty("the crew nodes show as the crew runs out");
+        damage
+            .Zip(damage.Skip(1))
+            .Should()
+            .AllSatisfy(pair => pair.Second.Old.Should().Be(pair.First.New), "each flip starts where the last ended");
+    }
+
+    [TestMethod]
+    public void ARepairThatRestoresEnginesAndTheShieldGeneratorRecordsTheDerivedFlipsWithTheirValuesBeforeAndAfter()
+    {
+        var world = Destroyed(Repairing(), "Engines", "ShieldGenerator", "Sensors");
+        Ticks(world, 20);
+
+        var fields = Of(world, "a-1", ChangeKind.Repair).SelectMany(c => c.Fields).ToList();
+
+        fields
+            .Should()
+            .Contain([
+                new FieldChange("immobile", "true", "false"),
+                new FieldChange("coasting", "true", "false"),
+                new FieldChange("shieldDown", "true", "false"),
+            ]);
+        var damage = fields.Where(f => f.Field == "damage").ToList();
+        damage.Should().HaveCount(2, "the engines node goes, then the shields node");
+        (damage[0].Old.Split(','), damage[1].New.Split(','))
+            .Should()
+            .Match<(string[] Before, string[] After)>(d =>
+                d.Before.Contains("engines")
+                && d.Before.Contains("shields")
+                && !d.After.Contains("engines")
+                && !d.After.Contains("shields")
+                && d.After.Contains("sensors")
+            );
+    }
+
+    [TestMethod]
+    public void ThinkAndOrderEndRecordTheSameHistoryUnderTheirControlsAsWithEveryFieldCompared()
+    {
+        var shooter = new Spec(Placed("a", 1, 0), Profile([Weapon(range: 300)]));
+        var target = new Spec(Placed("b", 2, 100), Profile());
+        SameBothWays(() => WorldOf(shooter, target), world => Ticks(world, 10), ChangeKind.Think);
+
+        // a mobile ship without engines and no flight of its own loses its move order
+        var drifting = new Spec(Placed("s", 1, 0), Profile(systems: [Sys("Engines", repairTime: 0)]), Mobile: true);
+        SameBothWays(
+            () =>
+            {
+                var world = Destroyed(drifting, "Engines");
+                world.Move(drifting.Object, 0, 500);
+                return world;
+            },
+            world => Ticks(world, 3),
+            ChangeKind.OrderEnd
+        );
+    }
+
+    // The scopes the world's snapshot is asked for on one unit's ticks.
+    static List<RecordScope> AskedOver(CombatWorld world, string tag, int ticks)
+    {
+        var asked = new List<RecordScope>();
+        world.SnapshotAsked = (unit, scope) =>
+        {
+            if (unit.Tag == tag)
+                asked.Add(scope);
+        };
+        Ticks(world, ticks);
+        world.SnapshotAsked = null;
+
+        return asked;
+    }
+
+    [TestMethod]
+    public void TicksWhereRegainSustainAndRepairChangeNothingNeverAskForTheFullFieldsOrTheDerivedOnes()
+    {
+        var unit = new Spec(
+            Placed("a", 1, 0),
+            Profile(
+                maxHealth: 100,
+                shieldRate: 20,
+                maxSpecialEnergy: 50,
+                specialEnergyRate: 5,
+                systems: [Sys("Engines", repairTime: 1), Sys("LifeSupport", repairTime: 1)]
+            )
+        );
+        var world = WorldOf(unit);
+        world.State(unit.Object)!.SpecialEnergy = 50;
+
+        var asked = AskedOver(world, "a-1", 10);
+
+        asked.Should().Contain([RecordScope.Regain, RecordScope.Sustain, RecordScope.Repair]);
+        asked.Should().NotContain(RecordScope.All).And.NotContain(RecordScope.Derived);
+        world.History!.Count("a-1").Should().Be(0);
+    }
+
+    [TestMethod]
+    public void ARepairThatRestoresASystemAsksForTheDerivedFieldsAndNeverForTheFullOnes()
+    {
+        var unit = new Spec(Placed("a", 1, 0), Profile(systems: [Sys("Engines", hitPoints: 5, repairTime: 0.04f)]));
+        var world = WorldOf(unit);
+        var state = world.State(unit.Object)!;
+        state.Systems["Engines"].HitPoints = 0;
+        state.DestroySystem("Engines");
+
+        var asked = AskedOver(world, "a-1", 10);
+
+        asked.Should().Contain(RecordScope.Derived).And.NotContain(RecordScope.All);
+        Of(world, "a-1", ChangeKind.Repair).Should().NotBeEmpty();
     }
 
     [TestMethod]

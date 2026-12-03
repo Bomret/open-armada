@@ -47,16 +47,28 @@ public static class DamageNodes
     /// The nodes that <see cref="Showing"/> names, as the model's own node objects in the model's node order. Two
     /// nodes of one name under different parents are told apart here, which the names cannot do.
     /// </summary>
-    public static IReadOnlyList<Sod.Node> ShowingNodes(Sod? model, UnitCombatState unit)
+    public static IReadOnlyList<Sod.Node> ShowingNodes(Sod? model, UnitCombatState unit) =>
+        ShowingNodes(model, unit, unit.Crew, unit.SystemDestroyed);
+
+    /// <summary>
+    /// The nodes <see cref="ShowingNodes(Sod?, UnitCombatState)"/> gives for a crew and destroyed systems that may be
+    /// earlier ones of the unit's (the unit history reads the value a change started from).
+    /// </summary>
+    internal static IReadOnlyList<Sod.Node> ShowingNodes(
+        Sod? model,
+        UnitCombatState unit,
+        double crew,
+        Func<string, bool> destroyed
+    )
     {
         var yellow = unit.Race.CrewYellowStatus;
         var defined = unit.Profile.DefinedMaximumCrew;
-        var ratio = yellow > 0 ? (defined > 0 ? unit.Crew / defined : 1) / yellow : double.PositiveInfinity;
+        var ratio = yellow > 0 ? (defined > 0 ? crew / defined : 1) / yellow : double.PositiveInfinity;
 
         // the unit's current race against the race named borg (0x4677b0 compares +0x1a4, string 0x601240)
         var borg = string.Equals(unit.RaceName, BorgRace, StringComparison.OrdinalIgnoreCase);
 
-        return ShowingNodes(model, ratio, unit.SystemDestroyed, borg);
+        return ShowingNodes(model, ratio, destroyed, borg);
     }
 
     /// <summary>

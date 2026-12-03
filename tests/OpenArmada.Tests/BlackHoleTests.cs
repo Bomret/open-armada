@@ -468,4 +468,20 @@ public class BlackHoleTests
         pulls.Select(c => c.Cause).Distinct().Should().Equal(new Cause(CauseRoot.BlackHole, Actor: "black-hole:1"));
         pulls[0].Fields.Single(f => f.Field == "vel").Should().Be(new FieldChange("vel", "0,0,-0", "0,0,-0.04"));
     }
+
+    [TestMethod]
+    public void ThePullRecordsTheSameHistoryNarrowedAsWithEveryFieldCompared()
+    {
+        UnitHistoryRuleTests.SameBothWays(
+            () => Build(new Vector3(30, 40, 0), NoCrew, Hole(Vector3.Zero)).World,
+            world =>
+            {
+                for (var i = 0; i < 20; i++)
+                {
+                    world.Step(CombatWorld.Tick);
+                }
+            },
+            ChangeKind.Pull
+        );
+    }
 }

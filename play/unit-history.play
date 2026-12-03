@@ -1,0 +1,32 @@
+# One unit's history on layouts/unit-history.jsonc (docs/adr/0013-*): a crippled Klingon destroyer (Prey, tag kdestroy-1)
+# is shot by a Federation destroyer, captured by its boarding party, and destroyed by a Klingon Vor'cha. Each phase
+# writes a state dump and the history file beside it, and the steps assert the changes by what made them; the ship is
+# addressed by its unit tag, @kdestroy-1, where the first steps use its name. Red alert makes Raider fire at Hunter
+# too, so the script sets it green and orders the attack itself.
+# Run it with --layout layouts/unit-history.jsonc; the layout's header comment has the whole command.
+wait 0.2
+dump start
+history start
+select Raider
+press Shift+G
+select Hunter
+attack Prey
+fast-forward until @kdestroy-1 shields <= 0 max 30
+dump shot-down
+history shot-down
+expect @kdestroy-1 changes:hit >= 1
+expect @kdestroy-1 changes:capture = 0
+select Hunter
+transport @kdestroy-1
+fast-forward until @kdestroy-1 team = 1 max 30
+dump captured
+history captured
+expect @kdestroy-1 changes:capture = 1
+expect Hunter changes:transport >= 1
+select Raider
+attack @kdestroy-1
+fast-forward until @kdestroy-1 destroyed = true max 120
+dump removed
+history removed
+expect @kdestroy-1 changes:removal = 1
+expect @kdestroy-1 changes:hit >= 2

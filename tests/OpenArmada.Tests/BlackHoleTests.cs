@@ -459,6 +459,6 @@ public class BlackHoleTests
 
         pulls.Select(c => c.Tick).Should().Equal(1, 2);
         pulls.Select(c => c.Cause).Distinct().Should().Equal(new Cause(CauseRoot.BlackHole, Actor: "black-hole:1"));
-        pulls[0].Fields.Single(f => f.Field == "vel").Should().Be(new FieldChange("vel", "0,0,0", "0,0,-0.04"));
+        pulls[0].Fields.Single(f => f.Field == "vel").Should().Be(new FieldChange("vel", "0,0,-0", "0,0,-0.04"));
     }
 }

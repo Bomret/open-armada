@@ -596,6 +596,6 @@ public class CollisionSeparationTests
         (a.Tick, b.Tick).Should().Be((1, 1));
         a.Cause.Should().Be(new Cause(CauseRoot.Separation, Actor: "s-2"));
         b.Cause.Should().Be(new Cause(CauseRoot.Separation, Actor: "s-1"));
-        a.Fields.Select(f => f.Field).Should().Contain(["pos", "vel"]);
+        a.Fields.Select(f => f.Field).Should().Contain(["pos", "yaw"]);
     }
 }

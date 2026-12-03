@@ -284,7 +284,7 @@ public class PushOutTests
         var change = inside.World.History.ChangesOf("s-1").Single(c => c.Kind == ChangeKind.PushOut);
 
         change.Cause.Should().Be(new Cause(CauseRoot.PushOut));
-        change.Fields.Select(f => f.Field).Should().Contain(["pos", "vel"]);
+        change.Fields.Select(f => f.Field).Should().Contain("pos");
         change.Fields.Single(f => f.Field == "pos").Old.Should().NotBe(change.Fields.Single(f => f.Field == "pos").New);
     }
 

@@ -59,10 +59,10 @@ Breaks: loudly
 ### INV-0008
 
 Class: behavior
-Concepts: Play run, Play script, State dump
-Statement: A play run fixes its frame rate and every random source it reads, so two play runs of one map or layout and one play script write identical state dumps.
+Concepts: Play run, Play script, State dump, Unit history
+Statement: A play run fixes its frame rate and every random source it reads, so two play runs of one map or layout and one play script write identical state dumps and identical unit histories.
 Breaks: silently
-Check: `PlayRunDeterminismTests` runs one play script twice against the same sandbox plan, in a fight that draws from the seeded random source. It compares the state dumps byte for byte. The viewer alone reaches its seed wiring and the asteroids' frame-time animation. The twice-run `cmp` of the state dumps covers them. `docs/agents/verification.md` describes it under the play-run lines.
+Check: `PlayRunDeterminismTests` runs one play script twice against the same sandbox plan, in a fight that draws from the seeded random source. It compares the state dumps and the unit histories byte for byte. The viewer alone reaches its seed wiring and the asteroids' frame-time animation. The twice-run `cmp` of the state dumps covers them. `docs/agents/verification.md` describes it under the play-run lines.
 
 ### INV-0009
 
@@ -120,9 +120,18 @@ Paths: src/Sandbox/**, src/Viewer/**
 ### INV-0015
 
 Class: behavior
-Concepts: Play script, Play run, State dump
-Statement: Every file a play-script step writes, a state dump or a shot, lands inside the play run's output folder on every platform; a step name that could leave it — `.`, `..`, a name holding `/`, `\` or `:`, or a Windows reserved device name (`CON`, `PRN`, `AUX`, `NUL`, `CONIN$`, `CONOUT$`, `COM1` to `COM9`, `LPT1` to `LPT9`, and `COM` or `LPT` with a superscript `¹`, `²` or `³`, in any case, also before an extension such as `nul.txt`) — is no file name, and the script does not parse.
+Concepts: Play script, Play run, State dump, Unit history
+Statement: Every file a play-script step writes, a state dump, a unit history, or a shot, lands inside the play run's output folder on every platform; a step name that could leave it — `.`, `..`, a name holding `/`, `\` or `:`, or a Windows reserved device name (`CON`, `PRN`, `AUX`, `NUL`, `CONIN$`, `CONOUT$`, `COM1` to `COM9`, `LPT1` to `LPT9`, and `COM` or `LPT` with a superscript `¹`, `²` or `³`, in any case, also before an extension such as `nul.txt`) — is no file name, and the script does not parse.
 Breaks: silently
-Check: a `PlayScriptTests` case that parses `dump` and `shot` steps naming `.`, `..`, `a/b`, `a\b`, `C:x`, `NUL`, `con`, `com1.x`, `COM¹`, `lpt².png`, `CONIN$` and `conout$.x` and finds each rejected as no file name.
+Check: a `PlayScriptTests` case that parses `dump`, `history`, and `shot` steps naming `.`, `..`, `a/b`, `a\b`, `C:x`, `NUL`, `con`, `com1.x`, `COM¹`, `lpt².png`, `CONIN$` and `conout$.x` and finds each rejected as no file name.
 Symbols: PlayScript.NoFileName
 Paths: src/Sandbox/PlayScript.cs
+
+### INV-0016
+
+Class: behavior
+Concepts: Unit history, Change, Combat rules, State dump, Play run
+Statement: Recording the unit history never changes what a combat rule decides: the history draws from no random source, and no combat rule, order, or view reads it, so a play run writes the same state dumps as it would without it.
+Breaks: silently
+Check: a unit test that scans the sandbox and viewer sources for reads of the unit history outside the play state and the history's own type.
+Paths: src/Sandbox/**, src/Viewer/**

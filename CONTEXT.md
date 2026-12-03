@@ -344,6 +344,27 @@ _Avoid_: collision response, bounce, avoidance (avoidance is the unit AI's steer
 One triangle of a unit's model that flies off and tumbles for a short, random time when the unit ends.
 _Avoid_: chunk, shard, wreckage
 
+**Unit history**
+The record of every change that the combat rules and the player's orders made to the units of one run, kept by the
+engine. A unit's history opens with the unit's entry into the combat world and holds its changes in order.
+_Avoid_: event store, event log, unit log
+
+**Change**
+One entry of the unit history: its tick, the unit tag, what made it (the unit's entry, a combat rule, or an order),
+its cause, and the old and new value of each field of the unit it changed.
+_Avoid_: event, change event, history record
+
+**Cause**
+What a change came from: the root of its chain, which is a player order or a rule acting on its own, and the unit
+that acted, where one did.
+_Avoid_: trigger, reason, origin
+
+**Unit tag**
+The name the engine gives a unit when the unit enters the combat world: its definition name and a count of the units
+of that definition, such as `kvorcha-1`, never reused within a run. The units a map or a layout places take their
+counts in plan order.
+_Avoid_: thing identifier, unit number, unit id, handle
+
 **Shield hit effect**
 The shield geometry that flashes around a unit for a moment when a hit lands while its shields are up,
 turned toward the hit and colored from red to green by the shields left.

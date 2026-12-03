@@ -50,6 +50,8 @@ public class PlayRunTests
         echo frame > "$out/frame00000000.png"
         echo frame > "$out/frame00000001.png"
         echo wav > "$out/frame.wav"
+        mkdir -p "$out/dumps"
+        echo dump > "$out/dumps/a.txt"
         echo "WARN: a warning"
         echo "plain output"
         echo "ERROR: an error" >&2
@@ -57,6 +59,7 @@ public class PlayRunTests
         if [ -n "$hidden" ]; then
           [ "${FAKE_HIDDEN_SHOT:-}" = 1 ] && echo "other shot" > "$out/hull.png"
           [ "${FAKE_HIDDEN_FRAME:-}" = 1 ] && echo frame > "$out/frame00000002.png"
+          [ "${FAKE_HIDDEN_NESTED:-}" = 1 ] && echo "other dump" > "$out/dumps/a.txt"
           [ "${FAKE_NEVER_HIDDEN:-}" = 1 ] && echo "WARN sandbox: play run: the window was never hidden"
           status=${FAKE_HIDDEN_STATUS:-$status}
         fi
@@ -926,14 +929,18 @@ public class PlayRunTests
     }
 
     [TestMethod]
-    [DataRow("FAKE_HIDDEN_SHOT", "hull.png")]
-    [DataRow("FAKE_HIDDEN_FRAME", "frame00000002.png")]
-    public void AReproWhoseOutputsDifferNamesTheFirstDifference(string fault, string file)
+    [DataRow("FAKE_HIDDEN_SHOT", "Files play-out/demo/hull.png and play-out/.repro/demo/hidden/hull.png differ")]
+    [DataRow("FAKE_HIDDEN_FRAME", "Only in play-out/.repro/demo/hidden: frame00000002.png")]
+    [DataRow(
+        "FAKE_HIDDEN_NESTED",
+        "Files play-out/demo/dumps/a.txt and play-out/.repro/demo/hidden/dumps/a.txt differ"
+    )]
+    public void AReproWhoseOutputsDifferNamesTheFirstDifference(string fault, string difference)
     {
         var (status, stdout, _) = Run(Repro, new Dictionary<string, string?> { [fault] = "1" });
 
         status.Should().Be(5, stdout);
-        stdout.Should().Contain($"repro: no match: {file}");
+        stdout.Should().Contain($"repro: no match: {difference}\n");
         (LastExit, LastOutcome).Should().Be(("exit=5", "repro-differ"));
     }
 

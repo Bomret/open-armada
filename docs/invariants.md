@@ -135,3 +135,12 @@ Statement: Recording the unit history never changes what a combat rule decides. 
 Breaks: silently
 Check: a unit test that scans the sandbox and viewer sources for reads of the unit history outside the play state and the history's own type.
 Paths: src/Sandbox/**, src/Viewer/**
+
+### INV-0019
+
+Class: behavior
+Concepts: Unit history, Change, Combat rules
+Statement: A combat rule whose application compares only some of a unit's recorded fields records exactly the changes, with the same fields and values, that comparing every recorded field would record.
+Breaks: silently
+Check: unit tests that make each rule with a narrowed comparison act on a unit (regain, sustain to derelict, repair restoring a system, pull, push-out, separation, and the unit's think, order end, and flight end) once with its narrowed comparison and once with every field compared, and find the two histories' text the same.
+Paths: src/Sandbox/UnitHistory.cs, src/Sandbox/RecordedFields.cs, src/Sandbox/CombatWorld.cs

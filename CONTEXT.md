@@ -351,8 +351,8 @@ One triangle of a unit's model that flies off and tumbles for a short, random ti
 _Avoid_: chunk, shard, wreckage
 
 **Unit history**
-The record of every change that the combat rules and the player's orders made to the units of one run, kept by the
-engine. A unit's history opens with the unit's entry into the combat world and holds its changes in order.
+The record of every change that the combat rules and the player's orders made to the units of one play run, kept by
+the engine. Free play keeps none. A unit's history opens with the unit's entry into the combat world and holds its changes in order.
 _Avoid_: event store, event log, unit log
 
 **Change**

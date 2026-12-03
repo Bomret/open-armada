@@ -402,11 +402,12 @@ whose ordnance `classLabel` is `borgbore` (`gborgbor`, ordnance `borgbor`, key F
 out of the unit's weapons and reported as one warning that names the weapon and lists the units that carry it, also
 when its `ordName` is missing or its ordnance cannot be read. Such a weapon never fires and spends no special energy,
 and a unit whose only weapons are such special weapons has no weapons and takes no attack order. A `special` value that
-is no whole number is reported and read as 0. The plan reads the weapon's `buttonSlot` (the number of the `fire_special_N` key, F1 to F6) and
-`range`, and the ordnance's `specialEnergyCost` (+0x34, 0x4ea1e0), `targetRange`, `lifeSpan`, `boardingSize`,
-`boardingInterval`, and `boardingDelay`. For the effect it also reads the weapon's `fireSound` and `weaponHardpoints`
-and the ordnance's `shotGeometry`, `radiusScale`, and `lengthScale` (see "Effect"). **Stand-in**: a `buttonSlot`
-that is missing, no number, fractional, or outside the whole-number range takes slot 0 and is reported.
+is no whole number is reported and read as 0. The plan reads the weapon's `buttonSlot` (the number of the
+`fire_special_N` key, F1 to F6) and `range`, and the ordnance's `specialEnergyCost` (+0x34, 0x4ea1e0), `targetRange`,
+`lifeSpan`, `boardingSize`, `boardingInterval`, and `boardingDelay`. For the effect it also reads the weapon's
+`fireSound` and `weaponHardpoints` and the ordnance's `shotGeometry`, `radiusScale`, and `lengthScale` (see "Effect").
+**Stand-in**: a `buttonSlot` that is missing, no number, fractional, or outside the whole-number range takes slot 0 and
+is reported.
 
 **The order.** The player presses the slot's key, then left-clicks a target. A key no selected unit has a weapon for does
 nothing. Per selected unit that has the weapon: a weapon that runs is turned off, with no refund, and a unit with it off

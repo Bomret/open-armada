@@ -92,8 +92,9 @@ track. Each special-weapon family is investigated in `Armada.exe` first and then
 lands, the map sandbox leaves a special weapon out of its unit's weapons and reports it.
 
 - **Runnable mode:** the map sandbox with combat, where a unit runs each special weapon of a built family.
-- **Done when:** every special weapon that the scope file gives to M3b runs in the map sandbox by its recovered rule,
-  and the sandbox reports none of them as left out. Checking the play runs needs an install.
+- **Done when:** every special weapon in the scope file's list without an M3, M5, or M9 mark runs in the map
+  sandbox by its recovered rule, and the sandbox reports none of them as left out. Checking the play runs needs an
+  install.
 - **Depends on:** M3.
 - **Investigate:** the specials 0x4d9010–0x4e9350, the timed effects 0x55ef00–0x5648b0, and the firing routine
   0x509bd0. Scope: [M3b scope](milestones/m3b-special-weapons.md), which the next family's plan starts from.

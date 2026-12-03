@@ -16,6 +16,8 @@ A special weapon is defined by its `special` key, whatever its class label
 ([combat rules, "Special weapons"](../rules/combat-rules.md#special-weapons)). The map sandbox runs the Holding Beam
 and the Auto-Assimilator (M3), and leaves out and reports every other one.
 
+A row belongs to the milestone its Family column marks: M3, M5, or M9. Every row without such a mark belongs to M3b.
+
 ## The special weapons
 
 The family is a first grouping by the ordnance's class label and the class anchors of the program index. An

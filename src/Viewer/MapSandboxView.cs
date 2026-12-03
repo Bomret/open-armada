@@ -189,7 +189,7 @@ public partial class MapSandboxView(
         var transport = new TransportControl(orders.Combat, bindings, () =>
             selection.Selected.Select(u => u.Object).ToList()
         );
-        AddChild(new TransportInput(transport, selection, files, gap => AddGap(gap)));
+        AddChild(new TransportInput(transport, selection, files, gap => AddGap(gap), play == null ? null : HoverPoint));
         var special = new SpecialWeaponControl(orders.Combat, bindings, () =>
             selection.Selected.Select(u => u.Object).ToList()
         );
@@ -300,6 +300,8 @@ public partial class MapSandboxView(
             _playInput = input;
             AddChild(new PlayKeys(input));
             AddChild(new PlayDriver(new PlayRun(play, state, folder, input.Run, orders.Skip), minimized));
+            // Last, so it sees each input event before every other node's _Input (INV-0018).
+            AddChild(new PlayInputGate(input.Gate));
         }
 
         sandbox.LogOpened(selection.Units.Count);
@@ -545,7 +547,12 @@ public partial class MapSandboxView(
     {
         if (_rig != null)
         {
-            var keys = new Vector2(Input.GetAxis("ui_left", "ui_right"), Input.GetAxis("ui_down", "ui_up"));
+            // A play run scrolls by the arrow keys it holds, never by a real key or joypad (INV-0018).
+            var keys = PlaySources.CameraKeys(
+                play != null,
+                key => _playInput?.Holds(key) == true,
+                new System.Numerics.Vector2(Input.GetAxis("ui_left", "ui_right"), Input.GetAxis("ui_down", "ui_up"))
+            );
             var viewport = GetViewport();
             var mouse = viewport.GetMousePosition();
             var size = viewport.GetVisibleRect().Size;
@@ -559,7 +566,7 @@ public partial class MapSandboxView(
                 cursor,
                 new System.Numerics.Vector2(size.X, size.Y),
                 play != null || GetWindow().HasFocus(), // a play run's keys count whichever window has focus
-                new System.Numerics.Vector2(keys.X, keys.Y),
+                keys,
                 delta
             );
             PlaceCamera();

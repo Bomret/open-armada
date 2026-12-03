@@ -366,6 +366,20 @@ public class UnitHistoryTests
     }
 
     [TestMethod]
+    public void ACountOfChangesThatIsNoWholeNumberIsAParseProblemNamingItsLine()
+    {
+        var script = PlayScript.Parse(
+            "wait 1\nexpect b changes >= 1.5\nexpect b changes:hit = -1\nexpect b changes:hit >= 2",
+            "x.play"
+        );
+
+        script
+            .Problems.Should()
+            .Equal("x.play line 2: '1.5' is not a whole number", "x.play line 3: '-1' is not a whole number");
+        script.Steps.OfType<ExpectStep>().Select(s => s.Value).Should().Equal("2");
+    }
+
+    [TestMethod]
     public void AHistoryStepWritesItsOwnFileBesideTheDumpsAndADumpNameEndingInHistoryDoesNotParse()
     {
         var script = PlayScript.Parse("history h\ndump h.history\ndump h.HISTORY\ndump h", "x.play");

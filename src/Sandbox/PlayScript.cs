@@ -50,7 +50,7 @@ public sealed record ExpectStep : PlayStep
     /// <summary>One of <c>&lt;</c>, <c>&lt;=</c>, <c>=</c>, <c>&gt;=</c>, <c>&gt;</c>; <c>destroyed</c>, <c>dying</c>, <c>target</c>, <c>team</c>, <c>race</c>, and <c>move</c> take only <c>=</c>.</summary>
     public required string Op { get; init; }
 
-    /// <summary>The value as written: a number, <c>true</c> or <c>false</c>, an integer for <c>team</c>, a unit name or <c>none</c> for <c>target</c>, a race name or <c>none</c> for <c>race</c>, or <c>open</c> or <c>none</c> for <c>move</c>.</summary>
+    /// <summary>The value as written: a number, <c>true</c> or <c>false</c>, an integer for <c>team</c>, a whole number for <c>changes</c> and <c>changes:&lt;what&gt;</c>, a unit name or <c>none</c> for <c>target</c>, a race name or <c>none</c> for <c>race</c>, or <c>open</c> or <c>none</c> for <c>move</c>.</summary>
     public required string Value { get; init; }
 
     /// <summary>The number <see cref="Value"/> reads as, or null for a <c>destroyed</c>, <c>dying</c>, <c>target</c>, <c>move</c>, or <c>team</c> step.</summary>
@@ -583,6 +583,11 @@ public sealed class PlayScript
             }
             else if (field is not ("target" or "race") && args[3] is not ("true" or "false"))
                 return (null, $"'{args[3]}' is not true or false");
+        }
+        else if (field.StartsWith("changes", StringComparison.Ordinal))
+        {
+            if (!int.TryParse(args[3], NumberStyles.None, CultureInfo.InvariantCulture, out _))
+                return (null, $"'{args[3]}' is not a whole number");
         }
         else
         {

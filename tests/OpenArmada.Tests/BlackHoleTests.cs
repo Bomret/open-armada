@@ -448,4 +448,17 @@ public class BlackHoleTests
         rig.Tick();
         rig.State.Velocity.Z.Should().BeApproximately(-0.002f, 1e-6f);
     }
+
+    [TestMethod]
+    public void ADerelictShipNearABlackHoleRecordsOnePullChangePerTickWithItsVelocityNamingTheHole()
+    {
+        var rig = Build(new Vector3(0, 0, 50), NoCrew, Hole(Vector3.Zero));
+        rig.Tick(2);
+
+        var pulls = rig.World.History.ChangesOf("u-1").Where(c => c.Kind == ChangeKind.Pull).ToList();
+
+        pulls.Select(c => c.Tick).Should().Equal(1, 2);
+        pulls.Select(c => c.Cause).Distinct().Should().Equal(new Cause(CauseRoot.BlackHole, Actor: "black-hole:1"));
+        pulls[0].Fields.Single(f => f.Field == "vel").Should().Be(new FieldChange("vel", "0,0,-0", "0,0,-0.04"));
+    }
 }

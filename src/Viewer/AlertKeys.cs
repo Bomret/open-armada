@@ -25,10 +25,7 @@ public partial class AlertKeys(AlertBindings bindings, UnitSelection selection, 
             return;
         foreach (var unit in selection.Selected)
         {
-            if (world.State(unit.Object) is { } state)
-            {
-                state.Alert = stance;
-            }
+            world.SetAlert(unit.Object, stance);
         }
 
         GetViewport().SetInputAsHandled();

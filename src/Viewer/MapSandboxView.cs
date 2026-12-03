@@ -276,14 +276,15 @@ public partial class MapSandboxView(
         {
             // The units a script can address are those at the start; a destroyed unit leaves the selection. The
             // driver comes after the orders node, so each frame's combat step runs before the script's steps.
-            var names = new UnitNames(selection.Units.Select(u => u.Object));
+            var names = new UnitNames(selection.Units.Select(u => u.Object), orders.Combat.Tags());
             var state = new PlayState(
                 names,
                 orders.Pose,
                 orders.Combat.Units.ToList(),
                 ModelOf,
                 () => orders.Combat.Debris.Count,
-                () => orders.Combat.CrewPools
+                () => orders.Combat.CrewPools,
+                orders.Combat.History
             );
             // Dumps and shots go beside the frames and the WAV, so two runs with different movie paths share no file.
             var folder = PlayRun.OutputFolder(Engine.GetWriteMoviePath());

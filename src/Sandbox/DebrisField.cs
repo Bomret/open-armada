@@ -24,6 +24,9 @@ sealed class DebrisField(DebrisLimits limits)
     /// <summary>The live pieces, the oldest first.</summary>
     public IReadOnlyList<DebrisPiece> Pieces => _pieces;
 
+    /// <summary>The pieces the latest <see cref="Shatter"/> made, the cap's dropped ones included; a shatter that threw reports the pieces it made before it threw.</summary>
+    public int LastMade { get; private set; }
+
     /// <summary>
     /// Shatters the unit's model: each mesh that shows at the unit's end has a density accumulator that starts at 0, and
     /// each face adds the density and spawns a piece from the face while the accumulator is above 1.0 (strict), taking 1.0
@@ -31,6 +34,7 @@ sealed class DebrisField(DebrisLimits limits)
     /// <see cref="DamageNodes.ShowingNodes"/> does not show, or under a LOD control node at a level other than the one
     /// <see cref="Sod.ShownLodLevel"/> shows (inferred: inactive LOD levels are hidden). The meshes are walked from the
     /// model's root, a mesh before its children. A cap, a density, or a lifetime of 0 or less leaves no pieces.
+    /// <see cref="LastMade"/> holds the number of pieces made, those the cap then dropped included, where the shatter throws too.
     /// </summary>
     /// <remarks>
     /// stand-in: the game's node flags (bit 0 skips a node's own mesh, bit 1 its children) are taken to be the hidden
@@ -43,8 +47,10 @@ sealed class DebrisField(DebrisLimits limits)
     /// </remarks>
     public void Shatter(PlacedObject unit, Sod model, UnitCombatState state, ShipPose pose, Func<double> random)
     {
+        LastMade = 0;
         if (!limits.AllowsDebris)
             return;
+        var made = 0;
         var showing = DamageNodes.ShowingNodes(model, state).ToHashSet();
         var damage = model.Nodes.FirstOrDefault(n => n.Name.Equals("damage", StringComparison.OrdinalIgnoreCase));
         var hidden =
@@ -115,6 +121,7 @@ sealed class DebrisField(DebrisLimits limits)
                             Vector3 Mirror(Vector3 v) => new(v.X, v.Y, -v.Z);
                             var centroidAt = Mirror(centroid);
                             var (life, velocity, tumble) = Draws(random);
+                            made++;
                             _pieces.Add(
                                 new DebrisPiece
                                 {
@@ -142,6 +149,7 @@ sealed class DebrisField(DebrisLimits limits)
         }
         finally
         {
+            LastMade = made;
             DropOldest();
         }
     }

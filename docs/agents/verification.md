@@ -98,7 +98,8 @@ Read its exit status:
 - 0, `repro-match`: both runs exited 0, and every file matches.
 - 8, `repro-match-failing`: both runs exited 1, and every file matches. The failure is stable, and no run passed.
 - 5, `repro-differ`: no match. It names the first difference: both exit statuses, or the first line of `diff -rq`,
-  a file that differs or that only one run wrote.
+  a file that differs or that only one run wrote. A `diff -rq` that fails (an unreadable file) is no match too,
+  named by its exit status and its first message.
 - 6, `repro-never-hidden`: the hidden run's window was never hidden, so nothing was compared.
 - 7, `repro-run`: a run exited other than 0 or 1 (a closed window, a crash), so nothing was compared. A Godot status
   is never the check's own.

@@ -4,10 +4,10 @@
 #   sh tools/play-run.sh <stem> (--layout <file> | --map <map>) --fps <n> [--fresh] [--repro]
 # --repro runs the repro check: one build, then a visible run into play-out/<stem>/ and a hidden run (--minimized)
 # into play-out/.repro/<stem>/hidden/, compared by exit status and then file by file. It reads and writes no stored
-# result and exits 0 on a match of two runs that exited 0, 8 on a match of two runs that exited 1, 5 on no match, 6
-# when the hidden run's window was never hidden, 7 when a run exited other than 0 or 1, and 3 on a failed build; its
-# runs.log line ends in repro-match, repro-match-failing, repro-differ, repro-never-hidden, repro-run, or
-# repro-build. A stem starting with a dot is a bad argument.
+# result and exits 0 on a match of two runs that exited 0, 8 on a match of two runs that exited 1, 5 on no match (a
+# failed comparison included), 6 when the hidden run's window was never hidden, 7 when a run exited other than 0 or
+# 1, and 3 on a failed build; its runs.log line ends in repro-match, repro-match-failing, repro-differ,
+# repro-never-hidden, repro-run, or repro-build. A stem starting with a dot is a bad argument.
 # The input hash covers the content and path of every tracked or untracked, not ignored file under src/ and
 # scenes/, the project files (project.godot, OpenArmada.csproj, global.json, Directory.Build.props,
 # Directory.Packages.props), the play script, the layout's content, the map name, the fps, the Godot version and
@@ -192,13 +192,20 @@ play_godot() {
 
 # The first difference between the visible run ($out, exit $visible) and the hidden run ($hidden, exit
 # $hidden_status): the exit statuses, then the first line of `diff -rq` over the two folders, nested folders
-# included; empty when none.
+# included; empty when none. A diff that fails (exit 2 or more) is a difference, named by its status and its
+# first message, so a comparison that never ran is never a match.
 first_difference() {
   if [ "$visible" != "$hidden_status" ]; then
     echo "exit status $visible and $hidden_status"
     return
   fi
-  diff -rq "$out" "$hidden" | head -n 1
+  differences=$(diff -rq "$out" "$hidden" 2>&1)
+  rc=$?
+  if [ "$rc" -gt 1 ]; then
+    echo "diff -rq exited $rc: $(printf '%s\n' "$differences" | head -n 1)"
+  else
+    printf '%s\n' "$differences" | head -n 1
+  fi
 }
 
 rm -rf "$out"

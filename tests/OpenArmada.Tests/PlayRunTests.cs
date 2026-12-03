@@ -944,6 +944,37 @@ public class PlayRunTests
         (LastExit, LastOutcome).Should().Be(("exit=5", "repro-differ"));
     }
 
+    // A diff shim first on PATH that fails as diff does on an unreadable file: a message on stderr, exit 2.
+    const string FailingDiffShim = """
+        #!/bin/sh
+        echo "diff: play-out/demo/hull.png: Permission denied" >&2
+        exit 2
+        """;
+
+    [TestMethod]
+    public void AReproWhoseComparisonFailsIsNoMatch()
+    {
+        var shims = Path.Combine(root, "shims");
+        Directory.CreateDirectory(shims);
+        File.WriteAllText(Path.Combine(shims, "diff"), FailingDiffShim);
+        File.SetUnixFileMode(
+            Path.Combine(shims, "diff"),
+            UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute
+        );
+        var env = new Dictionary<string, string?>
+        {
+            ["PATH"] = shims + ":" + Environment.GetEnvironmentVariable("PATH"),
+        };
+
+        var (status, stdout, _) = Run(Repro, env);
+
+        status.Should().Be(5, stdout);
+        stdout
+            .Should()
+            .Contain("repro: no match: diff -rq exited 2: diff: play-out/demo/hull.png: Permission denied\n");
+        (LastExit, LastOutcome).Should().Be(("exit=5", "repro-differ"));
+    }
+
     [TestMethod]
     public void AReproWhoseRunsExitDifferentlyNamesBothStatuses()
     {

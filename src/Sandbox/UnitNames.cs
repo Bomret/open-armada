@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 
@@ -14,8 +15,17 @@ public sealed class UnitNames
     readonly Dictionary<string, List<PlacedObject>> _byName = new();
     readonly Dictionary<PlacedObject, string> _names = new(ReferenceEqualityComparer.Instance);
 
+    readonly Dictionary<string, PlacedObject> _byTag = new(StringComparer.OrdinalIgnoreCase);
+
     /// <summary><c>units</c> are the addressable units in plan order, taken once at the start of the run.</summary>
     public UnitNames(IEnumerable<PlacedObject> units)
+        : this(units, new Dictionary<PlacedObject, string>()) { }
+
+    /// <summary>
+    /// <c>tags</c> gives each placed object's unit tag; <c>@tag</c> then addresses that unit, matched without regard to
+    /// case. A unit without an entry has no tag.
+    /// </summary>
+    public UnitNames(IEnumerable<PlacedObject> units, IReadOnlyDictionary<PlacedObject, string> tags)
     {
         Units = units.ToList();
         foreach (var unit in Units)
@@ -27,6 +37,14 @@ public sealed class UnitNames
             }
 
             same.Add(unit);
+        }
+
+        foreach (var unit in Units)
+        {
+            if (tags.TryGetValue(unit, out var tag))
+            {
+                _byTag[tag] = unit;
+            }
         }
 
         foreach (var (name, same) in _byName)
@@ -54,9 +72,16 @@ public sealed class UnitNames
     /// <summary>The name a play script addresses the unit by; the unit must be one of <see cref="Units"/>.</summary>
     public string Name(PlacedObject unit) => _names[unit];
 
-    /// <summary>The unit that <c>name</c> addresses, or the problem: unknown, or a bare name that several units share.</summary>
+    /// <summary>The unit that <c>name</c> addresses, or the problem: unknown, or a bare name that several units share. <c>@tag</c> resolves to a tag only, never a label.</summary>
     public (PlacedObject? Unit, string? Problem) Resolve(string name)
     {
+        if (name.StartsWith('@'))
+        {
+            return _byTag.TryGetValue(name[1..], out var tagged)
+                ? (tagged, null)
+                : (null, $"unknown unit tag '{name}'");
+        }
+
         var hash = name.LastIndexOf('#');
         List<PlacedObject>? several = null;
         var k = 0;

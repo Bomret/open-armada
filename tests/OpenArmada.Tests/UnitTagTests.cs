@@ -112,5 +112,22 @@ public class UnitTagTests
         play.Expect(Expect("@kvorcha-1 destroyed = true")).Should().BeNull();
     }
 
+    [TestMethod]
+    public void SelectingAnUnknownTagIsAProblemNamingTheScriptAndLineAndTheRunFails()
+    {
+        // The driver quits with 1 when Problems is not empty (PlayDriver); the executor resolves like PlayInput.Aim.
+        var k1 = Placed("a", 1, 0);
+        var world = WorldOf((k1, "kvorcha.odf"));
+        var play = new PlayState(new UnitNames([k1], world.Tags()), new UnitPoses([k1]).Pose, world.Units.ToList());
+        var run = new PlayRun(PlayScript.Parse("leave\nselect @kvorcha-9\n", "x.play"), play, "unused", step =>
+            step is SelectStep select ? play.Resolve(select.Unit).Problem : null
+        );
+
+        run.Advance(0);
+
+        run.Finished.Should().BeTrue();
+        run.Problems.ToArray().Should().Equal(new[] { "x.play line 2: unknown unit tag '@kvorcha-9'" });
+    }
+
     static ExpectStep Expect(string rest) => (ExpectStep)PlayScript.Parse($"expect {rest}", "x.play").Steps.Single();
 }

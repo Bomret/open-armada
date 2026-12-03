@@ -140,7 +140,7 @@ Paths: src/Sandbox/**, src/Viewer/**
 
 Class: behavior
 Concepts: Unit history, Change, Combat rules
-Statement: A combat rule whose application compares only some of a unit's recorded fields records exactly the changes, with the same fields and values, that comparing every recorded field would record.
+Statement: A combat rule whose application compares only some of a unit's recorded fields records exactly the changes, with the same fields and values, that comparing every recorded field would record. The flight is outside this rule: a flight change holds only the orders the flight ended, and never the motion the flight writes.
 Breaks: silently
-Check: unit tests that make each rule with a narrowed comparison act on a unit (regain, sustain to derelict, repair restoring a system, pull, push-out, separation, and the unit's think, order end, and flight end) once with its narrowed comparison and once with every field compared, and find the two histories' text the same.
+Check: unit tests that make each rule with a narrowed comparison act on a unit (regain, sustain to derelict, repair restoring a system, pull, push-out ending a move, separation with a collision turn, the unit's think, and an order end) once with its narrowed comparison and once with every field compared through the test-only `CombatWorld.CompareEveryField`, and find that rule's history lines the same. A source scan finds no source file that sets `CompareEveryField`.
 Paths: src/Sandbox/UnitHistory.cs, src/Sandbox/RecordedFields.cs, src/Sandbox/CombatWorld.cs

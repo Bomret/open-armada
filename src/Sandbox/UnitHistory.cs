@@ -311,7 +311,10 @@ public sealed class UnitHistory
     /// application that changes none records nothing. An application that throws is recorded for what it wrote before
     /// it threw, and the exception goes on. A snapshot that cannot be read records nothing for that unit and is logged once
     /// per unit and exception type.
-    /// <c>scope</c> limits the fields compared to those the application can write; <c>nextTick</c> stamps the change
+    /// <c>scope</c> limits the fields compared to those the application can write. Under
+    /// <see cref="RecordScope.Sustain"/> and <see cref="RecordScope.Repair"/>, a unit whose compared fields changed also
+    /// has its derived fields compared, their values before read with the scope's fields as its first snapshot held
+    /// them (INV-0019). <c>nextTick</c> stamps the change
     /// with the tick after the world's current one, for an order given between steps, which takes effect in the next
     /// tick before that tick's rules run.
     /// </summary>

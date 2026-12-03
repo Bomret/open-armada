@@ -267,6 +267,34 @@ public class UnitHistoryTests
     }
 
     [TestMethod]
+    public void ASnapshotThatKeepsThrowingIsLoggedOnceAndTheOtherUnitsChangesAreStillRecorded()
+    {
+        var a = Shooter("a");
+        var b = Target();
+        var world = WorldOf(null, a, b);
+        var (sa, sb) = (world.State(a.Object)!, world.State(b.Object)!);
+        var (tick, broken) = (0L, false);
+        var history = new UnitHistory(
+            (u, _) =>
+                broken && u == sb ? throw new InvalidOperationException("unreadable") : [("shields", $"{u.Shields}")],
+            () => tick
+        );
+        history.Enter(sa);
+        history.Enter(sb);
+        broken = true;
+        using var log = new CapturedLog();
+
+        for (tick = 1; tick <= 3; tick++)
+        {
+            history.Record(ChangeKind.Hit, Cause.None, [sa, sb], () => sa.Shields -= 10);
+            history.Record(ChangeKind.Regain, Cause.None, [sb, sa], () => sa.Shields += 5);
+        }
+
+        log.Lines.Count(l => l.Contains("unit history of b-1")).Should().Be(1);
+        history.Count("a-1").Should().Be(6);
+    }
+
+    [TestMethod]
     public void TheHistoryTextListsUnitsInEntryOrderOneChangePerLineWithOldAndNewValues()
     {
         var a = Shooter("a");

@@ -191,6 +191,7 @@ public sealed class UnitHistory
     readonly Func<long> _tick;
     readonly List<string> _order = [];
     readonly Dictionary<string, List<Change>> _changes = [];
+    readonly HashSet<(string Unit, Type Fault)> _faults = [];
 
     /// <summary>
     /// <c>snapshot</c> reads the recorded fields of a unit in a fixed order; <c>tick</c> reads the world tick.
@@ -262,7 +263,8 @@ public sealed class UnitHistory
     /// Runs <c>application</c>, one call of one rule or order, and records one change of <c>kind</c> for each of
     /// <c>units</c> whose recorded fields it changed, in the order given and holding every field it wrote. An
     /// application that changes none records nothing. An application that throws is recorded for what it wrote before
-    /// it threw, and the exception goes on. A snapshot that cannot be read is logged and records nothing for that unit.
+    /// it threw, and the exception goes on. A snapshot that cannot be read records nothing for that unit and is logged once
+    /// per unit and exception type.
     /// <c>scope</c> limits the fields compared to those the application can write; <c>nextTick</c> stamps the change
     /// with the tick after the world's current one, for an order given between steps, which takes effect in the next
     /// tick before that tick's rules run.
@@ -318,7 +320,11 @@ public sealed class UnitHistory
         }
         catch (Exception e) // one unit's unreadable snapshot never stops the history of the others (INV-0002, INV-0007)
         {
-            Log.Error(Area.Combat, $"unit history of {unit.Tag} could not read its fields: {e.Message}");
+            // reported once per unit and exception type, however often the snapshot fails again (INV-0002)
+            if (_faults.Add((unit.Tag, e.GetType())))
+            {
+                Log.Error(Area.Combat, $"unit history of {unit.Tag} could not read its fields: {e.Message}");
+            }
 
             return null;
         }

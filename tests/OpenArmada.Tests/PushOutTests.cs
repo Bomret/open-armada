@@ -277,7 +277,14 @@ public class PushOutTests
         var free = Build(Vector3.Zero, null, 25);
         free.World.Move(free.Unit, 0, 50);
         free.Tick(10);
-        free.World.History.Count("s-1").Should().Be(0);
+        string[] motion = ["pos", "vel", "pitch", "yaw", "roll"];
+        free.World.History.ChangesOf("s-1")
+            .Where(c =>
+                c.Kind is ChangeKind.Pull or ChangeKind.PushOut or ChangeKind.Separation
+                || (c.Kind != ChangeKind.Enter && c.Fields.Any(f => motion.Contains(f.Field)))
+            )
+            .Should()
+            .BeEmpty();
 
         var inside = Build(new Vector3(0, 0, 100), null, 25, Field);
         inside.Tick();

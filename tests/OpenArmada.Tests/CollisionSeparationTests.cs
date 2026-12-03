@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using System.Numerics;
 using AwesomeAssertions;
@@ -588,10 +589,23 @@ public class CollisionSeparationTests
     public void TwoOverlappingShipsRecordOneSeparationChangeEachInTheSameTickNamingTheOtherShip()
     {
         var rig = Build(new Ship("a", Vector3.Zero), new Ship("b", new Vector3(0, 0, 12)));
+        var (beforeA, beforeB) = (rig.At("a"), rig.At("b"));
         rig.Tick();
 
         var a = rig.World.History.ChangesOf("s-1").Single(c => c.Kind == ChangeKind.Separation);
         var b = rig.World.History.ChangesOf("s-2").Single(c => c.Kind == ChangeKind.Separation);
+        static Vector3 Parse(string s)
+        {
+            var n = s.Split(',').Select(x => float.Parse(x, CultureInfo.InvariantCulture)).ToArray();
+            return new Vector3(n[0], n[1], n[2]);
+        }
+        foreach (var (change, before, after) in new[] { (a, beforeA, rig.At("a")), (b, beforeB, rig.At("b")) })
+        {
+            var pos = change.Fields.Single(f => f.Field == "pos");
+            Parse(pos.Old).Should().Be(before);
+            Parse(pos.New).Should().Be(after);
+            pos.Old.Should().NotBe(pos.New);
+        }
 
         (a.Tick, b.Tick).Should().Be((1, 1));
         a.Cause.Should().Be(new Cause(CauseRoot.Separation, Actor: "s-2"));

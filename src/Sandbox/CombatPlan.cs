@@ -26,6 +26,7 @@ public sealed class CombatPlan
 {
     const string BeamClass = "cannon";
     const string TorpedoClass = "launcher";
+    const string ToggleClass = "toggleweapon";
     const string HoldingBeamClass = "holding_bm";
     const string AutoAssimilatorClass = "borgbore";
 
@@ -582,7 +583,12 @@ public sealed class CombatPlan
                 var ordName = w.Str("ordName");
                 if (ordName.Length == 0)
                 {
-                    w.Gap("ordName missing, weapon left out");
+                    // a special weapon of another class label, such as a cloaking device, names no ordnance by design
+                    if (label is BeamClass or TorpedoClass or ToggleClass)
+                    {
+                        w.Gap("ordName missing, weapon left out");
+                    }
+
                     if (special)
                     {
                         Unrun();

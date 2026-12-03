@@ -431,6 +431,15 @@ public class CombatPlanTests
     }
 
     [TestMethod]
+    public void ASpecialDeviceWithoutAnOrdnanceIsReportedOnlyAsUnrun()
+    {
+        // a cloaking device names no ordnance by design, so its missing ordName is no gap of its own
+        var r = OneShip("weapon1 = \"cloak\"\r\n", ("cloak", "classLabel = \"cloakingdevice\"\r\nspecial = 1\r\n"));
+        ProfileOf(r).Weapons.Should().BeEmpty();
+        r.Plan.Reports.Select(g => g.Cause).Should().Equal(Unrun("cloak"));
+    }
+
+    [TestMethod]
     public void AMalformedSpecialValueIsReportedOnAWeaponOfAnyClassLabelAndTakesTheNonSpecialPath()
     {
         var r = OneShip(

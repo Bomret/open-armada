@@ -113,7 +113,7 @@ public sealed class Shot(
     /// What the shot came from, fixed when it was fired: the shooter's attack order, or its automatic pick. A hit the
     /// shot makes records it, though its shooter is gone by then.
     /// </summary>
-    public Cause Cause { get; init; }
+    public required Cause Cause { get; init; }
 
     /// <summary>How the shot travels.</summary>
     public ShotKind Kind { get; } = kind;

@@ -45,6 +45,7 @@ public class CheckedInPlayRunTests
         ["special-weapon"] = ["--layout", "layouts/special-weapon.jsonc", "--fps", "10"],
         ["transport-cases"] = ["--layout", "layouts/transport-cases.jsonc", "--fps", "30"],
         ["transport-feedback"] = ["--layout", "layouts/transport-feedback.jsonc", "--fps", "30"],
+        ["unit-history"] = ["--layout", "layouts/unit-history.jsonc", "--fps", "10"],
     };
 
     public static IEnumerable<object[]> Stems => Runs.Keys.Order().Select(s => new object[] { s });

@@ -25,7 +25,7 @@ public enum ChangeKind
     /// <summary>The unit's dying phase ended and it left the world.</summary>
     Removal,
 
-    /// <summary>A transport sent one boarding party: the source's crew left.</summary>
+    /// <summary>One tick of a unit's transport: its crew left with a party, its transport order ended, or both.</summary>
     Transport,
 
     /// <summary>A boarding party landed on the unit without capturing it.</summary>
@@ -105,7 +105,7 @@ public enum CauseRoot
     /// <summary>The player's move order.</summary>
     Move,
 
-    /// <summary>The player's group move order, one for each ship that took it.</summary>
+    /// <summary>The player's group move order, one for each ship that took it; one ship that takes it records <see cref="Move"/>.</summary>
     GroupMove,
 
     /// <summary>The player's transport order on the unit that sent the party.</summary>

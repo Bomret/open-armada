@@ -33,8 +33,8 @@ sealed class DebrisField(DebrisLimits limits)
     /// away per piece. A mesh shows unless it lies under the model's <c>damage</c> group at a node
     /// <see cref="DamageNodes.ShowingNodes"/> does not show, or under a LOD control node at a level other than the one
     /// <see cref="Sod.ShownLodLevel"/> shows (inferred: inactive LOD levels are hidden). The meshes are walked from the
-    /// model's root, a mesh before its children. A cap, a density, or a lifetime of 0 or less leaves no pieces. Returns the
-    /// number of pieces made, those the cap then dropped included; <see cref="LastMade"/> holds it too where the shatter throws.
+    /// model's root, a mesh before its children. A cap, a density, or a lifetime of 0 or less leaves no pieces.
+    /// <see cref="LastMade"/> holds the number of pieces made, those the cap then dropped included, where the shatter throws too.
     /// </summary>
     /// <remarks>
     /// stand-in: the game's node flags (bit 0 skips a node's own mesh, bit 1 its children) are taken to be the hidden
@@ -45,11 +45,11 @@ sealed class DebrisField(DebrisLimits limits)
     /// acceptance bounds the live count by the cap, so a shatter leaves the newest pieces within the cap, oldest removed
     /// first, as a removal before each spawn that would pass it would (removed in batches, not one per spawn).
     /// </remarks>
-    public int Shatter(PlacedObject unit, Sod model, UnitCombatState state, ShipPose pose, Func<double> random)
+    public void Shatter(PlacedObject unit, Sod model, UnitCombatState state, ShipPose pose, Func<double> random)
     {
         LastMade = 0;
         if (!limits.AllowsDebris)
-            return 0;
+            return;
         var made = 0;
         var showing = DamageNodes.ShowingNodes(model, state).ToHashSet();
         var damage = model.Nodes.FirstOrDefault(n => n.Name.Equals("damage", StringComparison.OrdinalIgnoreCase));
@@ -152,8 +152,6 @@ sealed class DebrisField(DebrisLimits limits)
             LastMade = made;
             DropOldest();
         }
-
-        return made;
     }
 
     // Removes the oldest pieces over the cap.

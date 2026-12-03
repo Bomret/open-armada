@@ -885,8 +885,8 @@ public sealed class CombatWorld
     /// The game's group move (<see cref="Formation"/>): the ships of <c>ships</c> (in selection order) that take a
     /// move order are laid on the group formation around <c>click</c> (the world's X, Z, already inside the map), and
     /// each gets its own move order to its cell (<see cref="Move"/>). A station, a ship that cannot move, a derelict,
-    /// dying or coasting ship takes none and leaves the grid as it was. One ship that takes it goes to the click.
-    /// <c>spacing</c> is FORMATION_SPACING and <c>midY</c> the middle of the combat band, which the cells are matched
+    /// dying or coasting ship takes none and leaves the grid as it was. One ship that takes it goes to the click
+    /// and records a <see cref="CauseRoot.Move"/> order, as a single click does. <c>spacing</c> is FORMATION_SPACING and <c>midY</c> the middle of the combat band, which the cells are matched
     /// at. A cell outside <c>bounds</c> goes to the nearest point of the map's edge, as a single click does.
     /// </summary>
     /// <remarks>
@@ -900,7 +900,7 @@ public sealed class CombatWorld
         var taking = ships.Where(s => State(s) is { Mobile: true, Immobile: false }).ToList();
         if (taking.Count == 1)
         {
-            Move(taking[0], click.X, click.Y, CauseRoot.GroupMove);
+            Move(taking[0], click.X, click.Y, CauseRoot.Move);
 
             return;
         }
@@ -1518,9 +1518,9 @@ public sealed class CombatWorld
         var hostile = CombatRules.Hostile(party.Team, target.Team);
         if (target.Derelict)
         {
-            if (hostile)
+            if (survivors is { } kept)
             {
-                Capture(party, target, party.Size, events);
+                Capture(party, target, kept, events);
 
                 return;
             }

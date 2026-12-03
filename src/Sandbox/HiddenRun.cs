@@ -16,10 +16,7 @@ public sealed class HiddenRun(bool minimized)
     /// <summary>Records one frame; returns whether the run forces its draw, which is when the window cannot draw it.</summary>
     public bool Frame(bool windowCanDraw)
     {
-        if (!windowCanDraw)
-        {
-            _hidden = true;
-        }
+        _hidden |= !windowCanDraw;
 
         return !windowCanDraw;
     }

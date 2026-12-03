@@ -12,7 +12,8 @@ public static class PlaySources
     /// <summary>
     /// The camera's arrow-key scroll, x right and y up, each -1 to 1. In a play run it is the arrow keys the run holds
     /// (<c>runHolds</c> takes a key name: <c>Left</c>, <c>Right</c>, <c>Up</c>, <c>Down</c>); otherwise <c>real</c>,
-    /// the polled <c>ui_*</c> axes.
+    /// the polled <c>ui_*</c> axes. The two agree because Godot's default <c>ui_left</c>, <c>ui_right</c>,
+    /// <c>ui_up</c>, and <c>ui_down</c> are those arrow keys; a remap of the <c>ui_*</c> actions would split them.
     /// </summary>
     public static Vector2 CameraKeys(bool playRun, Func<string, bool> runHolds, Vector2 real)
     {

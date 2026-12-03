@@ -69,7 +69,9 @@ public partial class PlayDriver(PlayRun run, bool minimized = false) : Node
         }
     }
 
-    // Draws the frame when its window cannot, with the frame's step; a forced draw that fails ends the run (INV-0007).
+    // Draws the frame when its window cannot, with the frame's step. ForceDraw returns nothing and reports an engine-side
+    // failure as a Godot error print, not as an exception, so the catch covers only a managed exception from the call,
+    // which ends the run (INV-0007). A frame the engine failed to draw shows in the repro check's frame comparison.
     void DrawIfHidden(double step)
     {
         if (!_hidden.Frame(DisplayServer.WindowCanDraw()))

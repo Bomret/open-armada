@@ -233,9 +233,6 @@ public sealed class PlayScript
     /// <summary>The script's path as given; problems and log entries name it.</summary>
     public required string Path { get; init; }
 
-    /// <summary>The script's file name without extension: the name of its output folder under <c>play-out/</c>.</summary>
-    public string Stem => System.IO.Path.GetFileNameWithoutExtension(Path);
-
     /// <summary>The steps in file order.</summary>
     public required IReadOnlyList<PlayStep> Steps { get; init; }
 

@@ -159,6 +159,11 @@ A definition a unit names in a `weaponN` key, which fires ordnance from the unit
 and within a range. A beam weapon has class label `cannon`; a torpedo launcher has `launcher`.
 _Avoid_: gun, turret, hardpoint
 
+**Special weapon**
+A **Weapon** whose definition sets `special = 1`, whatever its class label. It fires only by the
+**Special-weapon order** and spends **Special energy**, never as part of an attack.
+_Avoid_: toggle weapon, special ability, special
+
 **Ordnance**
 The definition a weapon names in its `ordName` key: what one shot does on a hit and how it is drawn.
 _Avoid_: projectile, shot definition, ammo

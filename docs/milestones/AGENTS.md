@@ -4,9 +4,11 @@ Each file in this folder lists where in `Armada.exe` one milestone of the [roadm
 investigation. A scope file is the input to that milestone's `/superdev:plan` interview. The roadmap owns each
 milestone's goal, runnable mode, and done condition.
 
+- [M3b Special weapons](m3b-special-weapons.md)
 - [M5 Dilithium loop](m5-dilithium-loop.md)
 
-A scope file is written when its milestone is next, so its leads are fresh.
+A scope file is written when its milestone is next, so its leads are fresh. The parallel track M3b is the exception:
+its scope file is written when the track opens, and each family plan refreshes the leads it uses.
 
 ## Leads
 

@@ -1,7 +1,8 @@
 # Milestone roadmap
 
 This roadmap orders the work of Open Armada toward the [skirmish release](../CONTEXT.md#roadmap). The
-milestones M1 to M11 lead to that release. The original's interface and the campaign missions follow it.
+milestones M1 to M11 and the parallel track M3b lead to that release. The original's interface and the campaign
+missions follow it.
 
 ## How the roadmap works
 
@@ -14,11 +15,15 @@ the original's panels.
 
 The project plans each milestone as its own feature, with its own `/superdev:plan` interview and its own
 feature label. The roadmap has no dates. Its one record of progress is the list of finished milestones under
-[Done milestones](#done-milestones), which holds M1 to M3 and carries no other status. The next milestone is
-the first one after them. The pull requests and the issue tracker show the progress of each milestone.
+[Done milestones](#done-milestones), which holds M1 to M3 and carries no other status. The milestones M4 to
+M11 form a sequence, and the next milestone is the first of them that is not done. The pull requests and the
+issue tracker show the progress of each milestone.
 
-Housekeeping plans, such as tests, code style, and hygiene, run between milestones. A housekeeping plan
-never runs ahead of the next milestone's plan.
+M3b is a parallel track beside that sequence. Its family plans run beside M4 to M9, one family at a time, and a
+family plan never runs ahead of the next milestone's plan.
+
+Housekeeping plans, such as tests, code style, and hygiene, run between the milestones of M4 to M11. A
+housekeeping plan never runs ahead of the next milestone's plan.
 
 Every milestone covers the four playable stock races: Federation, Klingon, Romulan, and Borg. The other
 races of `races.odf` follow with the campaign missions.
@@ -42,7 +47,7 @@ The roadmap rests on these recorded decisions and invariants:
 - Invariants: [INV-0001](invariants.md#inv-0001), [INV-0003](invariants.md#inv-0003),
   [INV-0008](invariants.md#inv-0008), and [INV-0013](invariants.md#inv-0013).
 
-Each of M4 to M11 states its goal and these parts:
+Each of M3b and M4 to M11 states its goal and these parts:
 
 - **Runnable mode:** what a person can run at the end of the milestone.
 - **Done when:** the observable outcome that ends the milestone, and whether checking it needs an install.
@@ -70,13 +75,28 @@ M2 opens a map or a layout as a live 3D scene.
 
 ### M3 Combat
 
-M3 runs the combat rules in the map sandbox: attack, damage, capture, assimilation, special weapons, and
-forced motion ([combat rules](rules/combat-rules.md)).
+M3 runs the combat rules in the map sandbox: attack, damage, capture, assimilation, and forced motion
+([combat rules](rules/combat-rules.md)). Of the special weapons it runs two Borg ones, the Holding Beam and the
+Auto-Assimilator, with the forced motion of the Holding Beam's hold. The other special weapons are M3b's.
 
 - **Runnable mode:** the map sandbox with combat, and play runs that drive it
   (`README.md`, [Run a play script](../README.md#run-a-play-script)).
 
 ## Milestones to the skirmish release
+
+### M3b Special weapons
+
+M3b runs the special weapons of the four playable races that M3 leaves out. It runs beside M4 to M9 as a parallel
+track. Each special-weapon family is investigated in `Armada.exe` first and then planned as its own feature
+([ADR 0004](adr/0004-combat-follows-rules-recovered-from-the-game.md)), one family at a time. Until its family
+lands, the map sandbox leaves a special weapon out of its unit's weapons and reports it.
+
+- **Runnable mode:** the map sandbox with combat, where a unit runs each special weapon of a built family.
+- **Done when:** every special weapon that the scope file gives to M3b runs in the map sandbox by its recovered rule,
+  and the sandbox reports none of them as left out. Checking the play runs needs an install.
+- **Depends on:** M3.
+- **Investigate:** the specials 0x4d9010–0x4e9350, the timed effects 0x55ef00–0x5648b0, and the firing routine
+  0x509bd0. Scope: [M3b scope](milestones/m3b-special-weapons.md), which the next family's plan starts from.
 
 ### M4 Event store
 
@@ -119,7 +139,8 @@ shipyard, and construction is a later milestone.
 - **Depends on:** M4.
 - **Investigate:** the buildings and support ships 0x454970–0x45fb80, the starbase process
   0x430710–0x436000, and the scrap of the map objects 0x44afc0–0x4548d0. Scope:
-  [M5 scope](milestones/m5-dilithium-loop.md).
+  [M5 scope](milestones/m5-dilithium-loop.md). The freighter's mining beam, a special weapon, is M5's; the
+  [M3b scope](milestones/m3b-special-weapons.md) lists it and its lead.
 
 ### M6 Construction
 
@@ -165,7 +186,8 @@ M9 hides from each team what its units do not see.
   unit of that team sees it. Checking the game needs an install.
 - **Depends on:** M8.
 - **Investigate:** the fog of war, shroud, cloak fog, and scan grid of 0x446d70–0x44a7e0, and the cloaking
-  of 0x462d80–0x469a40.
+  of 0x462d80–0x469a40. Cloaking and cloak detection, special weapons of the four races, are M9's; the
+  [M3b scope](milestones/m3b-special-weapons.md) lists them and their leads.
 
 ### M10 AI team
 
@@ -174,7 +196,7 @@ M10 adds an [AI team](../CONTEXT.md#combat) that builds, expands, and attacks.
 - **Runnable mode:** a game in which an AI team plays one team.
 - **Done when:** the AI team builds mining stations and shipyards, mines dilithium, builds warships, and
   attacks the units of the person's team. Checking the game needs an install.
-- **Depends on:** M9.
+- **Depends on:** M9 and M3b.
 - **Investigate:** the strategic AI 0x401570–0x4233b0 and the starbase AI 0x430710–0x436000.
 
 ### M11 Skirmish release

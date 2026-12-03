@@ -36,7 +36,8 @@ public class UnitHistoryTests
             }),
             1,
             () => 0,
-            (_, _, pose) => pose.Position
+            (_, _, pose) => pose.Position,
+            recordHistory: true
         )
         {
             BlackHoles = holes ?? [],
@@ -51,6 +52,122 @@ public class UnitHistoryTests
     }
 
     [TestMethod]
+    public void AWorldBuiltWithoutTheOptInKeepsNoHistoryHoweverLongItFights()
+    {
+        var shooters = new[] { Shooter("a1", 200), Shooter("a2") };
+        var b = Target(shields: 50);
+        var specs = new[] { shooters[0], shooters[1], b };
+        var world = new CombatWorld(
+            new UnitPoses(specs.Select(s => s.Object)),
+            specs.Select(s => new CombatUnit
+            {
+                Unit = s.Object,
+                Profile = s.Profile,
+                DefinitionName = s.Object.Label + ".odf",
+                Radius = 0,
+                Mobile = false,
+            }),
+            1,
+            () => 0,
+            (_, _, pose) => pose.Position
+        );
+        world.Attack(shooters[0].Object, b.Object);
+
+        Ticks(world, 300);
+
+        world.State(b.Object).Should().BeNull("the fight ran: the target was destroyed and left");
+        world.History.Should().BeNull();
+    }
+
+    // Every unit's recorded fields at full precision ("gone" once it left), and the live debris pieces.
+    static string StateOf(CombatWorld world, UnitPoses poses, IEnumerable<PlacedObject> units) =>
+        string.Join(
+            '\n',
+            units.Select(u =>
+                world.State(u) is { } s
+                    ? string.Join(
+                        ' ',
+                        RecordedFields.Of(s, poses.Pose(u), null, null).Select(f => $"{f.Field}={f.Value}")
+                    )
+                    : "gone"
+            )
+        ) + $"\ndebris={world.Debris.Count}";
+
+    // Two fighters whose beams roll a hit chance and a damage variance, and a target they destroy.
+    static List<string> FightStates(bool history)
+    {
+        var beam = Beam(damage: 10, variance: 5, life: 0.1f);
+        var specs = new[]
+        {
+            new Spec(Placed("a1", 1, 0), Profile([Weapon(beam, delay: 0.5f, range: 300, hitChance: 0.5f)])),
+            new Spec(Placed("a2", 1, 20), Profile([Weapon(beam, delay: 0.5f, range: 300, hitChance: 0.5f)])),
+            new Spec(Placed("b", 2, 100), Profile([Weapon(beam, delay: 0.5f, range: 300)], maxHealth: 20, hull: 10)),
+        };
+        var poses = new UnitPoses(specs.Select(s => s.Object));
+        var world = new CombatWorld(
+            poses,
+            specs.Select(s => new CombatUnit
+            {
+                Unit = s.Object,
+                Profile = s.Profile,
+                DefinitionName = s.Object.Label + ".odf",
+                Radius = 0,
+                Mobile = false,
+            }),
+            1,
+            new Random(11).NextDouble,
+            (_, _, pose) => pose.Position,
+            recordHistory: history
+        );
+        world.Attack(specs[0].Object, specs[2].Object);
+        var states = new List<string>();
+        for (var i = 0; i < 600; i++)
+        {
+            world.Step(CombatWorld.Tick);
+            states.Add(StateOf(world, poses, specs.Select(s => s.Object)));
+        }
+
+        (world.History == null).Should().Be(!history);
+        return states;
+    }
+
+    [TestMethod]
+    public void TheSameFightWithAndWithoutTheOptInLeavesEveryUnitInTheSameStateAtEveryTick()
+    {
+        var recorded = FightStates(history: true);
+        var unrecorded = FightStates(history: false);
+
+        unrecorded.Should().Equal(recorded);
+        recorded[^1].Should().Contain("gone", "the fight destroys the target");
+        recorded[0].Should().NotBe(recorded[^1]);
+    }
+
+    [TestMethod]
+    public void AShatterThatThrowsAfterWritingThrowsAndLeavesTheSameStateWithAndWithoutTheOptIn()
+    {
+        (int Debris, string? Unit) Shatter(bool history)
+        {
+            var draws = 0;
+            var world = ModelWorld(
+                Limits(),
+                () => ++draws > 16 ? throw new InvalidOperationException("draw") : 0,
+                history
+            );
+            var step = () => Ticks(world, 1);
+
+            step.Should().Throw<InvalidOperationException>();
+            (world.History == null).Should().Be(!history);
+            var unit = world.Units.SingleOrDefault();
+            return (world.Debris.Count, unit == null ? null : $"{unit.Destroyed} {unit.Dying} {unit.Shields}");
+        }
+
+        var recorded = Shatter(history: true);
+
+        Shatter(history: false).Should().Be(recorded);
+        recorded.Debris.Should().Be(2, "the pieces made before the throw still exist");
+    }
+
+    [TestMethod]
     public void EveryUnitsHistoryStartsWithOneEnterChangeAtTickZeroHoldingEveryRecordedField()
     {
         var a = Shooter("a");
@@ -58,7 +175,7 @@ public class UnitHistoryTests
         var world = WorldOf(null, a, b);
         Ticks(world, 3);
 
-        var entry = world.History.ChangesOf("b-1").First();
+        var entry = world.History!.ChangesOf("b-1").First();
 
         (entry.Kind, entry.Tick, entry.Cause).Should().Be((ChangeKind.Enter, 0, Cause.None));
         entry
@@ -66,7 +183,7 @@ public class UnitHistoryTests
             .Should()
             .Contain(["team", "pos", "vel", "shields", "crew", "special", "dying", "destroyed", "target", "damage"])
             .And.Contain(["transport", "specialWeapon", "debris", "shieldDown", "coasting", "immobile"]);
-        world.History.ChangesOf("a-1").Count(c => c.Kind == ChangeKind.Enter).Should().Be(1);
+        world.History!.ChangesOf("a-1").Count(c => c.Kind == ChangeKind.Enter).Should().Be(1);
     }
 
     [TestMethod]
@@ -80,7 +197,7 @@ public class UnitHistoryTests
         world.Attack(a2.Object, b.Object);
         Ticks(world, 10);
 
-        var hits = world.History.ChangesOf("b-1").Where(c => c.Kind == ChangeKind.Hit).ToList();
+        var hits = world.History!.ChangesOf("b-1").Where(c => c.Kind == ChangeKind.Hit).ToList();
 
         hits.Select(h => h.Tick).Distinct().Should().HaveCount(1, "both shots land in one tick");
         hits.Select(h => h.Cause)
@@ -99,7 +216,7 @@ public class UnitHistoryTests
         Ticks(world, 10);
 
         world
-            .History.ChangesOf("b-1")
+            .History!.ChangesOf("b-1")
             .First(c => c.Kind == ChangeKind.Hit)
             .Cause.Should()
             .Be(new Cause(CauseRoot.Pick, Actor: "a-1"));
@@ -120,7 +237,7 @@ public class UnitHistoryTests
 
         Ticks(world, 300);
 
-        var changes = world.History.ChangesOf("b-1");
+        var changes = world.History!.ChangesOf("b-1");
         changes.Count(c => c.Kind == ChangeKind.Hit).Should().Be(1);
         var removal = changes.Single(c => c.Kind == ChangeKind.Removal);
         removal.Cause.Should().Be(changes.Single(c => c.Kind == ChangeKind.Hit).Cause);
@@ -133,7 +250,7 @@ public class UnitHistoryTests
 
     // A unit with a model of four faces (density 1 makes three pieces: the accumulator reads 1, 2, 2, 2), ended in the
     // next tick.
-    static CombatWorld ModelWorld(DebrisLimits limits, Func<double>? random = null)
+    static CombatWorld ModelWorld(DebrisLimits limits, Func<double>? random = null, bool history = true)
     {
         var spec = Target();
         var world = new CombatWorld(
@@ -152,7 +269,8 @@ public class UnitHistoryTests
             1,
             random ?? (() => 0),
             (_, _, pose) => pose.Position,
-            debris: limits
+            debris: limits,
+            recordHistory: history
         );
         var state = world.State(spec.Object)!;
         state.Dying = true;
@@ -163,7 +281,7 @@ public class UnitHistoryTests
 
     static FieldChange DebrisOfRemoval(CombatWorld world) =>
         world
-            .History.ChangesOf("b-1")
+            .History!.ChangesOf("b-1")
             .Single(c => c.Kind == ChangeKind.Removal)
             .Fields.Single(f => f.Field == "debris");
 
@@ -233,7 +351,7 @@ public class UnitHistoryTests
         var world = WorldOf([hole], b);
         Ticks(world, 5);
 
-        var changes = world.History.ChangesOf("b-1").Skip(1).ToList();
+        var changes = world.History!.ChangesOf("b-1").Skip(1).ToList();
 
         changes.Select(c => c.Kind).Should().Equal(ChangeKind.Swallow, ChangeKind.Removal);
         changes.Select(c => c.Cause).Distinct().Should().Equal(new Cause(CauseRoot.BlackHole, Actor: "black-hole:1"));
@@ -246,7 +364,7 @@ public class UnitHistoryTests
         var b = Target();
         var world = WorldOf(null, b);
         var state = world.State(b.Object)!;
-        var history = world.History;
+        var history = world.History!;
 
         var thrown = () => history.Record(ChangeKind.Hit, Cause.None, state, () =>
             {
@@ -302,7 +420,7 @@ public class UnitHistoryTests
         var world = WorldOf(null, a, b);
         Ticks(world, 10);
 
-        var lines = world.History.Text().TrimEnd('\n').Split('\n');
+        var lines = world.History!.Text().TrimEnd('\n').Split('\n');
 
         lines[0].Should().StartWith("tick=0 unit=a-1 enter cause=none actor=none team=->1 ");
         var hit = lines.First(l => l.Contains(" hit "));
@@ -460,8 +578,9 @@ public class UnitHistoryTests
                 && (
                     line.Contains("_history.Record(")
                     || line.Contains("_history.Enter(")
-                    || line.StartsWith("public UnitHistory History")
-                    || line.StartsWith("readonly UnitHistory _history")
+                    || line.StartsWith("public UnitHistory? History")
+                    || line.StartsWith("readonly UnitHistory? _history")
+                    || line == "if (_history == null)"
                     || line.StartsWith("_history = new UnitHistory(")
                 )
             )
@@ -500,6 +619,16 @@ public class UnitHistoryTests
         HistoryReads("Other.cs", ["var text = combat.History.Text();"]).Should().ContainSingle();
         HistoryReads("Other.cs", ["var h = _history;"]).Should().ContainSingle();
         HistoryReads("Other.cs", ["// the History is not read here"]).Should().BeEmpty();
+    }
+
+    // The opt-in's null check is allowed in the combat world exactly as written, and a read beside it is found.
+    [TestMethod]
+    public void TheCombatWorldsNullCheckOfTheHistoryIsAllowedOnlyAsWrittenAndOnlyThere()
+    {
+        HistoryReads("CombatWorld.cs", ["        if (_history == null)"]).Should().BeEmpty();
+        HistoryReads("CombatWorld.cs", ["if (_history == null || _history.Count(tag) > 0)"]).Should().ContainSingle();
+        HistoryReads("CombatWorld.cs", ["var n = _history?.Count(tag);"]).Should().ContainSingle();
+        HistoryReads("Other.cs", ["if (_history == null)"]).Should().ContainSingle();
     }
 
     [TestMethod]

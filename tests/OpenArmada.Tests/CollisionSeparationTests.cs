@@ -96,7 +96,7 @@ public class CollisionSeparationTests
                     ),
             };
         });
-        var world = new CombatWorld(poses, units, 1, () => 0, (_, _, pose) => pose.Position)
+        var world = new CombatWorld(poses, units, 1, () => 0, (_, _, pose) => pose.Position, recordHistory: true)
         {
             MaxPreventionRotation = maxPrevention,
         };
@@ -592,8 +592,8 @@ public class CollisionSeparationTests
         var (beforeA, beforeB) = (rig.At("a"), rig.At("b"));
         rig.Tick();
 
-        var a = rig.World.History.ChangesOf("s-1").Single(c => c.Kind == ChangeKind.Separation);
-        var b = rig.World.History.ChangesOf("s-2").Single(c => c.Kind == ChangeKind.Separation);
+        var a = rig.World.History!.ChangesOf("s-1").Single(c => c.Kind == ChangeKind.Separation);
+        var b = rig.World.History!.ChangesOf("s-2").Single(c => c.Kind == ChangeKind.Separation);
         static Vector3 Parse(string s)
         {
             var n = s.Split(',').Select(x => float.Parse(x, CultureInfo.InvariantCulture)).ToArray();

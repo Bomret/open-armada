@@ -172,6 +172,7 @@ public partial class MapSandboxView(MapSandbox sandbox, string? screenshot, Play
             gap => AddGap(gap),
             (unit, name, pose) => art!.HardpointPosition(unit, name, pose),
             ModelOf,
+            play != null,
             play == null ? null : PlayScript.Seed
         );
         AddChild(orders);

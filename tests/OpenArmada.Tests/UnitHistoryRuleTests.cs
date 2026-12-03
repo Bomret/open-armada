@@ -28,7 +28,8 @@ public class UnitHistoryRuleTests
             }),
             1,
             () => 0,
-            (_, _, pose) => pose.Position
+            (_, _, pose) => pose.Position,
+            recordHistory: true
         );
 
     static void Ticks(CombatWorld world, int count)
@@ -40,7 +41,7 @@ public class UnitHistoryRuleTests
     }
 
     static IReadOnlyList<Change> Of(CombatWorld world, string tag, ChangeKind kind) =>
-        world.History.ChangesOf(tag).Where(c => c.Kind == kind).ToList();
+        world.History!.ChangesOf(tag).Where(c => c.Kind == kind).ToList();
 
     static SpecialWeaponProfile Assimilator() =>
         new()
@@ -109,7 +110,7 @@ public class UnitHistoryRuleTests
         world.State(unit.Object)!.SpecialEnergy = 50;
         Ticks(world, 5);
 
-        world.History.Count("a-1", ChangeKind.Regain).Should().Be(0);
+        world.History!.Count("a-1", ChangeKind.Regain).Should().Be(0);
     }
 
     [TestMethod]
@@ -237,7 +238,7 @@ public class UnitHistoryRuleTests
         Ticks(world, 60);
 
         var landings = world
-            .History.ChangesOf("ship-1")
+            .History!.ChangesOf("ship-1")
             .Where(c => c.Kind is ChangeKind.Boarding or ChangeKind.Capture)
             .ToList();
 

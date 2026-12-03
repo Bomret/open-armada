@@ -99,7 +99,14 @@ public class BlackHoleTests
         }
 
         var poses = new UnitPoses(units);
-        var world = new CombatWorld(poses, combat, 1, new Random(7).NextDouble, (_, _, pose) => pose.Position)
+        var world = new CombatWorld(
+            poses,
+            combat,
+            1,
+            new Random(7).NextDouble,
+            (_, _, pose) => pose.Position,
+            recordHistory: true
+        )
         {
             BlackHoles = holes,
         };
@@ -455,7 +462,7 @@ public class BlackHoleTests
         var rig = Build(new Vector3(0, 0, 50), NoCrew, Hole(Vector3.Zero));
         rig.Tick(2);
 
-        var pulls = rig.World.History.ChangesOf("u-1").Where(c => c.Kind == ChangeKind.Pull).ToList();
+        var pulls = rig.World.History!.ChangesOf("u-1").Where(c => c.Kind == ChangeKind.Pull).ToList();
 
         pulls.Select(c => c.Tick).Should().Equal(1, 2);
         pulls.Select(c => c.Cause).Distinct().Should().Equal(new Cause(CauseRoot.BlackHole, Actor: "black-hole:1"));

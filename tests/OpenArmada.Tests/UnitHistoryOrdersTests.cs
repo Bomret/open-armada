@@ -36,7 +36,8 @@ public class UnitHistoryOrdersTests
             }),
             1,
             () => 0,
-            (_, _, pose) => pose.Position
+            (_, _, pose) => pose.Position,
+            recordHistory: true
         );
 
         return (world, poses);
@@ -51,7 +52,7 @@ public class UnitHistoryOrdersTests
     }
 
     static List<Change> Of(CombatWorld world, string tag, ChangeKind kind) =>
-        world.History.ChangesOf(tag).Where(c => c.Kind == kind).ToList();
+        world.History!.ChangesOf(tag).Where(c => c.Kind == kind).ToList();
 
     [TestMethod]
     public void AnAttackOrderRecordsOneOrderChangeAndTheNextThinkSetsTheTarget()
@@ -91,7 +92,8 @@ public class UnitHistoryOrdersTests
             }),
             1,
             () => 0,
-            (_, _, pose) => pose.Position
+            (_, _, pose) => pose.Position,
+            recordHistory: true
         );
 
         return (world, ships);
@@ -152,7 +154,7 @@ public class UnitHistoryOrdersTests
         var (world, _) = Flyers(null, 0);
         Ticks(world, 100);
 
-        world.History.ChangesOf("s-1").Select(c => c.Kind).Should().Equal(ChangeKind.Enter);
+        world.History!.ChangesOf("s-1").Select(c => c.Kind).Should().Equal(ChangeKind.Enter);
     }
 
     [TestMethod]
@@ -226,7 +228,7 @@ public class UnitHistoryOrdersTests
         var objects = world.Tags().Keys.ToDictionary(k => k.Label);
 
         world.SpecialWeapon(objects["borg"], 4, objects["t"]).Should().BeFalse("no weapon on slot 4");
-        world.History.Count("borg-1").Should().Be(0);
+        world.History!.Count("borg-1").Should().Be(0);
         world.SpecialWeapon(objects["borg"], 3, objects["t"]).Should().BeTrue();
         world.SpecialWeapon(objects["borg"], 3, null).Should().BeTrue();
 
@@ -338,7 +340,8 @@ public class UnitHistoryOrdersTests
             ],
             1,
             () => 0,
-            (_, _, pose) => pose.Position
+            (_, _, pose) => pose.Position,
+            recordHistory: true
         )
         {
             Planner = planner,
@@ -386,6 +389,6 @@ public class UnitHistoryOrdersTests
 
         world.Attack(objects.First(k => k.Label == "a"), objects.First(k => k.Label == "t")).Should().BeFalse();
 
-        world.History.Count("a-1").Should().Be(0);
+        world.History!.Count("a-1").Should().Be(0);
     }
 }

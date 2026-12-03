@@ -52,7 +52,7 @@ public class PushOutTests
             Mobile = true,
             Motion = motion,
         };
-        var world = new CombatWorld(poses, [combat], 1, () => 0, (_, _, pose) => pose.Position)
+        var world = new CombatWorld(poses, [combat], 1, () => 0, (_, _, pose) => pose.Position, recordHistory: true)
         {
             Obstacles = obstacles,
         };
@@ -278,7 +278,7 @@ public class PushOutTests
         free.World.Move(free.Unit, 0, 50);
         free.Tick(10);
         string[] motion = ["pos", "vel", "pitch", "yaw", "roll"];
-        free.World.History.ChangesOf("s-1")
+        free.World.History!.ChangesOf("s-1")
             .Where(c =>
                 c.Kind is ChangeKind.Pull or ChangeKind.PushOut or ChangeKind.Separation
                 || (c.Kind != ChangeKind.Enter && c.Fields.Any(f => motion.Contains(f.Field)))
@@ -288,7 +288,7 @@ public class PushOutTests
 
         var inside = Build(new Vector3(0, 0, 100), null, 25, Field);
         inside.Tick();
-        var change = inside.World.History.ChangesOf("s-1").Single(c => c.Kind == ChangeKind.PushOut);
+        var change = inside.World.History!.ChangesOf("s-1").Single(c => c.Kind == ChangeKind.PushOut);
 
         change.Cause.Should().Be(new Cause(CauseRoot.PushOut));
         change.Fields.Select(f => f.Field).Should().Contain("pos");
@@ -303,7 +303,7 @@ public class PushOutTests
         rig.Tick(600);
 
         var ended = rig
-            .World.History.ChangesOf("s-1")
+            .World.History!.ChangesOf("s-1")
             .Where(c => c.Kind == ChangeKind.PushOut)
             .Single(c => c.Fields.Any(f => f.Field == "move"));
 

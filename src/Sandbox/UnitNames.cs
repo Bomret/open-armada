@@ -9,8 +9,9 @@ namespace OpenArmada.Sandbox;
 /// is empty. When several units share a name, <c>name#k</c> is the k-th of them (from 1) in the order the units
 /// were given, and the bare name is ambiguous. A label that itself reads like such a name (<c>ship#2</c> beside
 /// two units named <c>ship</c>) is ambiguous too, and <see cref="Name"/> gives it in quotes. <c>@tag</c> addresses a unit by
-/// its unit tag, matched without regard to case; it never names a label, so a label that starts with <c>@</c> is given
-/// in quotes too.
+/// its unit tag, matched without regard to case; it never names a label, so a lone label that starts with <c>@</c> is
+/// given in quotes too. Several units that share such a label are still named <c>@label#k</c>, which resolves to the
+/// k-th of them unless it is a unit tag.
 /// </summary>
 public sealed class UnitNames
 {
@@ -79,14 +80,12 @@ public sealed class UnitNames
     /// <summary>The name a play script addresses the unit by; the unit must be one of <see cref="Units"/>.</summary>
     public string Name(PlacedObject unit) => _names[unit];
 
-    /// <summary>The unit that <c>name</c> addresses, or the problem: unknown, or a bare name that several units share. <c>@tag</c> resolves to a tag only, never a label.</summary>
+    /// <summary>The unit that <c>name</c> addresses, or the problem: unknown, or a bare name that several units share. <c>@tag</c> resolves to a tag, or to a generated <c>@label#k</c>, never to a bare label.</summary>
     public (PlacedObject? Unit, string? Problem) Resolve(string name)
     {
-        if (name.StartsWith('@'))
+        if (name.StartsWith('@') && _byTag.TryGetValue(name[1..], out var tagged))
         {
-            return _byTag.TryGetValue(name[1..], out var tagged)
-                ? (tagged, null)
-                : (null, $"unknown unit tag '{name}'");
+            return (tagged, null);
         }
 
         var hash = name.LastIndexOf('#');
@@ -101,6 +100,11 @@ public sealed class UnitNames
             && several.Count > 1
                 ? several[k - 1]
                 : null;
+        if (name.StartsWith('@'))
+        {
+            return generated != null ? (generated, null) : (null, $"unknown unit tag '{name}'");
+        }
+
         if (_byName.TryGetValue(name, out var same))
         {
             if (generated != null)

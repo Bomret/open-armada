@@ -72,6 +72,17 @@ public class UnitTagTests
     }
 
     [TestMethod]
+    public void TwoLabelsThatStartWithAtAreNamedByNumberAndEachNameResolvesToItsUnit()
+    {
+        var a1 = Placed("@a", 1, 0);
+        var a2 = Placed("@a", 1, 10);
+        var names = new UnitNames([a1, a2], WorldOf((a1, "kvorcha.odf"), (a2, "kvorcha.odf")).Tags());
+
+        names.Resolve(names.Name(a1)).Unit.Should().BeSameAs(a1);
+        names.Resolve(names.Name(a2)).Unit.Should().BeSameAs(a2);
+    }
+
+    [TestMethod]
     public void AtTagResolvesWithoutRegardToCase()
     {
         var k1 = Placed("a", 1, 0);

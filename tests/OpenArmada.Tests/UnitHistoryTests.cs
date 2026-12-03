@@ -131,6 +131,94 @@ public class UnitHistoryTests
             .Be(new FieldChange("debris", "none", "0"), "no model, no pieces");
     }
 
+    // A unit with a model of four faces (density 1 makes three pieces: the accumulator reads 1, 2, 2, 2), ended in the
+    // next tick.
+    static CombatWorld ModelWorld(DebrisLimits limits, Func<double>? random = null)
+    {
+        var spec = Target();
+        var world = new CombatWorld(
+            new UnitPoses([spec.Object]),
+            [
+                new CombatUnit
+                {
+                    Unit = spec.Object,
+                    Profile = spec.Profile,
+                    DefinitionName = "b.odf",
+                    Radius = 0,
+                    Mobile = false,
+                    Model = DebrisTests.Model(DebrisTests.MeshNode("hull", "", 4)),
+                },
+            ],
+            1,
+            random ?? (() => 0),
+            (_, _, pose) => pose.Position,
+            debris: limits
+        );
+        var state = world.State(spec.Object)!;
+        state.Dying = true;
+        state.DyingRemaining = 0;
+
+        return world;
+    }
+
+    static FieldChange DebrisOfRemoval(CombatWorld world) =>
+        world
+            .History.ChangesOf("b-1")
+            .Single(c => c.Kind == ChangeKind.Removal)
+            .Fields.Single(f => f.Field == "debris");
+
+    static DebrisLimits Limits(float density = 1, int max = 100) =>
+        new()
+        {
+            Density = density,
+            MaxChunks = max,
+            MaxLifetime = 1,
+            MaxAngularVelocity = 4,
+            MaxVelocity = 10,
+        };
+
+    [TestMethod]
+    public void TheRemovalOfAUnitWithAModelRecordsTheNumberOfPiecesItMade()
+    {
+        var world = ModelWorld(Limits());
+        Ticks(world, 1);
+
+        DebrisOfRemoval(world).Should().Be(new FieldChange("debris", "none", "3"));
+    }
+
+    [TestMethod]
+    public void TheRemovalCountsThePiecesTheCapThenDroppedAndNotTheLiveOnes()
+    {
+        var world = ModelWorld(Limits(max: 2));
+        Ticks(world, 1);
+
+        world.Debris.Count.Should().Be(2);
+        DebrisOfRemoval(world).Should().Be(new FieldChange("debris", "none", "3"));
+    }
+
+    [TestMethod]
+    public void TheRemovalWithDebrisOffRecordsZeroPieces()
+    {
+        var world = ModelWorld(Limits(density: 0));
+        Ticks(world, 1);
+
+        DebrisOfRemoval(world).Should().Be(new FieldChange("debris", "none", "0"));
+    }
+
+    [TestMethod]
+    public void AShatterThatThrowsAfterMakingPiecesRecordsThePiecesItMade()
+    {
+        var draws = 0;
+        // eight draws make one piece: the third piece fails at its first draw
+        var world = ModelWorld(Limits(), () => ++draws > 16 ? throw new InvalidOperationException("draw") : 0);
+
+        var step = () => Ticks(world, 1);
+
+        step.Should().Throw<InvalidOperationException>();
+        world.Debris.Count.Should().Be(2);
+        DebrisOfRemoval(world).Should().Be(new FieldChange("debris", "none", "2"));
+    }
+
     [TestMethod]
     public void ASwallowedUnitRecordsTheSwallowAndThenTheRemovalUnderTheBlackHole()
     {
@@ -239,6 +327,17 @@ public class UnitHistoryTests
     }
 
     [TestMethod]
+    public void TheEntryIsNotCountedSoChangesEnterIsAParseProblemNamingItsLine()
+    {
+        var script = PlayScript.Parse("wait 1\nexpect b changes:enter >= 1\nexpect b changes:hit >= 1", "x.play");
+
+        script
+            .Problems.Should()
+            .Equal("x.play line 2: 'changes' counts the changes after the entry, so 'enter' has none");
+        script.Steps.OfType<ExpectStep>().Select(s => s.Field).Should().Equal("changes:hit");
+    }
+
+    [TestMethod]
     public void AHistoryStepWritesItsOwnFileBesideTheDumpsAndADumpNameEndingInHistoryDoesNotParse()
     {
         var script = PlayScript.Parse("history h\ndump h.history\ndump h.HISTORY\ndump h", "x.play");
@@ -299,49 +398,73 @@ public class UnitHistoryTests
         }
     }
 
-    // INV-0016: nothing reads the history except its type, the play state, the play run, and the view's wiring. The
-    // combat world holds it and writes it through Record only.
+    static readonly System.Text.RegularExpressions.Regex HistoryRead = new(
+        @"\bUnitHistory\b|\.History\b|\b_history\b|\bHistoryText\b"
+    );
+
+    // The lines of the file with the name that read the history and are no allowed use. The combat world declares the
+    // history, hands it out, and writes it through Record; the view's one allowed line hands the history to the play
+    // state.
+    static List<string> HistoryReads(string name, IReadOnlyList<string> lines)
+    {
+        var offenders = new List<string>();
+        for (var i = 0; i < lines.Count; i++)
+        {
+            var line = lines[i].Trim();
+            if (line.StartsWith("//") || !HistoryRead.IsMatch(line.Replace("UnitHistory.KindNamed(", "")))
+                continue;
+            if (
+                name == "CombatWorld.cs"
+                && (
+                    line.Contains("_history.Record(")
+                    || line.Contains("_history.Enter(")
+                    || line.StartsWith("public UnitHistory History")
+                    || line.StartsWith("readonly UnitHistory _history")
+                    || line.StartsWith("_history = new UnitHistory(")
+                )
+            )
+                continue;
+            if (name == "MapSandboxView.cs" && line == "orders.Combat.History")
+                continue;
+            offenders.Add($"{name}:{i + 1}: {line}");
+        }
+
+        return offenders;
+    }
+
+    // INV-0016: nothing reads the history except its type, the play state, the play run, and the view's one line that
+    // hands it over. The combat world holds it and writes it through Record only.
     [TestMethod]
     public void NoSandboxOrViewerCodeReadsTheHistoryOutsideItsAllowList()
     {
         var root = RepositoryRoot();
-        var allowed = new[] { "UnitHistory.cs", "PlayState.cs", "PlayRun.cs", "MapSandboxView.cs" };
-        var reads = new System.Text.RegularExpressions.Regex(
-            @"\bUnitHistory\b|\.History\b|\b_history\b|\bHistoryText\b"
-        );
-        var offenders = new List<string>();
-        foreach (
-            var file in new[] { "src/Sandbox", "src/Viewer" }.SelectMany(d =>
-                Directory.GetFiles(Path.Combine(root, d), "*.cs", SearchOption.AllDirectories)
-            )
-        )
-        {
-            var name = Path.GetFileName(file);
-            if (allowed.Contains(name))
-                continue;
-            var lines = File.ReadAllLines(file);
-            for (var i = 0; i < lines.Length; i++)
-            {
-                var line = lines[i].Trim();
-                if (line.StartsWith("//") || !reads.IsMatch(line.Replace("UnitHistory.KindNamed(", "")))
-                    continue;
-                // the combat world declares the history, hands it out, and writes it through Record
-                if (
-                    name == "CombatWorld.cs"
-                    && (
-                        line.Contains("_history.Record(")
-                        || line.Contains("_history.Enter(")
-                        || line.StartsWith("public UnitHistory History")
-                        || line.StartsWith("readonly UnitHistory _history")
-                        || line.StartsWith("_history = new UnitHistory(")
-                    )
-                )
-                    continue;
-                offenders.Add($"{name}:{i + 1}: {line}");
-            }
-        }
+        var allowed = new[] { "UnitHistory.cs", "PlayState.cs", "PlayRun.cs" };
+        var offenders = new[] { "src/Sandbox", "src/Viewer" }
+            .SelectMany(d => Directory.GetFiles(Path.Combine(root, d), "*.cs", SearchOption.AllDirectories))
+            .Where(f => !allowed.Contains(Path.GetFileName(f)))
+            .SelectMany(f => HistoryReads(Path.GetFileName(f), File.ReadAllLines(f)))
+            .ToList();
 
         offenders.Should().BeEmpty();
+    }
+
+    [TestMethod]
+    public void TheHistoryReadScanFindsTheReadsOfTheAllowListedFilesAndOfAnySampleLine()
+    {
+        var root = RepositoryRoot();
+        HistoryReads("PlayState.cs", File.ReadAllLines(Path.Combine(root, "src/Sandbox/PlayState.cs")))
+            .Should()
+            .NotBeEmpty("the scan reaches the play state's own reads");
+        HistoryReads("Other.cs", ["var text = combat.History.Text();"]).Should().ContainSingle();
+        HistoryReads("Other.cs", ["var h = _history;"]).Should().ContainSingle();
+        HistoryReads("Other.cs", ["// the History is not read here"]).Should().BeEmpty();
+    }
+
+    [TestMethod]
+    public void TheViewMayOnlyHandTheHistoryOverAndAnyOtherReadOfItThereIsFound()
+    {
+        HistoryReads("MapSandboxView.cs", ["    orders.Combat.History"]).Should().BeEmpty();
+        HistoryReads("MapSandboxView.cs", ["var text = orders.Combat.History.Text();"]).Should().ContainSingle();
     }
 
     static string RepositoryRoot()

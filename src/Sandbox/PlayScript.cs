@@ -44,7 +44,7 @@ public sealed record ExpectStep : PlayStep
     /// <summary>The unit's name as the script writes it (see <see cref="UnitNames"/>).</summary>
     public required string Unit { get; init; }
 
-    /// <summary>The field: <c>shields</c>, <c>crew</c>, <c>special</c>, <c>pool</c> (the crew pool of the unit's team), <c>destroyed</c>, <c>dying</c>, <c>target</c>, <c>team</c>, <c>race</c>, <c>move</c>, a system name of <see cref="SystemNames"/>, <c>changes</c> (the unit's changes after its entry), or <c>changes:&lt;what&gt;</c> (those of one kind of <see cref="ChangeKind"/>).</summary>
+    /// <summary>The field: <c>shields</c>, <c>crew</c>, <c>special</c>, <c>pool</c> (the crew pool of the unit's team), <c>destroyed</c>, <c>dying</c>, <c>target</c>, <c>team</c>, <c>race</c>, <c>move</c>, a system name of <see cref="SystemNames"/>, <c>changes</c> (the unit's changes after its entry), or <c>changes:&lt;what&gt;</c> (those of one kind of <see cref="ChangeKind"/> other than <c>enter</c>, which no count includes).</summary>
     public required string Field { get; init; }
 
     /// <summary>One of <c>&lt;</c>, <c>&lt;=</c>, <c>=</c>, <c>&gt;=</c>, <c>&gt;</c>; <c>destroyed</c>, <c>dying</c>, <c>target</c>, <c>team</c>, <c>race</c>, and <c>move</c> take only <c>=</c>.</summary>
@@ -542,6 +542,8 @@ public sealed class PlayScript
         {
             if (field.Length > "changes".Length && UnitHistory.KindNamed(field["changes:".Length..]) == null)
                 return (null, $"unknown change kind '{args[1]["changes:".Length..]}'");
+            if (field == "changes:enter")
+                return (null, "'changes' counts the changes after the entry, so 'enter' has none");
         }
         else if (
             field

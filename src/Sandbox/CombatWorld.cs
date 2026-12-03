@@ -1606,7 +1606,14 @@ public sealed class CombatWorld
         _debrisMade[u] = 0;
         if (_models.GetValueOrDefault(u.Unit) is { } model)
         {
-            _debrisMade[u] = _debris.Shatter(u.Unit, model, u, _poses.Pose(u.Unit), _random);
+            try
+            {
+                _debris.Shatter(u.Unit, model, u, _poses.Pose(u.Unit), _random);
+            }
+            finally
+            {
+                _debrisMade[u] = _debris.LastMade; // the pieces made before a throw still exist
+            }
         }
     }
 

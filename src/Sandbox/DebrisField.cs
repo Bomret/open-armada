@@ -24,6 +24,9 @@ sealed class DebrisField(DebrisLimits limits)
     /// <summary>The live pieces, the oldest first.</summary>
     public IReadOnlyList<DebrisPiece> Pieces => _pieces;
 
+    /// <summary>The pieces the latest <see cref="Shatter"/> made, the cap's dropped ones included; a shatter that threw reports the pieces it made before it threw.</summary>
+    public int LastMade { get; private set; }
+
     /// <summary>
     /// Shatters the unit's model: each mesh that shows at the unit's end has a density accumulator that starts at 0, and
     /// each face adds the density and spawns a piece from the face while the accumulator is above 1.0 (strict), taking 1.0
@@ -31,7 +34,7 @@ sealed class DebrisField(DebrisLimits limits)
     /// <see cref="DamageNodes.ShowingNodes"/> does not show, or under a LOD control node at a level other than the one
     /// <see cref="Sod.ShownLodLevel"/> shows (inferred: inactive LOD levels are hidden). The meshes are walked from the
     /// model's root, a mesh before its children. A cap, a density, or a lifetime of 0 or less leaves no pieces. Returns the
-    /// number of pieces made, those the cap then dropped included.
+    /// number of pieces made, those the cap then dropped included; <see cref="LastMade"/> holds it too where the shatter throws.
     /// </summary>
     /// <remarks>
     /// stand-in: the game's node flags (bit 0 skips a node's own mesh, bit 1 its children) are taken to be the hidden
@@ -44,6 +47,7 @@ sealed class DebrisField(DebrisLimits limits)
     /// </remarks>
     public int Shatter(PlacedObject unit, Sod model, UnitCombatState state, ShipPose pose, Func<double> random)
     {
+        LastMade = 0;
         if (!limits.AllowsDebris)
             return 0;
         var made = 0;
@@ -145,6 +149,7 @@ sealed class DebrisField(DebrisLimits limits)
         }
         finally
         {
+            LastMade = made;
             DropOldest();
         }
 

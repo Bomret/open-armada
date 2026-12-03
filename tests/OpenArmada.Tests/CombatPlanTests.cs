@@ -214,17 +214,32 @@ public class CombatPlanTests
     }
 
     [TestMethod]
-    public void TheSpecialAndTargetLocationFlagsOfAWeaponAreRead()
+    public void TheTargetLocationFlagOfAWeaponIsRead()
     {
         var r = OneShip(
             "weapon1 = \"beam\"\r\nweaponHardpoints1 = \"hp1\"\r\nweapon2 = \"flagged\"\r\nweaponHardpoints2 = \"hp2\"\r\n",
-            ("flagged", Beam + "special = 1\r\ntargetLocation = 1\r\n")
+            ("flagged", Beam + "targetLocation = 1\r\n")
         );
         var weapons = ProfileOf(r).Weapons;
-        weapons.Single(w => w.Slot == 1).Special.Should().BeFalse();
         weapons.Single(w => w.Slot == 1).TargetLocation.Should().BeFalse();
-        weapons.Single(w => w.Slot == 2).Special.Should().BeTrue();
         weapons.Single(w => w.Slot == 2).TargetLocation.Should().BeTrue();
+        weapons.Should().OnlyContain(w => !w.Special);
+    }
+
+    static string Unrun(string weapon) => $"special weapon {weapon} is not run by the sandbox, left out";
+
+    [TestMethod]
+    public void ASpecialCannonIsLeftOutOfTheWeaponsAndReportedByName()
+    {
+        var r = OneShip(
+            "weapon1 = \"beam\"\r\nweaponHardpoints1 = \"hp1\"\r\nweapon2 = \"pole\"\r\nweaponHardpoints2 = \"hp2\"\r\n",
+            ("pole", Beam + "special = 1\r\n")
+        );
+        ProfileOf(r).Weapons.Single().Name.Should().Be("beam");
+        ProfileOf(r).SpecialWeapons.Should().BeEmpty();
+        var gap = r.Plan.Reports.Single();
+        gap.Cause.Should().Be(Unrun("pole"));
+        gap.Names.ToArray().Should().Equal(new[] { "s" });
     }
 
     const string HoldWeapon =
@@ -315,17 +330,164 @@ public class CombatPlanTests
     }
 
     [TestMethod]
-    public void AToggleWeaponThatIsNotSpecialOrNotTheHoldingBeamIsLeftOutWithoutAGap()
+    public void AToggleWeaponThatIsNotSpecialIsLeftOutWithoutAGap()
     {
         var r = OneShip(
-            "weapon1 = \"plain\"\r\nweapon2 = \"other\"\r\n",
+            "weapon1 = \"plain\"\r\nweaponHardpoints1 = \"a\"\r\n",
             ("plain", HoldWeapon.Replace("special = 1", "special = 0")),
-            ("other", HoldWeapon.Replace("holdo", "othero")),
-            ("holdo", HoldOrd),
-            ("othero", HoldOrd.Replace("holding_bm", "tractor_bm"))
+            ("holdo", HoldOrd)
         );
         ProfileOf(r).SpecialWeapons.Count.Should().Be(0);
+        ProfileOf(r).Weapons.Count.Should().Be(0);
         r.Plan.Reports.Count.Should().Be(0);
+    }
+
+    [TestMethod]
+    public void ASpecialLauncherAndASpecialToggleWeaponOfAnotherOrdnanceAreLeftOutAndReported()
+    {
+        var r = OneShip(
+            "weapon1 = \"torp\"\r\nweaponHardpoints1 = \"a\"\r\nweapon2 = \"tractor\"\r\nweaponHardpoints2 = \"b\"\r\n",
+            ("torp", Beam.Replace("cannon", "launcher") + "special = 1\r\n"),
+            ("tractor", HoldWeapon.Replace("holdo", "tracto")),
+            ("tracto", HoldOrd.Replace("holding_bm", "tractor_bm"))
+        );
+        ProfileOf(r).Weapons.Should().BeEmpty();
+        ProfileOf(r).SpecialWeapons.Should().BeEmpty();
+        r.Plan.Reports.Select(g => g.Cause).Should().Equal(Unrun("torp"), Unrun("tractor"));
+    }
+
+    [TestMethod]
+    public void OneUnrunSpecialWeaponIsOneEntryWhateverUnitsAndClassesCarryIt()
+    {
+        const string Carry = "weapon1 = \"pole\"\r\nweaponHardpoints1 = \"a\"\r\n";
+        var r = Plan(
+            new[] { "s", "s", "t" },
+            new[]
+            {
+                ("s", Ship + Carry + "weapon2 = \"mine\"\r\nweaponHardpoints2 = \"b\"\r\n"),
+                ("t", Ship + Carry),
+                ("fed", Race),
+                ("beamo", BeamOrd),
+                ("pole", Beam + "special = 1\r\n"),
+                ("mine", Beam.Replace("cannon", "launcher") + "special = 1\r\n"),
+            },
+            ("RTS_CFG.h", Constants)
+        );
+        r.Plan.Reports.Count.Should().Be(2);
+        r.Plan.Reports.Single(g => g.Cause == Unrun("pole")).Names.ToArray().Should().Equal(new[] { "s", "t" });
+        r.Plan.Reports.Single(g => g.Cause == Unrun("mine")).Names.ToArray().Should().Equal(new[] { "s" });
+    }
+
+    [TestMethod]
+    public void OneUnrunSpecialWeaponIsOneEntryWhateverCaseItsUnitsNameItIn()
+    {
+        var r = Plan(
+            new[] { "s", "t" },
+            new[]
+            {
+                ("s", Ship + "weapon1 = \"pole\"\r\nweaponHardpoints1 = \"a\"\r\n"),
+                ("t", Ship + "weapon1 = \"POLE\"\r\nweaponHardpoints1 = \"a\"\r\n"),
+                ("fed", Race),
+                ("beamo", BeamOrd),
+                ("pole", Beam + "special = 1\r\n"),
+            },
+            ("RTS_CFG.h", Constants)
+        );
+        r.Plan.Reports.Count.Should().Be(1);
+        r.Plan.Reports.Single(g => g.Cause == Unrun("pole")).Names.ToArray().Should().Equal(new[] { "s", "t" });
+    }
+
+    [TestMethod]
+    public void ASpecialCannonWhoseOrdnanceIsTheHoldingBeamIsReadAsAHoldingBeam()
+    {
+        var r = OneShip(
+            "weapon1 = \"hold\"\r\nweaponHardpoints1 = \"a\"\r\n",
+            ("hold", HoldWeapon.Replace("toggleweapon", "cannon")),
+            ("holdo", HoldOrd)
+        );
+        ProfileOf(r).SpecialWeapons.Single().Kind.Should().Be(SpecialWeaponKind.HoldingBeam);
+        ProfileOf(r).Weapons.Should().BeEmpty();
+        r.Plan.Reports.Should().BeEmpty();
+    }
+
+    [TestMethod]
+    public void ASpecialWeaponWithoutAClassLabelIsReportedAndThenJudgedByItsOrdnance()
+    {
+        var r = OneShip(
+            "weapon1 = \"bare\"\r\nweapon2 = \"barehold\"\r\n",
+            ("bare", "ordName = \"beamo\"\r\nspecial = 1\r\n"),
+            ("barehold", HoldWeapon.Replace("classLabel = \"toggleweapon\"\r\n", "")),
+            ("holdo", HoldOrd)
+        );
+        ProfileOf(r).SpecialWeapons.Single().Name.Should().Be("barehold");
+        ProfileOf(r).Weapons.Should().BeEmpty();
+        r.Plan.Reports.Select(g => g.Cause).Should().Equal("classLabel missing, weapon left out", Unrun("bare"));
+    }
+
+    [TestMethod]
+    public void AUnitWithoutASpecialWeaponReportsNoUnrunSpecialWeapon()
+    {
+        OneShip("weapon1 = \"beam\"\r\nweaponHardpoints1 = \"a\"\r\n").Plan.Reports.Should().BeEmpty();
+    }
+
+    [TestMethod]
+    public void ASpecialWeaponWithoutReadableOrdnanceIsReportedByNameBesideTheOrdnanceGap()
+    {
+        var r = OneShip(
+            "weapon1 = \"noord\"\r\nweapon2 = \"lost\"\r\n",
+            ("noord", "classLabel = \"cannon\"\r\nspecial = 1\r\n"),
+            ("lost", Beam.Replace("beamo", "gone") + "special = 1\r\n")
+        );
+        ProfileOf(r).Weapons.Should().BeEmpty();
+        r.Plan.Reports.Select(g => g.Cause)
+            .Should()
+            .Equal(
+                "ordName missing, weapon left out",
+                Unrun("noord"),
+                "ordnance definition missing, weapon left out",
+                Unrun("lost")
+            );
+    }
+
+    [TestMethod]
+    public void ASpecialDeviceWithoutAnOrdnanceIsReportedOnlyAsUnrun()
+    {
+        // a cloaking device names no ordnance by design, so its missing ordName is no gap of its own
+        var r = OneShip("weapon1 = \"cloak\"\r\n", ("cloak", "classLabel = \"cloakingdevice\"\r\nspecial = 1\r\n"));
+        ProfileOf(r).Weapons.Should().BeEmpty();
+        r.Plan.Reports.Select(g => g.Cause).Should().Equal(Unrun("cloak"));
+    }
+
+    [TestMethod]
+    public void AMalformedSpecialValueIsReportedOnAWeaponOfAnyClassLabelAndTakesTheNonSpecialPath()
+    {
+        var r = OneShip(
+            "weapon1 = \"odd\"\r\nweaponHardpoints1 = \"a\"\r\nweapon2 = \"badbeam\"\r\nweaponHardpoints2 = \"b\"\r\n",
+            ("odd", "classLabel = \"special\"\r\nordName = \"beamo\"\r\nspecial = x\r\n"),
+            ("badbeam", Beam + "special = x\r\n")
+        );
+        ProfileOf(r).Weapons.Single().Name.Should().Be("badbeam");
+        var gap = r.Plan.Reports.Single();
+        gap.Cause.Should().Be("special is no whole number, stand-in False used");
+        gap.Names.ToArray().Should().Equal(new[] { "odd", "badbeam" });
+    }
+
+    [TestMethod]
+    public void AUnitWhoseOnlyWeaponsAreUnrunSpecialWeaponsTakesNoAttackOrderAndNeverFires()
+    {
+        foreach (var stance in Enum.GetValues<AlertStance>())
+        {
+            var (world, ship, foe) = WithFoe(
+                OneShip(
+                    "maxSpecialEnergy = 100\r\nweapon1 = \"pole\"\r\nweaponHardpoints1 = \"a\"\r\n",
+                    ("pole", Beam + "special = 1\r\n")
+                )
+            );
+            world.State(ship)!.Alert = stance;
+            world.Attack(ship, foe).Should().BeFalse(stance.ToString());
+            world.Step(2).OfType<ShotFired>().Should().BeEmpty(stance.ToString());
+            world.State(ship)!.SpecialEnergy.Should().Be(100, stance.ToString());
+        }
     }
 
     [TestMethod]

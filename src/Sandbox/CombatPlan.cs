@@ -11,9 +11,11 @@ namespace OpenArmada.Sandbox;
 /// <summary>
 /// The combat profile of every unit of a map, read once from the install, with the gaps found while
 /// reading (INV-0002: a gap is reported with its cause once and the map still opens). Beam (<c>cannon</c>) and
-/// torpedo (<c>launcher</c>) weapons are read, and the Holding Beam (a <c>special</c> <c>toggleweapon</c>) as a
-/// <see cref="SpecialWeaponProfile"/> with the Auto-Assimilator (a <c>borgbore</c> ordnance); every other special weapon
-/// is skipped without a gap.
+/// torpedo (<c>launcher</c>) weapons without the <c>special</c> key are read as weapons. A weapon with <c>special</c>
+/// set is a special weapon whatever its class label, and its ordnance decides what it runs as: the Holding Beam
+/// (<c>holding_bm</c>) and the Auto-Assimilator (<c>borgbore</c>) are read as a <see cref="SpecialWeaponProfile"/>;
+/// every other special weapon is left out of the unit's weapons and reported, one gap per weapon naming the units
+/// that carry it.
 /// Each gap is logged once per cause as a WARN; a definition or constants file that exists but cannot be read is
 /// logged instead as one ERROR per file, with its name and reason (INV-0005, INV-0002).
 /// A value the install lacks takes a stand-in (INV-0003) and is reported when the rules need it; no profile value is
@@ -565,31 +567,54 @@ public sealed class CombatPlan
                 if (weapon == null)
                     continue;
                 var w = new Values(weapon, gaps);
+
+                // A special weapon the sandbox does not run: one gap per weapon, naming the units that carry it.
+                // Definition lookups ignore case, so the name is lowercased to keep one gap per definition.
+                void Unrun() =>
+                    unit.Gap($"special weapon {name.ToLowerInvariant()} is not run by the sandbox, left out");
+
                 var label = w.Str("classLabel");
                 if (label.Length == 0)
                 {
                     w.Gap("classLabel missing, weapon left out");
                 }
 
-                var special = label == ToggleClass && w.Flag("special", false);
+                var special = w.Flag("special", false);
                 if (label != BeamClass && label != TorpedoClass && !special)
                     continue;
                 var ordName = w.Str("ordName");
                 if (ordName.Length == 0)
                 {
-                    w.Gap("ordName missing, weapon left out");
+                    // a special weapon of another class label, such as a cloaking device, names no ordnance by design
+                    if (label is BeamClass or TorpedoClass or ToggleClass)
+                    {
+                        w.Gap("ordName missing, weapon left out");
+                    }
+
+                    if (special)
+                    {
+                        Unrun();
+                    }
 
                     continue;
                 }
 
                 var ordnance = Resolve(ordName, "ordnance", gaps);
                 if (ordnance == null)
+                {
+                    if (special)
+                    {
+                        Unrun();
+                    }
+
                     continue;
+                }
                 var o = new Values(ordnance, gaps);
                 if (special)
                 {
-                    // only the Holding Beam and the Auto-Assimilator are orders the sandbox runs; another special weapon is
-                    // left out without a gap
+                    // the ordnance decides what a special weapon runs as, whatever the weapon's class label: only the
+                    // Holding Beam and the Auto-Assimilator are orders the sandbox runs; another special weapon is left
+                    // out and reported
                     var kind = o.Str("classLabel");
                     if (kind == HoldingBeamClass)
                     {
@@ -638,6 +663,10 @@ public sealed class CombatPlan
                             }
                         );
                     }
+                    else
+                    {
+                        Unrun();
+                    }
 
                     continue;
                 }
@@ -674,7 +703,6 @@ public sealed class CombatPlan
                         ToHitStopModifier = w.Num("toHitStopModifier", 0),
                         CrewAffectsWeaponDelay = w.Flag("crewAffectsWeaponDelay", false),
                         FireSound = w.Str("fireSound"),
-                        Special = w.Flag("special", false),
                         TargetLocation = w.Flag("targetLocation", false),
                         Ordnance = new OrdnanceProfile
                         {

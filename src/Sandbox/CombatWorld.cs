@@ -297,13 +297,15 @@ public sealed class CombatWorld
         }
 
         _history = new UnitHistory(
-            u =>
-                RecordedFields.Of(
-                    u,
-                    _poses.Pose(u.Unit),
-                    _models.GetValueOrDefault(u.Unit),
-                    _debrisMade.TryGetValue(u, out var made) ? made : null
-                ),
+            (u, scope) =>
+                scope == RecordScope.Controls
+                    ? RecordedFields.Controls(u)
+                    : RecordedFields.Of(
+                        u,
+                        _poses.Pose(u.Unit),
+                        _models.GetValueOrDefault(u.Unit),
+                        _debrisMade.TryGetValue(u, out var made) ? made : null
+                    ),
             () => _ticks
         );
         foreach (var state in _units.Values)
@@ -417,17 +419,44 @@ public sealed class CombatWorld
             return false;
         if (!CombatRules.Hostile(a.Team, t.Team) || a.Weapons.Count == 0)
             return false;
-        t.BoardedBy.Remove(a.Team); // an attack order on the unit lifts its team's boarding block (0x427616)
-        a.Order = t;
-        a.OrderRelation = CombatRules.RelationOf(a, t);
-        a.AutoMove = false;
-        a.Returning = false;
-        a.PlayerMove = null;
-        a.Planned = null;
-        a.Intent = default;
-        a.Motion?.EndMove();
+        _history.Record(
+            ChangeKind.Order,
+            new Cause(CauseRoot.Attack, a.Tag),
+            a,
+            () =>
+            {
+                t.BoardedBy.Remove(a.Team); // an attack order on the unit lifts its team's boarding block (0x427616)
+                a.Order = t;
+                a.OrderRelation = CombatRules.RelationOf(a, t);
+                a.AutoMove = false;
+                a.Returning = false;
+                a.PlayerMove = null;
+                a.Planned = null;
+                a.Intent = default;
+                a.Motion?.EndMove();
+            },
+            nextTick: true
+        );
 
         return true;
+    }
+
+    /// <summary>
+    /// Sets the alert stance of <c>unit</c>; does nothing for a unit the world has lost. The stance is the player's order,
+    /// so it is recorded as one change when it differs from the current stance.
+    /// </summary>
+    public void SetAlert(PlacedObject unit, AlertStance stance)
+    {
+        if (State(unit) is { } s)
+        {
+            _history.Record(
+                ChangeKind.Alert,
+                new Cause(CauseRoot.Alert, s.Tag),
+                s,
+                () => s.Alert = stance,
+                nextTick: true
+            );
+        }
     }
 
     /// <summary>
@@ -449,23 +478,33 @@ public sealed class CombatWorld
         if (s.Transporting && ReferenceEquals(s.TransportTarget, t))
             return true; // a repeat order on the current target changes nothing and restarts no effect or sound
 
-        // stand-in: an order on a transporting unit ends its earlier transport first, also where the source lacks the
-        // crew to start the new one; the game's handler overwrites the target without a stop
-        StopTransport(s, _queued);
-        if (s.Crew <= Transporter.Max)
-        {
-            _queued.Add(new TransportOrdered { Source = source, Target = target }); // the order's voice line still plays
-            return true; // the start needs more crew than one party (0x466f70)
-        }
+        _history.Record(
+            ChangeKind.Order,
+            new Cause(CauseRoot.Transport, s.Tag),
+            s,
+            () =>
+            {
+                // stand-in: an order on a transporting unit ends its earlier transport first, also where the source lacks the
+                // crew to start the new one; the game's handler overwrites the target without a stop
+                StopTransport(s, _queued);
+                if (s.Crew <= Transporter.Max)
+                {
+                    _queued.Add(new TransportOrdered { Source = source, Target = target }); // the order's voice line still plays
 
-        s.Transporting = true;
-        s.TransportTarget = t;
-        if (t.Team != s.Team)
-        {
-            t.BoardedBy.Add(s.Team); // no team of the sandbox is an AI team (0x466f70 skips those)
-        }
+                    return; // the start needs more crew than one party (0x466f70)
+                }
 
-        _queued.Add(new TransportStarted { Source = source, Target = target });
+                s.Transporting = true;
+                s.TransportTarget = t;
+                if (t.Team != s.Team)
+                {
+                    t.BoardedBy.Add(s.Team); // no team of the sandbox is an AI team (0x466f70 skips those)
+                }
+
+                _queued.Add(new TransportStarted { Source = source, Target = target });
+            },
+            nextTick: true
+        );
 
         return true;
     }
@@ -491,7 +530,14 @@ public sealed class CombatWorld
         {
             if (running.Weapon.Slot != slot)
                 return false;
-            u.SpecialOrder = null; // ordering the slot again turns it off, with no refund
+            // ordering the slot again turns it off, with no refund
+            _history.Record(
+                ChangeKind.Order,
+                new Cause(CauseRoot.SpecialWeapon, u.Tag),
+                u,
+                () => u.SpecialOrder = null,
+                nextTick: true
+            );
 
             return true;
         }
@@ -510,8 +556,17 @@ public sealed class CombatWorld
             || Vector3.DistanceSquared(Position(u), Position(t)) > weapon.Range * weapon.Range
         )
             return false;
-        u.SpecialEnergy -= weapon.EnergyCost;
-        u.SpecialOrder = new SpecialWeaponOrder(weapon, t);
+        _history.Record(
+            ChangeKind.Order,
+            new Cause(CauseRoot.SpecialWeapon, u.Tag),
+            u,
+            () =>
+            {
+                u.SpecialEnergy -= weapon.EnergyCost;
+                u.SpecialOrder = new SpecialWeaponOrder(weapon, t);
+            },
+            nextTick: true
+        );
 
         return true;
     }
@@ -645,7 +700,13 @@ public sealed class CombatWorld
     {
         if (State(source) is { } s)
         {
-            StopTransport(s, _queued);
+            _history.Record(
+                ChangeKind.Order,
+                new Cause(CauseRoot.CancelTransport, s.Tag),
+                s,
+                () => StopTransport(s, _queued),
+                nextTick: true
+            );
         }
     }
 
@@ -767,7 +828,23 @@ public sealed class CombatWorld
     /// (<see cref="FlightModel.HasArrived"/>), and a ship that makes no progress has its path planned again
     /// (<see cref="PlannedMove"/>). The destination, at the goal's height, becomes the tether point (0x42704e).
     /// </summary>
-    public void Move(PlacedObject unit, float x, float z)
+    public void Move(PlacedObject unit, float x, float z) => Move(unit, x, z, CauseRoot.Move);
+
+    // The move order of the root: the player's move, or one ship's share of a group move (one order, one change).
+    void Move(PlacedObject unit, float x, float z, CauseRoot root)
+    {
+        if (State(unit) is not { } ordered)
+            return;
+        _history.Record(
+            ChangeKind.Order,
+            new Cause(root, ordered.Tag),
+            ordered,
+            () => MoveOrdered(unit, x, z),
+            nextTick: true
+        );
+    }
+
+    void MoveOrdered(PlacedObject unit, float x, float z)
     {
         ClearOrder(unit);
         if (State(unit) is { } state)
@@ -815,7 +892,7 @@ public sealed class CombatWorld
         var taking = ships.Where(s => State(s) is { Mobile: true, Immobile: false }).ToList();
         if (taking.Count == 1)
         {
-            Move(taking[0], click.X, click.Y);
+            Move(taking[0], click.X, click.Y, CauseRoot.GroupMove);
 
             return;
         }
@@ -837,7 +914,7 @@ public sealed class CombatWorld
         for (var i = 0; i < taking.Count; i++)
         {
             var cell = MoveGeometry.ClampToMap(new Vector2(cells[i].X, -cells[i].Y), bounds);
-            Move(taking[i], cell.X, cell.Y);
+            Move(taking[i], cell.X, cell.Y, CauseRoot.GroupMove);
         }
     }
 
@@ -870,7 +947,15 @@ public sealed class CombatWorld
             }
 
             u.Position = at;
-            EndArrivedMove(u);
+            // a move order that ends here takes effect in the next tick, as an order given between steps does
+            _history.Record(
+                ChangeKind.Flight,
+                new Cause(CauseRoot.Flight, Actor: u.Tag),
+                u,
+                () => EndArrivedMove(u),
+                RecordScope.Controls,
+                nextTick: true
+            );
         }
 
         _pending += Math.Max(0, seconds);
@@ -918,61 +1003,75 @@ public sealed class CombatWorld
     {
         foreach (var u in _units.Values.Where(u => u.Motion != null).ToList())
         {
-            var motion = u.Motion!;
-            if (!u.Coasting)
-            {
-                try
-                {
-                    Process(u, motion);
-                }
-                catch (Exception e)
-                {
-                    // the controls stay as the process left them and the step runs; its own cause key keeps it apart
-                    // from a flight fault; the cause is the exception's type, so a message that changes each tick is
-                    // reported once
-                    if (_flightFaults.Add((u, "process: " + e.GetType().Name)))
-                    {
-                        Log.Error(Area.Combat, $"process of {u.Unit.Label} failed: {e.Message}");
-                    }
-                }
-            }
+            // one flight application per unit and tick; only the control fields are compared, so the flight's own
+            // position, velocity, and orientation are no part of the change (an ended order is)
+            _history.Record(
+                ChangeKind.Flight,
+                new Cause(CauseRoot.Flight, Actor: u.Tag),
+                u,
+                () => Fly(u),
+                RecordScope.Controls
+            );
+        }
+    }
 
-            // the nebula pass (0x43edc0) gives the cap; the Borg branch of the step does not read it, and no ship is phased yet
-            if (!motion.BorgPhysics)
-            {
-                foreach (var kind in Nebulae.At(motion.Pose.Position))
-                {
-                    motion.CapSpeed(kind.Coefficient, kind.Limit);
-                }
-            }
-
+    // One unit's flight for one tick, see RunMotions.
+    void Fly(UnitCombatState u)
+    {
+        var motion = u.Motion!;
+        if (!u.Coasting)
+        {
             try
             {
-                motion.Step(Tick, u.Dying, !(u.Derelict || u.SystemDestroyed(SystemNames.Engines)));
-            }
-            catch (InvalidOperationException e)
-            {
-                // the step restored the ship at rest; each ship and cause is reported once (labels can repeat)
-                if (_flightFaults.Add((u, e.Message)))
-                {
-                    Log.Error(Area.Combat, $"flight of {u.Unit.Label} failed: {e.Message}");
-                }
-            }
-
-            try
-            {
-                u.Position = _poses.Record(u.Unit, motion).Position;
-                u.Velocity = motion.Velocity;
-                u.Stopped = motion.Speed < RestSpeed;
-                EndArrivedMove(u);
+                Process(u, motion);
             }
             catch (Exception e)
             {
-                // the pose sink or the arrival test failed: the other ships still run this tick
-                if (_flightFaults.Add((u, "record: " + e.GetType().Name)))
+                // the controls stay as the process left them and the step runs; its own cause key keeps it apart
+                // from a flight fault; the cause is the exception's type, so a message that changes each tick is
+                // reported once
+                if (_flightFaults.Add((u, "process: " + e.GetType().Name)))
                 {
-                    Log.Error(Area.Combat, $"recording the flight of {u.Unit.Label} failed: {e.Message}");
+                    Log.Error(Area.Combat, $"process of {u.Unit.Label} failed: {e.Message}");
                 }
+            }
+        }
+
+        // the nebula pass (0x43edc0) gives the cap; the Borg branch of the step does not read it, and no ship is phased yet
+        if (!motion.BorgPhysics)
+        {
+            foreach (var kind in Nebulae.At(motion.Pose.Position))
+            {
+                motion.CapSpeed(kind.Coefficient, kind.Limit);
+            }
+        }
+
+        try
+        {
+            motion.Step(Tick, u.Dying, !(u.Derelict || u.SystemDestroyed(SystemNames.Engines)));
+        }
+        catch (InvalidOperationException e)
+        {
+            // the step restored the ship at rest; each ship and cause is reported once (labels can repeat)
+            if (_flightFaults.Add((u, e.Message)))
+            {
+                Log.Error(Area.Combat, $"flight of {u.Unit.Label} failed: {e.Message}");
+            }
+        }
+
+        try
+        {
+            u.Position = _poses.Record(u.Unit, motion).Position;
+            u.Velocity = motion.Velocity;
+            u.Stopped = motion.Speed < RestSpeed;
+            EndArrivedMove(u);
+        }
+        catch (Exception e)
+        {
+            // the pose sink or the arrival test failed: the other ships still run this tick
+            if (_flightFaults.Add((u, "record: " + e.GetType().Name)))
+            {
+                Log.Error(Area.Combat, $"recording the flight of {u.Unit.Label} failed: {e.Message}");
             }
         }
     }
@@ -1303,13 +1402,29 @@ public sealed class CombatWorld
         {
             if (u.Destroyed)
                 continue;
-            Think(u);
+            // the pick of a target and an order the unit AI drops are one application of the unit's think
+            _history.Record(
+                ChangeKind.Think,
+                new Cause(CauseRoot.Pick, Actor: u.Tag),
+                u,
+                () => Think(u),
+                RecordScope.Controls
+            );
             if (u.Coasting)
             {
-                u.Intent = new MoveIntent { Kind = MoveKind.Stop }; // no order moves a ship without thrust
-                u.PlayerMove = null;
-                u.Returning = false;
-                u.Motion?.EndMove();
+                _history.Record(
+                    ChangeKind.OrderEnd,
+                    new Cause(CauseRoot.OrderEnd, Actor: u.Tag),
+                    u,
+                    () =>
+                    {
+                        u.Intent = new MoveIntent { Kind = MoveKind.Stop }; // no order moves a ship without thrust
+                        u.PlayerMove = null;
+                        u.Returning = false;
+                        u.Motion?.EndMove();
+                    },
+                    RecordScope.Controls
+                );
             }
 
             Fire(u, events);

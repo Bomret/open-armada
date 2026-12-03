@@ -24,6 +24,34 @@ public enum ChangeKind
 
     /// <summary>The unit's dying phase ended and it left the world.</summary>
     Removal,
+
+    /// <summary>A player order the world accepted: attack, move, group move, transport, cancel transport, special weapon.</summary>
+    Order,
+
+    /// <summary>The player set the unit's alert stance.</summary>
+    Alert,
+
+    /// <summary>The unit AI's tick: its pick of a target, and an order it dropped.</summary>
+    Think,
+
+    /// <summary>The unit's own flight ended an order (its position, velocity, and orientation are no part of it).</summary>
+    Flight,
+
+    /// <summary>A unit without thrust lost its move order.</summary>
+    OrderEnd,
+}
+
+/// <summary>
+/// Which of a unit's recorded fields an application is compared on: every field, or only the ones a unit's own control
+/// rules write (<c>order</c>, <c>target</c>, <c>move</c>), which spares the per-tick think and flight the full snapshot.
+/// </summary>
+internal enum RecordScope
+{
+    /// <summary>Every recorded field.</summary>
+    All,
+
+    /// <summary>The attack order, the target, and the move order.</summary>
+    Controls,
 }
 
 /// <summary>
@@ -43,6 +71,30 @@ public enum CauseRoot
 
     /// <summary>A black hole acting on its own.</summary>
     BlackHole,
+
+    /// <summary>The player's move order.</summary>
+    Move,
+
+    /// <summary>The player's group move order, one for each ship that took it.</summary>
+    GroupMove,
+
+    /// <summary>The player's transport order.</summary>
+    Transport,
+
+    /// <summary>The player's order to cancel a transport.</summary>
+    CancelTransport,
+
+    /// <summary>The player's special-weapon order, on or off.</summary>
+    SpecialWeapon,
+
+    /// <summary>The player's alert stance.</summary>
+    Alert,
+
+    /// <summary>A ship's own flight, acting on its own.</summary>
+    Flight,
+
+    /// <summary>The coasting clear of a move order, acting on its own.</summary>
+    OrderEnd,
 }
 
 /// <summary>
@@ -90,7 +142,7 @@ public sealed record Change(long Tick, string Unit, ChangeKind Kind, Cause Cause
 /// </summary>
 public sealed class UnitHistory
 {
-    readonly Func<UnitCombatState, IReadOnlyList<(string Field, string Value)>> _snapshot;
+    readonly Func<UnitCombatState, RecordScope, IReadOnlyList<(string Field, string Value)>> _snapshot;
     readonly Func<long> _tick;
     readonly List<string> _order = [];
     readonly Dictionary<string, List<Change>> _changes = [];
@@ -98,7 +150,10 @@ public sealed class UnitHistory
     /// <summary>
     /// <c>snapshot</c> reads the recorded fields of a unit in a fixed order; <c>tick</c> reads the world tick.
     /// </summary>
-    internal UnitHistory(Func<UnitCombatState, IReadOnlyList<(string Field, string Value)>> snapshot, Func<long> tick)
+    internal UnitHistory(
+        Func<UnitCombatState, RecordScope, IReadOnlyList<(string Field, string Value)>> snapshot,
+        Func<long> tick
+    )
     {
         _snapshot = snapshot;
         _tick = tick;
@@ -133,7 +188,7 @@ public sealed class UnitHistory
     /// <summary>Opens the unit's history with its entry change, which holds every recorded field.</summary>
     internal void Enter(UnitCombatState unit)
     {
-        if (Take(unit) is not { } fields)
+        if (Take(unit, RecordScope.All) is not { } fields)
             return;
         _order.Add(unit.Tag);
         _changes[unit.Tag] =
@@ -149,18 +204,34 @@ public sealed class UnitHistory
     }
 
     /// <summary>Runs <c>application</c> on one unit and records its change; see the overload for several units.</summary>
-    internal void Record(ChangeKind kind, Cause cause, UnitCombatState unit, Action application) =>
-        Record(kind, cause, [unit], application);
+    internal void Record(
+        ChangeKind kind,
+        Cause cause,
+        UnitCombatState unit,
+        Action application,
+        RecordScope scope = RecordScope.All,
+        bool nextTick = false
+    ) => Record(kind, cause, [unit], application, scope, nextTick);
 
     /// <summary>
     /// Runs <c>application</c>, one call of one rule or order, and records one change of <c>kind</c> for each of
     /// <c>units</c> whose recorded fields it changed, in the order given and holding every field it wrote. An
     /// application that changes none records nothing. An application that throws is recorded for what it wrote before
     /// it threw, and the exception goes on. A snapshot that cannot be read is logged and records nothing for that unit.
+    /// <c>scope</c> limits the fields compared to those the application can write; <c>nextTick</c> stamps the change
+    /// with the tick after the world's current one, for an order given between steps, which takes effect in the next
+    /// tick before that tick's rules run.
     /// </summary>
-    internal void Record(ChangeKind kind, Cause cause, IReadOnlyList<UnitCombatState> units, Action application)
+    internal void Record(
+        ChangeKind kind,
+        Cause cause,
+        IReadOnlyList<UnitCombatState> units,
+        Action application,
+        RecordScope scope = RecordScope.All,
+        bool nextTick = false
+    )
     {
-        var before = units.Select(Take).ToList();
+        var before = units.Select(u => Take(u, scope)).ToList();
         try
         {
             application();
@@ -171,7 +242,7 @@ public sealed class UnitHistory
             {
                 if (
                     before[i] is { } was
-                    && Take(units[i]) is { } now
+                    && Take(units[i], scope) is { } now
                     && _changes.TryGetValue(units[i].Tag, out var list)
                 )
                 {
@@ -186,7 +257,7 @@ public sealed class UnitHistory
 
                     if (fields.Count > 0)
                     {
-                        list.Add(new Change(_tick(), units[i].Tag, kind, cause, fields));
+                        list.Add(new Change(_tick() + (nextTick ? 1 : 0), units[i].Tag, kind, cause, fields));
                     }
                 }
             }
@@ -194,11 +265,11 @@ public sealed class UnitHistory
     }
 
     // The unit's recorded fields, or null when they cannot be read.
-    IReadOnlyList<(string Field, string Value)>? Take(UnitCombatState unit)
+    IReadOnlyList<(string Field, string Value)>? Take(UnitCombatState unit, RecordScope scope)
     {
         try
         {
-            return _snapshot(unit);
+            return _snapshot(unit, scope);
         }
         catch (Exception e) // one unit's unreadable snapshot never stops the history of the others (INV-0002, INV-0007)
         {

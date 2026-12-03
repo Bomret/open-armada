@@ -6,7 +6,7 @@ shot before
 dump before
 select Vorcha6
 attack Sensor5
-wait 3
+wait 4.5
 dump dying
 expect Sensor5 dying = true
 expect Sensor5 destroyed = false

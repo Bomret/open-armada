@@ -701,7 +701,6 @@ public sealed class CombatPlan
                         ToHitStopModifier = w.Num("toHitStopModifier", 0),
                         CrewAffectsWeaponDelay = w.Flag("crewAffectsWeaponDelay", false),
                         FireSound = w.Str("fireSound"),
-                        Special = special,
                         TargetLocation = w.Flag("targetLocation", false),
                         Ordnance = new OrdnanceProfile
                         {

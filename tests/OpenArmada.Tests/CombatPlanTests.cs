@@ -379,6 +379,25 @@ public class CombatPlanTests
     }
 
     [TestMethod]
+    public void OneUnrunSpecialWeaponIsOneEntryWhateverCaseItsUnitsNameItIn()
+    {
+        var r = Plan(
+            new[] { "s", "t" },
+            new[]
+            {
+                ("s", Ship + "weapon1 = \"pole\"\r\nweaponHardpoints1 = \"a\"\r\n"),
+                ("t", Ship + "weapon1 = \"POLE\"\r\nweaponHardpoints1 = \"a\"\r\n"),
+                ("fed", Race),
+                ("beamo", BeamOrd),
+                ("pole", Beam + "special = 1\r\n"),
+            },
+            ("RTS_CFG.h", Constants)
+        );
+        r.Plan.Reports.Count.Should().Be(1);
+        r.Plan.Reports.Single(g => g.Cause == Unrun("pole")).Names.ToArray().Should().Equal(new[] { "s", "t" });
+    }
+
+    [TestMethod]
     public void ASpecialCannonWhoseOrdnanceIsTheHoldingBeamIsReadAsAHoldingBeam()
     {
         var r = OneShip(

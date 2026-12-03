@@ -485,8 +485,8 @@ _Avoid_: snapshot, state export
 ## Roadmap
 
 **Milestone**
-One step of the roadmap (`docs/roadmap.md`): a playable loop the engine adds, ending in a mode a person can run and
-check by hand. Each milestone is planned as its own feature.
+One step of the roadmap (`docs/roadmap.md`) that ends in a mode a person can run and check by hand. Each milestone
+is planned as its own feature. After combat, most milestones add one playable loop.
 _Avoid_: phase, epic, sprint
 
 **Skirmish release**

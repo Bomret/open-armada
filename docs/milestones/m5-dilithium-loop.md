@@ -5,14 +5,15 @@ Goal and done condition: [roadmap, M5](../roadmap.md#m5-dilithium-loop). Marks: 
 ## The loop
 
 The loop of each of the four playable stock races, by definition name. Each name is checked against the
-definitions of the reference install. The scope names definitions and keys only, never their values: the
-engine reads the values from the install at run time ([ADR 0001](../adr/0001-read-original-files-at-runtime.md)).
+definitions of the reference install. The scope names definitions, keys, and the class labels and definition
+names that a key holds. It holds no numeric value or text of the install other than these names: the engine
+reads the values from the install at run time ([ADR 0001](../adr/0001-read-original-files-at-runtime.md)).
 
 | Role | Federation | Klingon | Romulan | Borg | Keys |
 |---|---|---|---|---|---|
 | Starbase | `fbase` | `kbase` | `rbase` | `bbase` | `buildItem<N>` (no warship among them) |
 | Mining station | `fmining` | `kmining` | `rmining` | `bmining` | `dilithiumTransferRate`, `freighterName` |
-| Shipyard | `fyard` | `kyard` | `ryard` | `byard` | `buildItem<N>` (the warship among them) |
+| Shipyard | `fyard` | `kyard` | `ryard` | `byard` | `buildItem<N>` (the Warship row's definition among them) |
 | Freighter | `ffreight` | `kfreight` | `rfreight` | `bfreight` | `maxScrap`, through `freight.odf` |
 | Warship | `fdestroy` | `kdestroy` | `rdestroy` | `bdestroy` | `dilithiumCost`, `crewCost`, `officerCost`, `buildTime` |
 
@@ -22,10 +23,17 @@ includes `mdmoon.odf` and sets `infinite`.
 ## Costs
 
 M5 charges a build's dilithium and crew. These are the boundary of M5, not a recovered rule. Which store holds
-a team's dilithium, and how a build draws its crew, are open leads that the investigation of M5 settles.
+a team's dilithium, and how a build draws its crew, are open questions that the investigation of M5 settles.
 
 A build draws its crew from the crew pool of its team ([combat rules, "Crew pool"](../rules/combat-rules.md#crew-pool)).
-The pool's stand-in start is empty, so the crew of a build comes from the starbase fill.
+
+The loop relies on these start values:
+
+- **The crew pool's start.** The pool's stand-in start is 0, so the crew of a build comes from the starbase fill. Which milestone ends this stand-in is open.
+- **A team's starting dilithium and its cap.** These are `cfgStartingDilithium` and `cfgMaxDilithium` of
+  `RTS_CFG.h`, which `0x4453f0` reads. Both are tunables of the install, so the engine reads them from the
+  install ([INV-0003](../invariants.md#inv-0003)). How the start value reaches a team, and which milestone
+  settles it, is open.
 
 ## Stand-ins
 
@@ -70,14 +78,12 @@ on them.
   to unload at a mining station and the units leaving a producer. guess
 - `0x4581a0`: refers to a dilithium target and a station, has no direct caller, and is likely a virtual method
   of a freighter. It may be where a freighter picks the moon it mines and the station it unloads at. guess
-- The rest of the range: 330 routines, almost all unnamed. Survey them from the readers above.
 
 ### Starbase process (0x430710–0x436000)
 
 - `0x431380` names the starbase process class. Its methods are the starbase's own process. guess
-- `0x4321d0`, `0x432280`, and `0x432f40` read the build lists of an AI team. They belong to M10, not to M5.
-  likely
-- Only the AI update `0x433b30` and the swept-sphere test `0x4353b0` are named in the index.
+- `0x433b30`, the AI update, and `0x4353b0`, the swept-sphere test: known
+  ([program index, "Unit AI: alert stance, targets, orders"](../rules/program-index.md#unit-ai-alert-stance-targets-orders)).
 
 ### Build control
 
@@ -85,7 +91,7 @@ on them.
   range 0x47ea90–0x4b0280. It also reads the build list definitions of the panel and their numbered build
   items. It is likely the build control of the original's interface. likely
 
-### Open leads
+### Open questions
 
 - Where a team's dilithium is held, and whether the team record of `0x448f30` holds it.
 - How a build draws its crew: at the start of the build, at its end, or over its time.
@@ -93,15 +99,19 @@ on them.
 
 ## Guards on existing combat
 
+An economy unit is a mining station, a shipyard, or a freighter. A dilithium moon or a construction ship that a
+map places is not an economy unit. So `play/map-black-hole.play`, which runs on the stock map `borg4` with its
+moons and construction ships ([maps, "borg4"](../maps.md#borg4)), has no economy unit.
+
 M5 leaves existing combat as it is:
 
 - Economy rules draw from the shared random source
   ([ADR 0010](../adr/0010-debris-draws-from-the-combat-worlds-random-source.md)) only where economy units exist.
-  So the state dumps of every play script without economy units stay byte-identical. A play run of those
+  So the state dumps of every play script without an economy unit stay byte-identical. A play run of those
   scripts before and after M5 shows it, and checking it needs an install.
   [INV-0008](../invariants.md#inv-0008) makes that comparison meaningful.
 - A build's crew cost applies only where a build happens. A combat-only map keeps its crew pool.
-- New state-dump fields and new `expect` fields appear only where economy state exists
+- New state-dump fields and new `expect` fields appear only where an economy unit exists
   (`README.md`, [Run a play script](../../README.md#run-a-play-script)).
 - Each new stand-in control and pick is listed against `src/Viewer/UnitOrders.cs` and names its play-script
   step ([INV-0013](../invariants.md#inv-0013)): the order that sends a freighter to mine a moon, and the order

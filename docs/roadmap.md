@@ -195,8 +195,7 @@ The roadmap plans this work after the skirmish release:
 
 - **The original's interface:** the original's panels and shell menus in place of the stand-in interface.
   Depends on M11.
-- **The campaign missions:** the original's missions, with the races of `races.odf` beyond the four
-  playable stock races. Depends on M11 and the original's interface.
+- **The campaign missions:** the original's missions. Depends on M11 and the original's interface.
 
 ## Non-goals
 

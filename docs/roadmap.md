@@ -13,9 +13,9 @@ interface of Godot controls and mouse picks issues the orders of each loop, and 
 the original's panels.
 
 The project plans each milestone as its own feature, with its own `/superdev:plan` interview and its own
-feature label. The roadmap carries no progress status and no dates. M1 to M3 are listed under
-[Done milestones](#done-milestones). The next milestone is the first one after them. The pull requests and
-the issue tracker show the progress of each milestone.
+feature label. The roadmap has no dates. Its one record of progress is the list of finished milestones under
+[Done milestones](#done-milestones), which holds M1 to M3 and carries no other status. The next milestone is
+the first one after them. The pull requests and the issue tracker show the progress of each milestone.
 
 Housekeeping plans, such as tests, code style, and hygiene, run between milestones. A housekeeping plan
 never runs ahead of the next milestone's plan.
@@ -175,8 +175,7 @@ M10 adds an [AI team](../CONTEXT.md#combat) that builds, expands, and attacks.
 - **Done when:** the AI team builds mining stations and shipyards, mines dilithium, builds warships, and
   attacks the units of the person's team. Checking the game needs an install.
 - **Depends on:** M9.
-- **Investigate:** the strategic AI 0x401570–0x4233b0, the starbase AI 0x430710–0x436000, and the reader
-  0x402860.
+- **Investigate:** the strategic AI 0x401570–0x4233b0 and the starbase AI 0x430710–0x436000.
 
 ### M11 Skirmish release
 

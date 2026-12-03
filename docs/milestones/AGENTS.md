@@ -23,6 +23,6 @@ A mark is never stronger than the program index supports. A lead is not a rule. 
 settles a lead, record it in the program index and the matching file of `docs/rules/` (root `AGENTS.md`,
 "Game install"), and remove it from the scope file.
 
-A scope file holds addresses, the project's own words, and definition names, key names, and the class labels
-and definition names that a key holds ([INV-0001](../invariants.md#inv-0001)). It holds no dump text, and no
-numeric value or text of the install other than these names.
+A scope file holds addresses, the project's own words, definition names, key names, and the class labels and
+definition names that a key holds ([INV-0001](../invariants.md#inv-0001)). It holds no dump text and no numeric
+value or text of the install other than those names.

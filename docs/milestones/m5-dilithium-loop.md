@@ -6,7 +6,7 @@ Goal and done condition: [roadmap, M5](../roadmap.md#m5-dilithium-loop). Marks: 
 
 The loop of each of the four playable stock races, by definition name. Each name is checked against the
 definitions of the reference install. The scope names definitions, keys, and the class labels and definition
-names that a key holds. It holds no numeric value or text of the install other than these names: the engine
+names that a key holds. It holds no numeric value or text of the install other than those names: the engine
 reads the values from the install at run time ([ADR 0001](../adr/0001-read-original-files-at-runtime.md)).
 
 | Role | Federation | Klingon | Romulan | Borg | Keys |

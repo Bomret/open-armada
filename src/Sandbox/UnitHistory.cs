@@ -191,6 +191,10 @@ public sealed class UnitHistory
     readonly Func<long> _tick;
     readonly List<string> _order = [];
     readonly Dictionary<string, List<Change>> _changes = [];
+
+    // Per unit: the number of its changes after its entry, one slot per kind, and the total in the last slot.
+    readonly Dictionary<string, int[]> _counts = [];
+    static readonly int Total = Enum.GetValues<ChangeKind>().Length;
     readonly HashSet<(string Unit, Type Fault)> _faults = [];
 
     /// <summary>
@@ -247,6 +251,7 @@ public sealed class UnitHistory
                 fields.Select(f => new FieldChange(f.Field, "", f.Value)).ToList()
             ),
         ];
+        _counts[unit.Tag] = new int[Total + 1];
     }
 
     /// <summary>Runs <c>application</c> on one unit and records its change; see the overload for several units.</summary>
@@ -305,6 +310,12 @@ public sealed class UnitHistory
                     if (fields.Count > 0)
                     {
                         list.Add(new Change(_tick() + (nextTick ? 1 : 0), units[i].Tag, kind, cause, fields));
+                        if (kind != ChangeKind.Enter) // the entry is never counted
+                        {
+                            var counts = _counts[units[i].Tag];
+                            counts[(int)kind]++;
+                            counts[Total]++;
+                        }
                     }
                 }
             }
@@ -333,9 +344,12 @@ public sealed class UnitHistory
     /// <summary>The changes of the unit with the tag, entry first; none for an unknown tag.</summary>
     public IReadOnlyList<Change> ChangesOf(string tag) => _changes.GetValueOrDefault(tag) ?? [];
 
-    /// <summary>The number of the unit's changes after its entry, of one kind or of every kind.</summary>
+    /// <summary>
+    /// The number of the unit's changes after its entry, of one kind or of every kind; 0 for an unknown tag and for the
+    /// entry kind. It reads counts kept as changes are recorded, so its cost does not grow with the unit's changes.
+    /// </summary>
     public int Count(string tag, ChangeKind? kind = null) =>
-        ChangesOf(tag).Count(c => c.Kind != ChangeKind.Enter && (kind == null || c.Kind == kind));
+        _counts.TryGetValue(tag, out var counts) ? counts[kind is { } k ? (int)k : Total] : 0;
 
     /// <summary>
     /// The history file's text: the units in the order they entered, each unit's changes in the order they happened, one

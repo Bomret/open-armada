@@ -38,7 +38,8 @@ A living skeleton. `/superdev:document` extends it.
 - **File formats.** One page per format: `SOD models`, `ODF definitions`, `BZN maps`, `SPR sprites`,
   `Textures`. Parent: `File formats`, section `Formats`.
 - **Developers.** `Architecture`, `Build and setup`, `Roadmap`, `Selection display`, `Play runs`.
-  Parent: `Home`, section `Developers`.
+  Parent: `Home`, section `Developers`. The `Roadmap` page is the published view of `docs/roadmap.md` and is
+  never edited by hand.
 - **`Changelog`.** `(aggregate)`: one `## <feature>` section per feature, contributed by the scope that
   built it. Parent: `Home`, section `Developers`.
 

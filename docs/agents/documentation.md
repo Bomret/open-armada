@@ -40,7 +40,7 @@ entries like any other doc. No rejections yet → no directory; never scaffold a
 
 **Standard:** `controlled`
 
-The prose style the doc agents apply (ADR 0012). One of:
+The prose style the doc agents apply (superdev ADR 0012). One of:
 
 - `controlled`: the language-neutral rule set shipped with the plugin. The agents read
   `${CLAUDE_PLUGIN_ROOT}/references/controlled-prose.md`.
@@ -69,6 +69,7 @@ so docs converge on the standard as they are touched.
 every glob listed here:
 
 - `docs/rules/*.md`
+- `docs/milestones/*.md`
 - `docs/*.md`
 - `docs/agents/CODING*.md`
 - `tools/GhidraDump/README.md`

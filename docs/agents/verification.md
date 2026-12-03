@@ -92,13 +92,13 @@ It builds once, then runs the script as a visible run into `play-out/<stem>/`, a
 hidden run into `play-out/.repro/<stem>/hidden/`, which it empties first. The two Godot command lines differ only
 in `--minimized` and the movie path, and both run under the stem's one lock, so another call for the stem waits for
 the whole check. It reads and writes no stored result, and `--fresh` beside it changes nothing. It prints both
-runs' exit statuses, then compares them, then every file either run wrote in byte order of the names, byte for byte.
+runs' exit statuses, then compares them, then the two output folders with `diff -rq`, nested folders included.
 Read its exit status:
 
-- 0, `repro-match`: the statuses and every file match. A match of two runs that both exited 1 is two failing runs:
-  the printed statuses say so.
-- 5, `repro-differ`: no match. It names the first difference: both exit statuses, or the first file that differs
-  or that only one run wrote.
+- 0, `repro-match`: both runs exited 0, and every file matches.
+- 8, `repro-match-failing`: both runs exited 1, and every file matches. The failure is stable, and no run passed.
+- 5, `repro-differ`: no match. It names the first difference: both exit statuses, or the first line of `diff -rq`,
+  a file that differs or that only one run wrote.
 - 6, `repro-never-hidden`: the hidden run's window was never hidden, so nothing was compared.
 - 7, `repro-run`: a run exited other than 0 or 1 (a closed window, a crash), so nothing was compared. A Godot status
   is never the check's own.
@@ -118,9 +118,10 @@ sandbox's drawing, the play driver, or the input executor.
 - Each call appends one tab-separated line to `play-out/runs.log`: UTC time, input hash, `HEAD`,
   `clean` or `dirty` (an untracked file counts), stem, `layout=<file>` or `map=<map>`, `fps=<n>`,
   `exit=<status>`, and `run`, `reused`, or `build` (a failed build). A repro check's line has the same
-  fields, with the wrapper's own exit status and its outcome, `repro-match`, `repro-differ`,
-  `repro-never-hidden`, `repro-run`, or `repro-build`, as the last field. A `run` or `repro-match` line
-  proves a run at a tip when its `HEAD` equals the tip and it reads `clean`.
+  fields, with the wrapper's own exit status and its outcome, `repro-match`, `repro-match-failing`,
+  `repro-differ`, `repro-never-hidden`, `repro-run`, or `repro-build`, as the last field. A `run` or `repro-match` line
+  proves a run at a tip when its `HEAD` equals the tip and it reads `clean`. A `repro-match` line always reads
+  `exit=0`; a `repro-match-failing` line proves only that a failure is stable.
 - Bad arguments exit 2 with a message, and run, store, and log nothing. A stem starting with a dot is a bad
   argument, and so is `--repro` given twice.
 - Calls for one stem run one at a time. A second call waits on the lock directory

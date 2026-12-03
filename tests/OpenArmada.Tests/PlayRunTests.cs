@@ -914,6 +914,18 @@ public class PlayRunTests
     }
 
     [TestMethod]
+    public void AReproMatchOfTwoFailingRunsIsNoPass()
+    {
+        var (status, stdout, _) = Run(Repro, new Dictionary<string, string?> { ["FAKE_STATUS"] = "1" });
+
+        status.Should().Be(8, stdout);
+        stdout.Should().Contain("repro: visible run exit 1, hidden run exit 1");
+        stdout.Should().Contain("repro: failing match: both runs exited 1 and their output matches");
+        stdout.Should().NotContain("repro: match");
+        (LastExit, LastOutcome).Should().Be(("exit=8", "repro-match-failing"));
+    }
+
+    [TestMethod]
     [DataRow("FAKE_HIDDEN_SHOT", "hull.png")]
     [DataRow("FAKE_HIDDEN_FRAME", "frame00000002.png")]
     public void AReproWhoseOutputsDifferNamesTheFirstDifference(string fault, string file)

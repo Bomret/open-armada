@@ -4,9 +4,10 @@
 #   sh tools/play-run.sh <stem> (--layout <file> | --map <map>) --fps <n> [--fresh] [--repro]
 # --repro runs the repro check: one build, then a visible run into play-out/<stem>/ and a hidden run (--minimized)
 # into play-out/.repro/<stem>/hidden/, compared by exit status and then file by file. It reads and writes no stored
-# result and exits 0 on a match, 5 on no match, 6 when the hidden run's window was never hidden, 7 when a run exited
-# other than 0 or 1, and 3 on a failed build; its runs.log line ends in repro-match, repro-differ,
-# repro-never-hidden, repro-run, or repro-build. A stem starting with a dot is a bad argument.
+# result and exits 0 on a match of two runs that exited 0, 8 on a match of two runs that exited 1, 5 on no match, 6
+# when the hidden run's window was never hidden, 7 when a run exited other than 0 or 1, and 3 on a failed build; its
+# runs.log line ends in repro-match, repro-match-failing, repro-differ, repro-never-hidden, repro-run, or
+# repro-build. A stem starting with a dot is a bad argument.
 # The input hash covers the content and path of every tracked or untracked, not ignored file under src/ and
 # scenes/, the project files (project.godot, OpenArmada.csproj, global.json, Directory.Build.props,
 # Directory.Packages.props), the play script, the layout's content, the map name, the fps, the Godot version and
@@ -190,24 +191,14 @@ play_godot() {
 }
 
 # The first difference between the visible run ($out, exit $visible) and the hidden run ($hidden, exit
-# $hidden_status): the exit statuses, then every file either wrote, in byte order of the names; empty when none.
+# $hidden_status): the exit statuses, then the first line of `diff -rq` over the two folders, nested folders
+# included; empty when none.
 first_difference() {
   if [ "$visible" != "$hidden_status" ]; then
     echo "exit status $visible and $hidden_status"
     return
   fi
-  { ls -A "$out"; ls -A "$hidden"; } | sort -u | while IFS= read -r f; do
-    if [ ! -e "$out/$f" ]; then
-      echo "$f (only the hidden run wrote it)"
-      break
-    elif [ ! -e "$hidden/$f" ]; then
-      echo "$f (only the visible run wrote it)"
-      break
-    elif ! cmp -s "$out/$f" "$hidden/$f"; then
-      echo "$f"
-      break
-    fi
-  done
+  diff -rq "$out" "$hidden" | head -n 1
 }
 
 rm -rf "$out"
@@ -248,6 +239,11 @@ if [ -n "$repro" ]; then
         echo "repro: no match: $difference"
         how=repro-differ
         status=5
+      elif [ "$visible" = 1 ]; then
+        # Two runs that both failed and match prove the failure stable, never a passing run.
+        echo "repro: failing match: both runs exited 1 and their output matches"
+        how=repro-match-failing
+        status=8
       else
         echo "repro: match"
         how=repro-match

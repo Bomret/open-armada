@@ -27,8 +27,7 @@ public class UnitHistoryRebuildTests
         bool Mobile = false,
         bool Flies = false,
         StartingState? Start = null,
-        float ModelRadius = 0,
-        double TooClose = 25
+        float ModelRadius = 0
     );
 
     // The model's damage group: the crew chain and the system nodes, so the dump's damage field shows nodes.
@@ -186,13 +185,14 @@ public class UnitHistoryRebuildTests
             ),
             new("rammer", 1, 0, 14000, Profile(systems: [Sys("Engines")]), Mobile: true, Flies: true, ModelRadius: 10),
             new("rammed", 1, 0, 14012, Profile(systems: [Sys("Engines")]), Mobile: true, Flies: true, ModelRadius: 10),
+            new("wing1", 1, 0, 16000, Profile(systems: [Sys("Engines")]), Mobile: true, Flies: true),
+            new("wing2", 1, 60, 16000, Profile(systems: [Sys("Engines")]), Mobile: true, Flies: true),
         ];
 
     sealed class Fight
     {
         public required CombatWorld World { get; init; }
         public required PlayState Play { get; init; }
-        public required UnitNames Names { get; init; }
         public required Dictionary<string, PlacedObject> Units { get; init; }
         public required Dictionary<string, string> NameOfTag { get; init; }
 
@@ -208,19 +208,7 @@ public class UnitHistoryRebuildTests
     static Fight Build()
     {
         var specs = Specs();
-        var units = specs.ToDictionary(
-            s => s.Label,
-            s =>
-            {
-                var at = new Vector3(s.X, 0, s.Z);
-
-                return Placed(s.Label, s.Team, s.X, s.Z) with
-                {
-                    Position = at,
-                    Start = s.Start,
-                };
-            }
-        );
+        var units = specs.ToDictionary(s => s.Label, s => Placed(s.Label, s.Team, s.X, s.Z) with { Start = s.Start });
         var poses = new UnitPoses(units.Values);
         var world = new CombatWorld(
             poses,
@@ -233,7 +221,7 @@ public class UnitHistoryRebuildTests
                 ModelRadius = s.ModelRadius,
                 Mobile = s.Mobile,
                 Motion = s.Flies
-                    ? FlightFixtures.Cruiser(units[s.Label].Position, 0, impulse: 100, tooClose: s.TooClose)
+                    ? FlightFixtures.Cruiser(units[s.Label].Position, 0, impulse: 100, tooClose: 25)
                     : null,
                 Model = DamageModel,
             }),
@@ -263,14 +251,23 @@ public class UnitHistoryRebuildTests
         {
             World = world,
             Units = units,
-            Names = names,
             NameOfTag = tags.ToDictionary(t => t.Value, t => names.Name(t.Key)),
             Play = new PlayState(names, poses.Pose, world.Units.ToList(), _ => DamageModel, history: world.History),
         };
     }
 
+    static readonly MapBounds GroupBounds = new()
+    {
+        MinX = -20000,
+        MaxX = 20000,
+        MinY = -100,
+        MaxY = 100,
+        MinZ = -20000,
+        MaxZ = 20000,
+    };
+
     // The orders of the fight, given between steps: the fight's attack, the transport, the two special weapons, an alert
-    // stance and its change back, and the moves.
+    // stance and its change back, the moves, and a group move of two ships.
     static void Orders(Fight f, int chunk)
     {
         var u = f.Units;
@@ -287,6 +284,7 @@ public class UnitHistoryRebuildTests
                 w.Move(u["diver"], 0, 12150);
                 w.Move(u["runner"], 550, 12000);
                 w.Move(u["drifter"], 5000, 12000);
+                w.GroupMove([u["wing1"], u["wing2"]], new Vector2(300, 16400), 40, 38.5f, GroupBounds);
                 w.SetAlert(u["leaky"], AlertStance.Green);
                 break;
             case 3:
@@ -450,5 +448,17 @@ public class UnitHistoryRebuildTests
             .ToList();
 
         seen.Should().Equal(Enum.GetValues<ChangeKind>());
+    }
+
+    [TestMethod]
+    public void TheFightRecordsTheGroupMoveCauseOfBothShipsOfItsGroupMove()
+    {
+        var fight = Build();
+        Orders(fight, 0);
+
+        var tags = fight.NameOfTag.Where(t => t.Value is "wing1" or "wing2").Select(t => t.Key).ToList();
+        var causes = tags.SelectMany(t => fight.World.History.ChangesOf(t)).Where(c => c.Kind == ChangeKind.Order);
+
+        causes.Should().HaveCount(2).And.OnlyContain(c => c.Cause.Root == CauseRoot.GroupMove);
     }
 }

@@ -131,7 +131,7 @@ Paths: src/Sandbox/PlayScript.cs
 
 Class: behavior
 Concepts: Unit history, Change, Combat rules, State dump, Play run
-Statement: Recording the unit history never changes what a combat rule decides: the history draws from no random source, and no combat rule, order, or view reads it, so a play run writes the same state dumps as it would without it.
+Statement: Recording the unit history never changes what a combat rule decides. The history draws from no random source, and no combat rule, order, or view reads it. A play run writes the same state dumps as it would without it.
 Breaks: silently
 Check: a unit test that scans the sandbox and viewer sources for reads of the unit history outside the play state and the history's own type.
 Paths: src/Sandbox/**, src/Viewer/**

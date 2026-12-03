@@ -5,12 +5,15 @@
 Play scripts need to follow a unit over a run and see why it changed, and the economy milestones build on that. The
 engine keeps one unit history per run, after
 [open-settlers ADR 0011](https://github.com/Bomret/open-settlers/blob/main/docs/adr/0011-the-engine-records-what-changed-and-why.md),
-with three differences of shape. Every combat rule and every player order that changes a unit records a change, and
-a ship's own flight under its orders records none. A change holds only the fields it changed, each with its old and
-new value, and a unit's history opens with an entry change that holds every field. Its cause names the root of its
-chain (a player order, or a rule acting on its own) and the unit that acted, where one did. So the fields that only
-rules and orders change rebuild from the history at any tick, and position, velocity, and orientation show only at
-each forced motion.
+with three differences of shape. Every combat rule and every player order that changes a unit records a change. A
+ship's own flight under its orders records none.
+
+A change holds only the fields it changed, each with its old and new value. A unit's history opens with an entry
+change that holds every field. Its cause names the root of its chain and the unit that acted, where one did. The root
+is a player order or a rule acting on its own.
+
+So the fields that only rules and orders change rebuild from the history at any tick. Position, velocity, and
+orientation show only at each forced motion.
 
 ## Considered options
 

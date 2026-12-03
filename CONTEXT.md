@@ -361,14 +361,14 @@ its cause, and the old and new value of each field of the unit it changed.
 _Avoid_: event, change event, history record
 
 **Cause**
-What a change came from: the root of its chain, which is a player order or a rule acting on its own, and the unit
+What a change came from. It names the root of the chain, a player order or a rule acting on its own, and the unit
 that acted, where one did.
 _Avoid_: trigger, reason, origin
 
 **Unit tag**
-The name the engine gives a unit when the unit enters the combat world: its definition name and a count of the units
-of that definition, such as `kvorcha-1`, never reused within a run. The units a map or a layout places take their
-counts in plan order.
+The name the engine gives a unit when the unit enters the combat world. It joins the definition name and a count of
+the units of that definition, and is never reused within a run. An example is `kvorcha-1`. The units a map or a layout
+places take their counts in plan order.
 _Avoid_: thing identifier, unit number, unit id, handle
 
 **Shield hit effect**

@@ -32,8 +32,7 @@ public sealed class PlayPointer
         string? resolved = null
     )
     {
-        var problem =
-            PlayTarget.HoverProblem(name, at, viewport) ?? PlayTarget.PickProblem(name, picked(at), resolved);
+        var problem = PlayTarget.HoverProblem(name, at, viewport) ?? PlayTarget.PickProblem(name, picked(at), resolved);
         if (problem == null)
             Land(at);
 

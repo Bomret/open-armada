@@ -149,7 +149,8 @@ public sealed class PlayInput(
                 ToNumerics(Size),
                 p => PickedAt(new Vector2(p.X, p.Y)),
                 names.Name(target!)
-            ) is { } hover
+            ) is
+            { } hover
         )
             return hover;
         Send(Motion(at, Vector2.Zero, 0));

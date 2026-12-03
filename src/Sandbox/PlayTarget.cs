@@ -43,7 +43,9 @@ public static class PlayTarget
     /// is compared with; it defaults to <c>name</c>, which a <c>@tag</c> is not.
     /// </summary>
     public static string? PickProblem(string name, string? picked, string? resolved = null) =>
-        picked == (resolved ?? name) ? null : $"the click on '{name}' would pick {(picked == null ? "no unit" : $"'{picked}'")}";
+        picked == (resolved ?? name)
+            ? null
+            : $"the click on '{name}' would pick {(picked == null ? "no unit" : $"'{picked}'")}";
 
     /// <summary>
     /// The problem with an attack step on <c>name</c> when each entry of <c>hostile</c> says whether <c>name</c> is

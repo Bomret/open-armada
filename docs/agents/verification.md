@@ -76,8 +76,8 @@ output, starts no Godot, stores nothing, and exits 3. A run whose window is clos
 exits 4 and is not stored. Godot does not build C# itself, so without the build step it runs stale code,
 or none.
 
-A play run renders at the play-run size, 1152 × 648 (ADR 0014): its frames, whole-frame shots, and the screen
-points its mouse steps aim at are that size whatever the window's size, the display, or its scale, so a crop takes
+A play run renders at the play-run size, 1152 × 648 (ADR 0014). Its frames, whole-frame shots, and the screen
+points its mouse steps aim at are that size whatever the window's size, the display, or its scale. A crop takes
 the same pixels on any machine. A hidden run, started with `--minimized`, has its window minimized from its first
 frame and still draws every frame, so its frames, shots, state dumps, and WAV match a visible run's (INV-0017). A
 play run writes its dumps and shots beside its frames and WAV, in the folder of its `--write-movie` path.

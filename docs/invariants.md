@@ -140,7 +140,7 @@ Paths: src/Sandbox/**, src/Viewer/**
 
 Class: behavior
 Concepts: Play run, Play-run size, Hidden run, Repro check
-Statement: A play run renders at the play-run size and draws every frame whatever its window's size, the display's scale, or whether the window is visible, covered, or minimized, so a visible run and a hidden run of one play script with the same inputs write identical frames, shots, state dumps, and WAV.
+Statement: A play run renders at the play-run size and draws every frame whatever its window's size, the display's scale, or whether the window is visible, covered, or minimized. A visible run and a hidden run of one play script with the same inputs write identical frames, shots, state dumps, and WAV.
 Breaks: silently
 Check: the repro check (`tools/play-run.sh <stem> --layout <file> --fps <n> --repro`) on the checked-in play scripts that run on a layout; `docs/agents/verification.md` describes it.
 Paths: project.godot, src/Sandbox/HiddenRun.cs, src/Viewer/PlayDriver.cs, tools/play-run.sh
@@ -151,5 +151,5 @@ Class: behavior
 Concepts: Play run, Play script, Play pointer
 Statement: During a play run only the play script's steps reach the map sandbox's input: a real mouse event or key press in the play run's window changes no selection, order, camera, or play pointer, and the polled keys the sandbox reads are the keys the play script holds.
 Breaks: silently
-Check: unit tests of the play run's input gate rule, which compares instance ids only, whatever an event's kind: it passes an event whose id the run recorded as created and drops every other; and of the play run's polled sources, which give the camera the keys the run holds and the transport hover the play pointer.
+Check: unit tests of the play run's input gate rule, which compares instance ids only, whatever an event's kind. It passes an event whose id the run recorded as created and drops every other. Further unit tests cover the play run's polled sources, which give the camera the keys the run holds and the transport hover the play pointer.
 Paths: src/Sandbox/PlayGate.cs, src/Sandbox/PlaySources.cs, src/Viewer/MapSandboxView.cs, src/Viewer/PlayInput.cs, src/Viewer/PlayInputGate.cs, src/Viewer/PlayKeys.cs, src/Viewer/TransportInput.cs

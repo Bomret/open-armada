@@ -25,6 +25,15 @@ public enum ChangeKind
     /// <summary>The unit's dying phase ended and it left the world.</summary>
     Removal,
 
+    /// <summary>A transport sent one boarding party: the source's crew left.</summary>
+    Transport,
+
+    /// <summary>A boarding party landed on the unit without capturing it.</summary>
+    Boarding,
+
+    /// <summary>A boarding party landed and captured the unit: it changed team and race and its order ended.</summary>
+    Capture,
+
     /// <summary>The unit's tick of regaining shields and special energy.</summary>
     Regain,
 
@@ -55,6 +64,9 @@ public enum CauseRoot
 
     /// <summary>A black hole acting on its own.</summary>
     BlackHole,
+
+    /// <summary>The player's transport order on the unit that sent the party.</summary>
+    Transport,
 
     /// <summary>The player's special-weapon order on the unit that runs the weapon.</summary>
     SpecialWeapon,

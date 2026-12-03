@@ -1357,8 +1357,39 @@ public sealed class CombatWorld
         }
     }
 
-    // A party lands (0x55f750); it reads the target only, and the team and race it was sent with.
+    // A party lands (0x55f750); it reads the target only, and the team and race it was sent with. One landing is one
+    // application on the target: a `capture` change where it captures, else a `boarding` change, under the party's cause.
     void Land(BoardingParty party, List<CombatEvent> events)
+    {
+        var survivors = CaptureSurvivors(party);
+        _history.Record(survivors == null ? ChangeKind.Boarding : ChangeKind.Capture, party.Cause, party.Target, () =>
+            Resolve(party, survivors, events)
+        );
+    }
+
+    // The crew a landing of the party would leave the captured target with, or null where it captures nothing. It only
+    // reads, and the target's state before the landing is the state Resolve fights against.
+    static double? CaptureSurvivors(BoardingParty party)
+    {
+        var target = party.Target;
+        if (
+            target.Destroyed
+            || target.Dying
+            || target.Profile.DefinedMaximumCrew < 1
+            || !CombatRules.Hostile(party.Team, target.Team)
+        )
+            return null;
+        if (target.Derelict)
+            return party.Size;
+        double a = party.Race.BoardingStrength,
+            d = target.Race.BoardingStrength;
+        var strength = a / d * party.Size;
+        var survivors = strength > target.Crew ? d / a * (strength - target.Crew) : 0;
+
+        return survivors > 0 ? survivors : null;
+    }
+
+    void Resolve(BoardingParty party, double? survivors, List<CombatEvent> events)
     {
         var target = party.Target;
         // stand-in: a dying target counts as gone; the game tests only that the target is found
@@ -1393,16 +1424,13 @@ public sealed class CombatWorld
 
         // The fight: the party's strength in defender crew, E. The target loses all of E; the party survives with
         // (d / a) * (E - C) when it outnumbers the crew C, and dies otherwise.
-        double a = party.Race.BoardingStrength,
-            d = target.Race.BoardingStrength;
-        var strength = a / d * party.Size;
-        var survivors = strength > target.Crew ? d / a * (strength - target.Crew) : 0;
+        var strength = party.Race.BoardingStrength / target.Race.BoardingStrength * party.Size;
         events.Add(new BoardingFight { Source = party.Source, Target = target.Unit });
         target.Crew = Math.Max(0, target.Crew - strength);
         CombatRules.CheckCrew(target);
-        if (survivors > 0)
+        if (survivors is { } left)
         {
-            Capture(party, target, survivors, events);
+            Capture(party, target, left, events);
         }
     }
 
@@ -1447,51 +1475,59 @@ public sealed class CombatWorld
             u.TransportTimer -= Tick;
             if (!u.Transporting || u.TransportTarget is not { } t)
                 continue;
-            if (u.Dying || u.Destroyed || u.Derelict)
-            {
-                StopTransport(u, events);
+            // one unit's transporter for one tick is one application, under its transport order; the order ends in it
+            var cause = new Cause(CauseRoot.Transport, u.Tag, u.Tag);
+            _history.Record(ChangeKind.Transport, cause, u, () => RunTransport(u, t, cause, events));
+        }
+    }
 
-                continue;
-            }
+    // One tick of one transporting unit's cycle; the party it sends carries the order's cause.
+    void RunTransport(UnitCombatState u, UnitCombatState t, Cause cause, List<CombatEvent> events)
+    {
+        if (u.Dying || u.Destroyed || u.Derelict)
+        {
+            StopTransport(u, events);
 
-            if (u.TransportTimer > Epsilon)
-                continue;
-            var hostile = CombatRules.Hostile(u.Team, t.Team);
-            var shields = t.Profile.MaxHealth > 0 ? t.Shields / t.Profile.MaxHealth : 0;
-            if (
-                t.Destroyed
-                || t.Dying
-                || !WithinTransporterRange(u, t)
-                || hostile && shields > BoardingShieldFraction
-                || !hostile && t.Crew >= t.Profile.DefinedMaximumCrew
-            )
-            {
-                StopTransport(u, events);
+            return;
+        }
 
-                continue;
-            }
+        if (u.TransportTimer > Epsilon)
+            return;
+        var hostile = CombatRules.Hostile(u.Team, t.Team);
+        var shields = t.Profile.MaxHealth > 0 ? t.Shields / t.Profile.MaxHealth : 0;
+        if (
+            t.Destroyed
+            || t.Dying
+            || !WithinTransporterRange(u, t)
+            || hostile && shields > BoardingShieldFraction
+            || !hostile && t.Crew >= t.Profile.DefinedMaximumCrew
+        )
+        {
+            StopTransport(u, events);
 
-            if (hostile)
-            {
-                t.ShieldDown = t.Profile.ShieldDelay; // every boarding cycle holds the shields down (0x467050)
-            }
+            return;
+        }
 
-            // the party is TRANSPORTER_MAX crew, or what the source has; the subtraction is the full TRANSPORTER_MAX
-            var size = Math.Min(u.Crew, Transporter.Max);
-            u.Crew = Math.Max(0, u.Crew - Transporter.Max);
-            CombatRules.CheckCrew(u);
-            // the red-status stop below is the game's test right after the party is sent (0x4672d0-0x467300): the
-            // source's crew is already lowered (0x4674d0, called by 0x55f620), so (crew - TRANSPORTER_MAX) / maximum
-            // crew against crewRedStatus asks whether the NEXT party would take the source to red
-            _parties.Add(
-                new BoardingParty(u.Unit, t, size, u.Team, u.Race, u.RaceName, hostile ? Transporter.ActionDelay : 0)
-            );
-            events.Add(new PartySent { Source = u.Unit, Target = t.Unit });
-            u.TransportTimer = Transporter.Delay;
-            if (u.Derelict || (u.Crew - Transporter.Max) / u.Profile.MaximumCrew <= u.Race.CrewRedStatus)
-            {
-                StopTransport(u, events);
-            }
+        if (hostile)
+        {
+            t.ShieldDown = t.Profile.ShieldDelay; // every boarding cycle holds the shields down (0x467050)
+        }
+
+        // the party is TRANSPORTER_MAX crew, or what the source has; the subtraction is the full TRANSPORTER_MAX
+        var size = Math.Min(u.Crew, Transporter.Max);
+        u.Crew = Math.Max(0, u.Crew - Transporter.Max);
+        CombatRules.CheckCrew(u);
+        // the red-status stop below is the game's test right after the party is sent (0x4672d0-0x467300): the
+        // source's crew is already lowered (0x4674d0, called by 0x55f620), so (crew - TRANSPORTER_MAX) / maximum
+        // crew against crewRedStatus asks whether the NEXT party would take the source to red
+        _parties.Add(
+            new BoardingParty(u.Unit, t, size, u.Team, u.Race, u.RaceName, hostile ? Transporter.ActionDelay : 0, cause)
+        );
+        events.Add(new PartySent { Source = u.Unit, Target = t.Unit });
+        u.TransportTimer = Transporter.Delay;
+        if (u.Derelict || (u.Crew - Transporter.Max) / u.Profile.MaximumCrew <= u.Race.CrewRedStatus)
+        {
+            StopTransport(u, events);
         }
     }
 

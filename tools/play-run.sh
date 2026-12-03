@@ -1,7 +1,12 @@
 #!/bin/sh
 # Runs a play script under Movie Maker, from the repository root, and reuses the stored result when its inputs
 # are unchanged:
-#   sh tools/play-run.sh <stem> (--layout <file> | --map <map>) --fps <n> [--fresh]
+#   sh tools/play-run.sh <stem> (--layout <file> | --map <map>) --fps <n> [--fresh] [--repro]
+# --repro runs the repro check: one build, then a visible run into play-out/<stem>/ and a hidden run (--minimized)
+# into play-out/.repro/<stem>/hidden/, compared by exit status and then file by file. It reads and writes no stored
+# result and exits 0 on a match, 5 on no match, 6 when the hidden run's window was never hidden, 7 when a run exited
+# other than 0 or 1, and 3 on a failed build; its runs.log line ends in repro-match, repro-differ,
+# repro-never-hidden, repro-run, or repro-build. A stem starting with a dot is a bad argument.
 # The input hash covers the content and path of every tracked or untracked, not ignored file under src/ and
 # scenes/, the project files (project.godot, OpenArmada.csproj, global.json, Directory.Build.props,
 # Directory.Packages.props), the play script, the layout's content, the map name, the fps, the Godot version and
@@ -21,21 +26,23 @@ set -u
 
 usage() {
   echo "play-run.sh: $1" >&2
-  echo "usage: sh tools/play-run.sh <stem> (--layout <file> | --map <map>) --fps <n> [--fresh]" >&2
+  echo "usage: sh tools/play-run.sh <stem> (--layout <file> | --map <map>) --fps <n> [--fresh] [--repro]" >&2
   exit 2
 }
 
 [ $# -ge 1 ] || usage "missing stem"
 stem=$1
 shift
+# A stem starting with a dot could name the wrapper's own folders, play-out/.cache and play-out/.repro.
 case "$stem" in
-  "" | */* | *..* | -*) usage "bad stem: $stem" ;;
+  "" | */* | *..* | -* | .*) usage "bad stem: $stem" ;;
 esac
 
 layout=
 map=
 fps=
 fresh=
+repro=
 while [ $# -gt 0 ]; do
   case "$1" in
     --layout | --map | --fps)
@@ -49,6 +56,11 @@ while [ $# -gt 0 ]; do
       ;;
     --fresh)
       fresh=1
+      shift
+      ;;
+    --repro)
+      [ -z "$repro" ] || usage "--repro given twice"
+      repro=1
       shift
       ;;
     *) usage "unknown argument: $1" ;;
@@ -166,9 +178,85 @@ cache=play-out/.cache
 entry=$cache/$hash
 if [ -n "$layout" ]; then target="layout=$layout"; else target="map=$map"; fi
 
+# Runs the play script under Movie Maker into the folder $1; further arguments go after the script's own.
+play_godot() {
+  dir=$1
+  shift
+  if [ -n "$layout" ]; then
+    "$godot" --path . --write-movie "$dir/frame.png" --fixed-fps "$fps" -- --game "$ARMADA_DIR" --layout "$layout" --play "$script" "$@"
+  else
+    "$godot" --path . --write-movie "$dir/frame.png" --fixed-fps "$fps" -- --game "$ARMADA_DIR" --map "$map" --play "$script" "$@"
+  fi
+}
+
+# The first difference between the visible run ($out, exit $visible) and the hidden run ($hidden, exit
+# $hidden_status): the exit statuses, then every file either wrote, in byte order of the names; empty when none.
+first_difference() {
+  if [ "$visible" != "$hidden_status" ]; then
+    echo "exit status $visible and $hidden_status"
+    return
+  fi
+  { ls -A "$out"; ls -A "$hidden"; } | sort -u | while IFS= read -r f; do
+    if [ ! -e "$out/$f" ]; then
+      echo "$f (only the hidden run wrote it)"
+      break
+    elif [ ! -e "$hidden/$f" ]; then
+      echo "$f (only the visible run wrote it)"
+      break
+    elif ! cmp -s "$out/$f" "$hidden/$f"; then
+      echo "$f"
+      break
+    fi
+  done
+}
+
 rm -rf "$out"
 mkdir -p "$out"
-if [ -z "$fresh" ] && [ -f "$entry/status" ]; then
+if [ -n "$repro" ]; then
+  # The repro check: one build, then a visible and a hidden run that differ only in --minimized and the output
+  # folder, compared file by file. It neither reads nor writes the stored results.
+  hidden=play-out/.repro/$stem/hidden
+  rm -rf "$hidden"
+  mkdir -p "$hidden"
+  log=$(mktemp)
+  hidden_log=$(mktemp)
+  if ! "$dotnet" build OpenArmada.csproj >"$log" 2>&1; then
+    cat "$log"
+    how=repro-build
+    status=3
+  else
+    play_godot "$out" >"$log" 2>&1
+    visible=$?
+    echo "play-run.sh: visible run"
+    cat "$log"
+    play_godot "$hidden" --minimized >"$hidden_log" 2>&1
+    hidden_status=$?
+    echo "play-run.sh: hidden run"
+    cat "$hidden_log"
+    echo "repro: visible run exit $visible, hidden run exit $hidden_status"
+    if [ "$visible" -gt 1 ] || [ "$hidden_status" -gt 1 ]; then
+      echo "repro: no comparison: a run did not end with exit 0 or 1"
+      how=repro-run
+      status=7
+    elif grep -q 'the window was never hidden' "$hidden_log"; then
+      echo "repro: no comparison: the hidden run's window was never hidden"
+      how=repro-never-hidden
+      status=6
+    else
+      difference=$(first_difference)
+      if [ -n "$difference" ]; then
+        echo "repro: no match: $difference"
+        how=repro-differ
+        status=5
+      else
+        echo "repro: match"
+        how=repro-match
+        status=0
+      fi
+    fi
+  fi
+  rm -f "$log" "$hidden_log"
+elif [ -z "$fresh" ] && [ -f "$entry/status" ]; then
   how=reused
   cp -R "$entry/out/." "$out/"
   echo "play-run.sh: reused $hash"
@@ -182,11 +270,8 @@ else
   if ! "$dotnet" build OpenArmada.csproj >"$log" 2>&1; then
     how=build
     status=3
-  elif [ -n "$layout" ]; then
-    "$godot" --path . --write-movie "$out/frame.png" --fixed-fps "$fps" -- --game "$ARMADA_DIR" --layout "$layout" --play "$script" >"$log" 2>&1
-    status=$?
   else
-    "$godot" --path . --write-movie "$out/frame.png" --fixed-fps "$fps" -- --game "$ARMADA_DIR" --map "$map" --play "$script" >"$log" 2>&1
+    play_godot "$out" >"$log" 2>&1
     status=$?
   fi
   cat "$log"

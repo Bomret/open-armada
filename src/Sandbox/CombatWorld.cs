@@ -277,6 +277,18 @@ public sealed class CombatWorld
             _models[u.Unit] = u.Model;
             _avoidance[state] = (u.Avoidance, u.Starbase);
         }
+
+        // The unit tags count over the units the world holds, so a replaced placed object takes no count.
+        var counts = new Dictionary<string, int>();
+        foreach (var state in _units.Values)
+        {
+            var stem = state.DefinitionName.EndsWith(".odf", StringComparison.OrdinalIgnoreCase)
+                ? state.DefinitionName[..^4]
+                : state.DefinitionName;
+            stem = stem.ToLowerInvariant();
+            counts[stem] = counts.GetValueOrDefault(stem) + 1;
+            state.Tag = $"{stem}-{counts[stem]}";
+        }
     }
 
     /// <summary>
@@ -336,6 +348,21 @@ public sealed class CombatWorld
 
     /// <summary>The units still in the fight.</summary>
     public IEnumerable<UnitCombatState> Units => _units.Values;
+
+    /// <summary>
+    /// The unit tag of each unit the world holds (<see cref="UnitCombatState.Tag"/>). Removed units are absent, so call
+    /// it before the fight.
+    /// </summary>
+    public IReadOnlyDictionary<PlacedObject, string> Tags()
+    {
+        var tags = new Dictionary<PlacedObject, string>(ReferenceEqualityComparer.Instance);
+        foreach (var u in _units.Values)
+        {
+            tags[u.Unit] = u.Tag;
+        }
+
+        return tags;
+    }
 
     /// <summary>The state of a unit; null once it is destroyed or when it is no unit of the world.</summary>
     public UnitCombatState? State(PlacedObject unit) => _units.GetValueOrDefault(unit);

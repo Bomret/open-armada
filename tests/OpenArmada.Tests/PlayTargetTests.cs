@@ -67,6 +67,16 @@ public class PlayTargetTests
     }
 
     [TestMethod]
+    public void AClickOnAUnitTagPicksTheUnitWhoseNameItResolvesTo()
+    {
+        PlayTarget.PickProblem("@kvorcha-2", "kvorcha#2", "kvorcha#2").Should().BeNull();
+        PlayTarget
+            .PickProblem("@kvorcha-2", "kvorcha#1", "kvorcha#2")
+            .Should()
+            .Be("the click on '@kvorcha-2' would pick 'kvorcha#1'");
+    }
+
+    [TestMethod]
     public void AnAttackNeedsASelectionAndAUnitHostileToEveryUnitOfIt()
     {
         PlayTarget.AttackProblem("a", [true, true]).Should().BeNull();

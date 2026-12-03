@@ -56,6 +56,16 @@ public class PlayPointerTests
     }
 
     [TestMethod]
+    public void AHoverOnAUnitTagMovesThePointerWhenTheUnitItResolvesToIsPicked()
+    {
+        var pointer = new PlayPointer();
+
+        var problem = pointer.Hover("@kvorcha-2", new Vector2(640, 360), Screen, _ => "kvorcha#2", "kvorcha#2");
+
+        ((problem, pointer.At)).Should().Be((null as string, new Vector2(640, 360) as Vector2?));
+    }
+
+    [TestMethod]
     public void AHoverThatPicksAnotherUnitFailsAndLeavesThePointerWhereItWas()
     {
         var pointer = new PlayPointer();

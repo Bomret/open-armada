@@ -170,7 +170,8 @@ repulsion field, and the repulsion wave from `Armada.exe`, and the sandbox alrea
 
 ### Other
 
-- The shots of `plasmacannon` and `polerontorpedo` fly as torpedoes in the sandbox: known as a stand-in
+- A shot of `plasmacannon` flies as a torpedo: known ([combat rules, "Shots"](../rules/combat-rules.md#shots)).
+- A shot of `polerontorpedo` flies as a torpedo in the sandbox: known as a stand-in
   ([combat rules, "Shots"](../rules/combat-rules.md#shots)). The class behind poleron torpedoes is an open question there.
 - `0x4dc570`, called by `DeathChantClass`, reads its modifiers. likely
 - `0x4e0fd0`, called by `NanitesClass`, reads the nanites' timing and movement keys. likely

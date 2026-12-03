@@ -160,8 +160,9 @@ and within a range. A beam weapon has class label `cannon`; a torpedo launcher h
 _Avoid_: gun, turret, hardpoint
 
 **Special weapon**
-A **Weapon** whose definition sets `special = 1`, whatever its class label. It fires only by the
-**Special-weapon order** and spends **Special energy**, never as part of an attack.
+A **Weapon** whose definition sets `special = 1`, whatever its class label. It fires at the target its unit holds
+only while its switch is on and the unit's **Special energy** covers the shot's `specialEnergyCost`, and each shot
+spends that cost (`docs/rules/combat-rules.md`, §Firing).
 _Avoid_: toggle weapon, special ability, special
 
 **Ordnance**

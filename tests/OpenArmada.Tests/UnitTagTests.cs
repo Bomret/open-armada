@@ -72,14 +72,17 @@ public class UnitTagTests
     }
 
     [TestMethod]
-    public void TwoLabelsThatStartWithAtAreNamedByNumberAndEachNameResolvesToItsUnit()
+    public void TwoLabelsThatStartWithAtArePrintedQuotedAndAddressNoUnitByLabel()
     {
         var a1 = Placed("@a", 1, 0);
         var a2 = Placed("@a", 1, 10);
         var names = new UnitNames([a1, a2], WorldOf((a1, "kvorcha.odf"), (a2, "kvorcha.odf")).Tags());
 
-        names.Resolve(names.Name(a1)).Unit.Should().BeSameAs(a1);
-        names.Resolve(names.Name(a2)).Unit.Should().BeSameAs(a2);
+        names.Name(a1).Should().Be("\"@a#1\"");
+        names.Name(a2).Should().Be("\"@a#2\"");
+        names.Resolve("@a#1").Problem.Should().Be("unknown unit tag '@a#1'");
+        names.Resolve("@kvorcha-1").Unit.Should().BeSameAs(a1);
+        names.Resolve("@kvorcha-2").Unit.Should().BeSameAs(a2);
     }
 
     [TestMethod]

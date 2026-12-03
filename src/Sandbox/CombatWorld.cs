@@ -1502,13 +1502,18 @@ public sealed class CombatWorld
             return null;
         if (target.Derelict)
             return party.Size;
-        double a = party.Race.BoardingStrength,
-            d = target.Race.BoardingStrength;
-        var strength = a / d * party.Size;
-        var survivors = strength > target.Crew ? d / a * (strength - target.Crew) : 0;
+        var strength = Strength(party);
+        var survivors =
+            strength > target.Crew
+                ? (double)target.Race.BoardingStrength / party.Race.BoardingStrength * (strength - target.Crew)
+                : 0;
 
         return survivors > 0 ? survivors : null;
     }
+
+    // The party's strength in defender crew, E = (a / d) * P, in double precision; the capture and the fight both read it.
+    static double Strength(BoardingParty party) =>
+        (double)party.Race.BoardingStrength / party.Target.Race.BoardingStrength * party.Size;
 
     void Resolve(BoardingParty party, double? survivors, List<CombatEvent> events)
     {
@@ -1545,9 +1550,8 @@ public sealed class CombatWorld
 
         // The fight: the party's strength in defender crew, E. The target loses all of E; the party survives with
         // (d / a) * (E - C) when it outnumbers the crew C, and dies otherwise.
-        var strength = party.Race.BoardingStrength / target.Race.BoardingStrength * party.Size;
         events.Add(new BoardingFight { Source = party.Source, Target = target.Unit });
-        target.Crew = Math.Max(0, target.Crew - strength);
+        target.Crew = Math.Max(0, target.Crew - Strength(party));
         CombatRules.CheckCrew(target);
         if (survivors is { } left)
         {

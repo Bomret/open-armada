@@ -333,6 +333,20 @@ public class TransportTests
     }
 
     [TestMethod]
+    public void TheTargetLosesTheStrengthInDoublePrecisionThatTheCaptureIsJudgedOn()
+    {
+        // a = 1, d = 3: E = (1 / 3) * 5 in double precision, which a ratio taken in single precision misses
+        var (world, u) = Build(
+            null,
+            new Spec("s", 1, 0),
+            new Spec("t", 2, 100, Crew: 10, Race: Race with { BoardingStrength = 3 })
+        );
+        world.Transport(u["s"], u["t"]);
+        Run(world, 1.02);
+        world.State(u["t"])!.Crew.Should().Be(10 - 1.0 / 3 * 5);
+    }
+
+    [TestMethod]
     public void TheSurvivorsAreCappedAtTheMaximumCrew()
     {
         var (world, u) = Build(null, new Spec("s", 1, 0, Race: Strong), new Spec("t", 2, 100, Crew: 1, Max: 2));

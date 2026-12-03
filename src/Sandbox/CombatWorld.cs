@@ -886,7 +886,8 @@ public sealed class CombatWorld
     /// move order are laid on the group formation around <c>click</c> (the world's X, Z, already inside the map), and
     /// each gets its own move order to its cell (<see cref="Move"/>). A station, a ship that cannot move, a derelict,
     /// dying or coasting ship takes none and leaves the grid as it was. One ship that takes it goes to the click
-    /// and records a <see cref="CauseRoot.Move"/> order, as a single click does. <c>spacing</c> is FORMATION_SPACING and <c>midY</c> the middle of the combat band, which the cells are matched
+    /// and records a <see cref="CauseRoot.Move"/> order, as a single click does.
+    /// <c>spacing</c> is FORMATION_SPACING and <c>midY</c> the middle of the combat band, which the cells are matched
     /// at. A cell outside <c>bounds</c> goes to the nearest point of the map's edge, as a single click does.
     /// </summary>
     /// <remarks>

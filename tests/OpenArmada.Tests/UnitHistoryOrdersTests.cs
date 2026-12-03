@@ -344,6 +344,14 @@ public class UnitHistoryOrdersTests
             Planner = planner,
         };
         world.Attack(attacker, target);
+        var ticks = 0;
+        while (world.State(attacker)!.Order != null && ticks < 50)
+        {
+            Ticks(world, 1);
+            ticks++;
+        }
+
+        ticks.Should().BeLessThan(50, "the attack ends");
         Ticks(world, 5);
 
         var flights = Of(world, "a-1", ChangeKind.Flight);
@@ -351,7 +359,7 @@ public class UnitHistoryOrdersTests
         flights.Should().ContainSingle();
         flights[0].Fields.Should().Equal(new FieldChange("order", "t-1", "none"));
         flights[0].Cause.Should().Be(new Cause(CauseRoot.Flight, Actor: "a-1"));
-        flights[0].Tick.Should().BeLessThan(5);
+        flights[0].Tick.Should().Be(ticks, "the attack ends in the tick the planner finds no path");
     }
 
     [TestMethod]

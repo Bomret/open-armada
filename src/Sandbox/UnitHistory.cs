@@ -60,6 +60,15 @@ public enum ChangeKind
 
     /// <summary>One shooter's tick of a running special weapon, or its end.</summary>
     Special,
+
+    /// <summary>A black hole's gravity pulled the ship, which has no thrust.</summary>
+    Pull,
+
+    /// <summary>An obstacle or a black hole's ring pushed the ship out.</summary>
+    PushOut,
+
+    /// <summary>A collision with another unit separated the ship.</summary>
+    Separation,
 }
 
 /// <summary>
@@ -125,6 +134,12 @@ public enum CauseRoot
 
     /// <summary>A unit's life-support loss acting on its own.</summary>
     Sustain,
+
+    /// <summary>The push-out of a ship from an obstacle or a black hole's ring.</summary>
+    PushOut,
+
+    /// <summary>The separation of two colliding units.</summary>
+    Separation,
 }
 
 /// <summary>

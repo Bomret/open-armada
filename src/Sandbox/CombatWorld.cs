@@ -1241,8 +1241,10 @@ public sealed class CombatWorld
     // keeps its velocity. A fault in one ship's pull is reported once per ship and exception type and the run goes on.
     void PullShips()
     {
-        foreach (var hole in BlackHoles)
+        for (var n = 0; n < BlackHoles.Count; n++)
         {
+            var hole = BlackHoles[n];
+            var cause = new Cause(CauseRoot.BlackHole, Actor: $"black-hole:{n + 1}");
             var reach = hole.GravityRadius * hole.GravityRadius;
             foreach (var s in _units.Values)
             {
@@ -1259,16 +1261,19 @@ public sealed class CombatWorld
                     var force =
                         (double)hole.GravityForce * hole.GravityRadius * hole.GravityRadius / Math.Max(squared, 1);
                     var change = (float)Math.Min(force * Tick, 1e18);
-                    motion.AddVelocity(to / MathF.Sqrt(squared) * change);
-                    var v = motion.Velocity;
-                    var cap = (float)motion.ImpulseSpeed;
-                    if (v.Length() is var speed && speed >= cap && speed > 0)
+                    _history.Record(ChangeKind.Pull, cause, s, () =>
                     {
-                        motion.SetVelocity(v / speed * cap);
-                    }
+                        motion.AddVelocity(to / MathF.Sqrt(squared) * change);
+                        var v = motion.Velocity;
+                        var cap = (float)motion.ImpulseSpeed;
+                        if (v.Length() is var speed && speed >= cap && speed > 0)
+                        {
+                            motion.SetVelocity(v / speed * cap);
+                        }
 
-                    s.Velocity = motion.Velocity;
-                    s.Stopped = motion.Speed < RestSpeed;
+                        s.Velocity = motion.Velocity;
+                        s.Stopped = motion.Speed < RestSpeed;
+                    });
                 }
                 catch (Exception e)
                 {
@@ -1360,7 +1365,7 @@ public sealed class CombatWorld
     {
         if (s.Destroyed || CollisionSeparation.PushOut(Position(s), s.ModelRadius, center, radius) is not { } by)
             return;
-        Push(s.Unit, by);
+        _history.Record(ChangeKind.PushOut, new Cause(CauseRoot.PushOut), s, () => Push(s.Unit, by));
     }
 
     // One ship's part of a separation: it moves by its share of v through the push route, then takes the collision
@@ -1369,25 +1374,28 @@ public sealed class CombatWorld
     {
         if (s.Motion is not { } motion)
             return;
-        Push(s.Unit, v * share);
-        if (contact.Coincide || s.Destroyed)
-            return;
-        var turn = CollisionSeparation.Turn(
-            motion.Pose,
-            Position(s),
-            Position(o),
-            share,
-            motion.BorgPhysics,
-            v,
-            contact.Penetration,
-            MaxPreventionRotation
-        );
-        if (turn is { } angles)
+        _history.Record(ChangeKind.Separation, new Cause(CauseRoot.Separation, Actor: o.Tag), s, () =>
         {
-            motion.SetAngles(angles.Pitch, angles.Yaw, angles.Roll);
-            _poses.Record(s.Unit, motion);
-            s.Velocity = motion.Velocity;
-        }
+            Push(s.Unit, v * share);
+            if (contact.Coincide || s.Destroyed)
+                return;
+            var turn = CollisionSeparation.Turn(
+                motion.Pose,
+                Position(s),
+                Position(o),
+                share,
+                motion.BorgPhysics,
+                v,
+                contact.Penetration,
+                MaxPreventionRotation
+            );
+            if (turn is { } angles)
+            {
+                motion.SetAngles(angles.Pitch, angles.Yaw, angles.Roll);
+                _poses.Record(s.Unit, motion);
+                s.Velocity = motion.Velocity;
+            }
+        });
     }
 
     void RunTick(List<CombatEvent> events)

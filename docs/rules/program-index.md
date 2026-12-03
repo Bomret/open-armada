@@ -311,7 +311,7 @@ Weapon definitions 0x5030d0–0x505d00, weapons 0x506080–0x50c810 (`Weapon\`).
 | 0x506d70 | Craft_StopWeapons | Stops every weapon of a dying unit | confirmed | game | — | [combat-rules](combat-rules.md#dying-units) |
 | 0x506e30 | WeaponCarrier_Add | Adds a weapon to the carrier: the range limits of the non-special weapons (+0x1c, +0x20) and of all (+0x24, +0x28), their counts, and the `targetLocation` and `restrictFireArc` flags (+0x34, +0x35) | confirmed | game | caller 0x506ef0 | [combat-rules](combat-rules.md#attack-order) |
 | 0x508750 | ReflectWeapon_Apply | The reflector special | inferred | game | 0x50883c | [shield-effects](shield-effects.md#other-effects-of-the-same-object) |
-| 0x509bd0 | Weapon_Update | Fires when the reload delay passed and the unit holds a target | confirmed | game | — | [combat-rules](combat-rules.md#firing) |
+| 0x509bd0 | Weapon_Update | Fires when the reload delay passed and the unit holds a target; a special weapon also needs its switch on and the shot's special energy cost, which each shot spends | confirmed | game | — | [combat-rules](combat-rules.md#firing) |
 | 0x50a170 | Weapon_InFireArc | The `restrictFireArc` test | confirmed | game | — | [combat-rules](combat-rules.md#firing) |
 | 0x50a290 | Weapon_DistanceToTarget | Distance from the hardpoint to the target | confirmed | game | — | [combat-rules](combat-rules.md#firing) |
 | 0x50a3b0 | Weapon_RollToHit | The to-hit roll when the weapon fires | confirmed | game | — | [combat-rules](combat-rules.md#to-hit) |

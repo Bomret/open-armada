@@ -215,6 +215,10 @@ A weapon fires when its reload delay has passed and its unit holds a target (0x5
 beyond the target the unit holds. Each reload gives one shot, from one hardpoint of the weapon's
 `weaponHardpointsN` key, never one shot from each.
 
+The same routine fires a special weapon (see "Special weapons") only while the weapon's switch is on (weapon +0x2c)
+and its unit's special energy (unit +0x47c) is at least the shot's cost, the ordnance's `specialEnergyCost` (ordnance
++0x34). Each shot spends that cost from the unit's special energy (0x509bd0 through 0x46f020).
+
 The weapon fires only when one of its hardpoints is within the weapon's own `range` of the target's center
 (0x50a520, 0x50a290). The distance runs from the hardpoint to the target's center, not surface to surface,
 so a target that unit selection picked can still be out of every weapon's reach. The shot leaves from the
@@ -266,8 +270,9 @@ The ordnance definition's `classLabel` decides how a shot travels.
 - **Torpedo** (`photontorpedo`, `plasmacannon`): the torpedo flies at `shotSpeed`, turning toward its
   target by `omegaTurn` and `seekTime`. It deals no damage when `lifeSpan` ends first (0x4ed174), so a fast
   target can outrun it.
-- **Poleron torpedo** (`polerontorpedo`) flies as a torpedo, and **pulse phaser** (`pphaser`) flies
-  straight at `shotSpeed` (**stand-in** for both).
+- **Poleron torpedo** (`polerontorpedo`) is the ordnance of a special weapon, which the sandbox does not fire
+  until its family is built (see "Special weapons"). A shot of that class flies as a torpedo (**stand-in**).
+- **Pulse phaser** (`pphaser`) flies straight at `shotSpeed` (**stand-in**).
 
 A flying shot hits where its step of the tick enters the target's shield ellipsoid, while the target's
 shields are up and the ordnance does not set `ignoreShield` (0x4ec27a, 0x4ed427). Otherwise, and when the
@@ -389,10 +394,15 @@ not yet read.
 
 ## Special weapons
 
-A special weapon is a `toggleweapon` definition with `special = 1`. The sandbox runs the Holding Beam, whose ordnance
-`classLabel` is `holding_bm` (`gholdbm`, reached through `hholdbm`'s include), and the Auto-Assimilator, whose ordnance
-`classLabel` is `borgbore` (`gborgbor`, ordnance `borgbor`, key F3); every other special weapon is left out of
-the plan without a gap. The plan reads the weapon's `buttonSlot` (the number of the `fire_special_N` key, F1 to F6) and
+A special weapon is a weapon definition with `special = 1`, whatever its `classLabel` (`cannon`, `launcher`,
+`toggleweapon`, or another). The game fires one only while its switch is on and the unit's special energy covers each
+shot (see "Firing"). The ordnance's `classLabel` decides what the sandbox runs it as. The sandbox runs the Holding Beam,
+whose ordnance `classLabel` is `holding_bm` (`gholdbm`, reached through `hholdbm`'s include), and the Auto-Assimilator,
+whose ordnance `classLabel` is `borgbore` (`gborgbor`, ordnance `borgbor`, key F3). Every other special weapon is left
+out of the unit's weapons and reported as one warning that names the weapon and lists the units that carry it, also
+when its `ordName` is missing or its ordnance cannot be read. Such a weapon never fires and spends no special energy,
+and a unit whose only weapons are such special weapons has no weapons and takes no attack order. A `special` value that
+is no whole number is reported and read as 0. The plan reads the weapon's `buttonSlot` (the number of the `fire_special_N` key, F1 to F6) and
 `range`, and the ordnance's `specialEnergyCost` (+0x34, 0x4ea1e0), `targetRange`, `lifeSpan`, `boardingSize`,
 `boardingInterval`, and `boardingDelay`. For the effect it also reads the weapon's `fireSound` and `weaponHardpoints`
 and the ordnance's `shotGeometry`, `radiusScale`, and `lengthScale` (see "Effect"). **Stand-in**: a `buttonSlot`

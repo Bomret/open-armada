@@ -163,7 +163,8 @@ public sealed record WeaponProfile
 
     /// <summary>
     /// The <c>special</c> flag (0x5053a0). The dogfight's range and its choice of movement leave a special weapon
-    /// out (0x506e30): its range is not the ship's closing range.
+    /// out (0x506e30): its range is not the ship's closing range. The filters mirror the game's weapon carrier; the
+    /// combat plan admits no unrun special weapon among a unit's weapons, so the flag is false on every weapon it reads.
     /// </summary>
     public bool Special { get; init; }
 
@@ -185,8 +186,8 @@ public enum SpecialWeaponKind
 }
 
 /// <summary>
-/// A special-weapon order's weapon: a <c>toggleweapon</c> with the <c>special</c> flag whose ordnance is the Holding
-/// Beam (<c>holding_bm</c>) or the Auto-Assimilator (<c>borgbore</c>). The weapon's button slot is the F-key the player
+/// A special-weapon order's weapon: a weapon of any class label with the <c>special</c> flag whose ordnance is the
+/// Holding Beam (<c>holding_bm</c>) or the Auto-Assimilator (<c>borgbore</c>). The weapon's button slot is the F-key the player
 /// orders it with (<c>fire_special_N</c>).
 /// </summary>
 public sealed record SpecialWeaponProfile
@@ -349,8 +350,8 @@ public sealed record CombatProfile
     public required IReadOnlyList<WeaponProfile> Weapons { get; init; }
 
     /// <summary>
-    /// The unit's special weapons the player orders (the Holding Beam). Empty for a unit with none; a toggle weapon
-    /// with another ordnance class is left out.
+    /// The unit's special weapons the player orders (the Holding Beam and the Auto-Assimilator). Empty for a unit with
+    /// none; a special weapon with another ordnance class is left out and reported.
     /// </summary>
     public IReadOnlyList<SpecialWeaponProfile> SpecialWeapons { get; init; } = [];
 

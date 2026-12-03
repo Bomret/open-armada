@@ -1760,13 +1760,16 @@ public sealed class CombatWorld
         return At(pivot ? MoveKind.Pivot : MoveKind.Dogfight, there);
     }
 
-    // Whether a non-special weapon of the unit is aimed at a point (the carrier's +0x34).
+    // Whether a non-special weapon of the unit is aimed at a point (the carrier's +0x34). The filter mirrors the game's
+    // weapon carrier; the combat plan admits no unrun special weapon among a unit's weapons.
     static bool HasTargetLocation(UnitCombatState u) =>
         u.Weapons.Any(w => w.Profile.TargetLocation && !w.Profile.Special);
 
     // The range of the dogfight and of the attack state's band: the longest range of the non-special weapons (0x506e30
-    // keeps it as the carrier's +0x20). stand-in: a ship with only special weapons uses the longest of them; the game's
-    // value is then -1, and the order is not offered to such a ship.
+    // keeps it as the carrier's +0x20). The filter mirrors the game's weapon carrier; the combat plan admits no unrun
+    // special weapon among a unit's weapons, so a ship whose weapons are all special has none and takes no attack order,
+    // as in the game, whose value is then -1. stand-in: a weapons list that holds only special weapons, which only a
+    // profile built in code has, uses the longest of them.
     static float DogfightRange(UnitCombatState u) =>
         u.Profile.Weapons.Where(w => !w.Special).Select(w => w.Range).DefaultIfEmpty(LongestRange(u)).Max();
 

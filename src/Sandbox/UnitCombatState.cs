@@ -73,6 +73,13 @@ public sealed class UnitCombatState(
     /// <summary>The placed object.</summary>
     public PlacedObject Unit { get; } = unit;
 
+    /// <summary>
+    /// The unit's unit tag (<c>kvorcha-1</c>): its definition name without <c>.odf</c> in lower case and a count per
+    /// definition from 1 in plan order. The world sets it when it builds the unit; it is never reused and stays on the
+    /// state after the unit's removal. Empty on a state built outside a world.
+    /// </summary>
+    public string Tag { get; internal set; } = "";
+
     /// <summary>The unit's combat values.</summary>
     public CombatProfile Profile { get; } = profile;
 

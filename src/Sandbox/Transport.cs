@@ -25,9 +25,16 @@ public sealed class BoardingParty(
     int team,
     RaceValues race,
     string raceName,
-    double delay
+    double delay,
+    Cause cause
 )
 {
+    /// <summary>
+    /// What sent the party, fixed when it left: the order and the unit that acted. It names them whatever happens to
+    /// the source before the party lands.
+    /// </summary>
+    public Cause Cause { get; } = cause;
+
     /// <summary>The unit that sent the party; it may be destroyed or captured by the time the party lands.</summary>
     public PlacedObject Source { get; } = source;
 

@@ -333,6 +333,20 @@ public class TransportTests
     }
 
     [TestMethod]
+    public void TheTargetLosesTheStrengthInDoublePrecisionThatTheCaptureIsJudgedOn()
+    {
+        // a = 1, d = 3: E = (1 / 3) * 5 in double precision, which a ratio taken in single precision misses
+        var (world, u) = Build(
+            null,
+            new Spec("s", 1, 0),
+            new Spec("t", 2, 100, Crew: 10, Race: Race with { BoardingStrength = 3 })
+        );
+        world.Transport(u["s"], u["t"]);
+        Run(world, 1.02);
+        world.State(u["t"])!.Crew.Should().Be(10 - 1.0 / 3 * 5);
+    }
+
+    [TestMethod]
     public void TheSurvivorsAreCappedAtTheMaximumCrew()
     {
         var (world, u) = Build(null, new Spec("s", 1, 0, Race: Strong), new Spec("t", 2, 100, Crew: 1, Max: 2));
@@ -845,6 +859,78 @@ public class TransportTests
         world.Step(Tick);
         world.ChangeTeam(u["t"], 4, "", CombatFixtures.Race);
         (ShotsAt(Run(world, 3), u["mate"], u["t"]) > 0).Should().BeTrue();
+    }
+
+    // --- the unit history of the transport chain ---
+
+    [TestMethod]
+    public void ATransportThatCapturesRecordsTransportBoardingAndOneCaptureUnderTheOrderAndTheSource()
+    {
+        var (world, u) = Build(
+            null,
+            new Spec("s", 1, 0, Race: Strong, RaceName: "fed"),
+            new Spec("t", 2, 100, Crew: 40, RaceName: "klingon", Weapon: Weapon(range: 10))
+        );
+        world.Attack(u["t"], u["s"]).Should().BeTrue();
+        world.Transport(u["s"], u["t"]);
+        Run(world, 8);
+        var cause = new Cause(CauseRoot.Transport, "s-1", "s-1");
+
+        var sent = world.History.ChangesOf("s-1").Where(c => c.Kind == ChangeKind.Transport).ToList();
+        var fights = world.History.ChangesOf("t-1").Where(c => c.Kind == ChangeKind.Boarding).ToList();
+        var captures = world.History.ChangesOf("t-1").Where(c => c.Kind == ChangeKind.Capture).ToList();
+
+        sent.Should().NotBeEmpty();
+        sent.Select(c => c.Cause).Should().OnlyContain(c => c == cause);
+        sent[0]
+            .Fields.Should()
+            .ContainSingle(f => f.Field == "crew")
+            .Which.Should()
+            .Be(new FieldChange("crew", "100", "95"));
+        fights.Should().NotBeEmpty();
+        fights.Select(c => c.Cause).Should().OnlyContain(c => c == cause);
+        captures.Should().ContainSingle().Which.Cause.Should().Be(cause);
+        var changed = captures[0].Fields.ToDictionary(f => f.Field);
+        changed["team"].Should().Be(new FieldChange("team", "2", "1"));
+        changed["race"].Should().Be(new FieldChange("race", "klingon", "fed"));
+        changed["crew"].New.Should().Be("5");
+        changed["order"].Should().Be(new FieldChange("order", "s-1", "none"));
+    }
+
+    [TestMethod]
+    public void APartyThatLandsAfterItsSourceWasDestroyedStillNamesTheSourceAndTheOrder()
+    {
+        var (world, u) = Build(null, new Spec("s", 1, 0, Race: Strong), new Spec("t", 2, 100, Crew: 10));
+        world.Transport(u["s"], u["t"]);
+        world.Step(Tick); // the party leaves
+        world.State(u["s"])!.Destroyed = true;
+        Run(world, 1.5);
+
+        world
+            .History.ChangesOf("t-1")
+            .Where(c => c.Kind == ChangeKind.Boarding)
+            .Should()
+            .ContainSingle()
+            .Which.Cause.Should()
+            .Be(new Cause(CauseRoot.Transport, "s-1", "s-1"));
+    }
+
+    [TestMethod]
+    public void ABorgPartysCaptureRecordsTheRaceBecomingBorg()
+    {
+        var (world, u) = Build(
+            null,
+            new Spec("b", 3, 0, Race: Strong, RaceName: "borg"),
+            new Spec("t", 2, 100, Crew: 0, RaceName: "klingon")
+        );
+        world.Transport(u["b"], u["t"]);
+        Run(world, 1.02);
+
+        world
+            .History.ChangesOf("t-1")
+            .Single(c => c.Kind == ChangeKind.Capture)
+            .Fields.Should()
+            .Contain(new FieldChange("race", "klingon", "borg"));
     }
 
     [TestMethod]

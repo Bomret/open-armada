@@ -28,19 +28,29 @@ public sealed record DumpStep : PlayStep
     public required string Name { get; init; }
 }
 
+/// <summary>
+/// <c>history &lt;name&gt;</c>: writes the run's unit history so far to <c>&lt;name&gt;.history.txt</c> of the script's
+/// output folder, beside the dumps and never the file a <c>dump</c> of the same name writes.
+/// </summary>
+public sealed record HistoryStep : PlayStep
+{
+    /// <summary>The file stem; it holds no path separator and does not end in <c>.history</c>.</summary>
+    public required string Name { get; init; }
+}
+
 /// <summary><c>expect &lt;unit&gt; &lt;field&gt; &lt;op&gt; &lt;value&gt;</c>: checks one value of a unit's state.</summary>
 public sealed record ExpectStep : PlayStep
 {
     /// <summary>The unit's name as the script writes it (see <see cref="UnitNames"/>).</summary>
     public required string Unit { get; init; }
 
-    /// <summary>The field: <c>shields</c>, <c>crew</c>, <c>special</c>, <c>pool</c> (the crew pool of the unit's team), <c>destroyed</c>, <c>dying</c>, <c>target</c>, <c>team</c>, <c>race</c>, <c>move</c>, or a system name of <see cref="SystemNames"/>.</summary>
+    /// <summary>The field: <c>shields</c>, <c>crew</c>, <c>special</c>, <c>pool</c> (the crew pool of the unit's team), <c>destroyed</c>, <c>dying</c>, <c>target</c>, <c>team</c>, <c>race</c>, <c>move</c>, a system name of <see cref="SystemNames"/>, <c>changes</c> (the unit's changes after its entry), or <c>changes:&lt;what&gt;</c> (those of one kind of <see cref="ChangeKind"/> other than <c>enter</c>, which no count includes).</summary>
     public required string Field { get; init; }
 
     /// <summary>One of <c>&lt;</c>, <c>&lt;=</c>, <c>=</c>, <c>&gt;=</c>, <c>&gt;</c>; <c>destroyed</c>, <c>dying</c>, <c>target</c>, <c>team</c>, <c>race</c>, and <c>move</c> take only <c>=</c>.</summary>
     public required string Op { get; init; }
 
-    /// <summary>The value as written: a number, <c>true</c> or <c>false</c>, an integer for <c>team</c>, a unit name or <c>none</c> for <c>target</c>, a race name or <c>none</c> for <c>race</c>, or <c>open</c> or <c>none</c> for <c>move</c>.</summary>
+    /// <summary>The value as written: a number, <c>true</c> or <c>false</c>, an integer for <c>team</c>, a whole number for <c>changes</c> and <c>changes:&lt;what&gt;</c>, a unit name or <c>none</c> for <c>target</c>, a race name or <c>none</c> for <c>race</c>, or <c>open</c> or <c>none</c> for <c>move</c>.</summary>
     public required string Value { get; init; }
 
     /// <summary>The number <see cref="Value"/> reads as, or null for a <c>destroyed</c>, <c>dying</c>, <c>target</c>, <c>move</c>, or <c>team</c> step.</summary>
@@ -298,8 +308,17 @@ public sealed class PlayScript
                     return Wrong(words[0], 1, args.Length);
                 if (NoFileName(args[0]))
                     return (null, $"'{args[0]}' is no file name");
+                if (args[0].EndsWith(".history", StringComparison.OrdinalIgnoreCase))
+                    return (null, $"'{args[0]}' ends in .history, the name of a history file");
 
                 return (new DumpStep { Line = number, Name = args[0] }, null);
+            case "history":
+                if (args.Length != 1)
+                    return Wrong(words[0], 1, args.Length);
+                if (NoFileName(args[0]))
+                    return (null, $"'{args[0]}' is no file name");
+
+                return (new HistoryStep { Line = number, Name = args[0] }, null);
             case "expect":
                 return ParseExpect(args, number);
             case "fast-forward":
@@ -519,6 +538,13 @@ public sealed class PlayScript
         {
             field = system;
         }
+        else if (field == "changes" || field.StartsWith("changes:", StringComparison.Ordinal))
+        {
+            if (field.Length > "changes".Length && UnitHistory.KindNamed(field["changes:".Length..]) == null)
+                return (null, $"unknown change kind '{args[1]["changes:".Length..]}'");
+            if (field == "changes:enter")
+                return (null, "'changes' counts the changes after the entry, so 'enter' has none");
+        }
         else if (
             field
             is not (
@@ -557,6 +583,11 @@ public sealed class PlayScript
             }
             else if (field is not ("target" or "race") && args[3] is not ("true" or "false"))
                 return (null, $"'{args[3]}' is not true or false");
+        }
+        else if (field.StartsWith("changes", StringComparison.Ordinal))
+        {
+            if (!int.TryParse(args[3], NumberStyles.None, CultureInfo.InvariantCulture, out _))
+                return (null, $"'{args[3]}' is not a whole number");
         }
         else
         {

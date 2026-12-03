@@ -270,14 +270,15 @@ public partial class MapSandboxView(MapSandbox sandbox, string? screenshot, Play
         {
             // The units a script can address are those at the start; a destroyed unit leaves the selection. The
             // driver comes after the orders node, so each frame's combat step runs before the script's steps.
-            var names = new UnitNames(selection.Units.Select(u => u.Object));
+            var names = new UnitNames(selection.Units.Select(u => u.Object), orders.Combat.Tags());
             var state = new PlayState(
                 names,
                 orders.Pose,
                 orders.Combat.Units.ToList(),
                 ModelOf,
                 () => orders.Combat.Debris.Count,
-                () => orders.Combat.CrewPools
+                () => orders.Combat.CrewPools,
+                orders.Combat.History
             );
             var folder = ProjectSettings.GlobalizePath($"res://play-out/{play.Stem}");
             var input = new PlayInput(

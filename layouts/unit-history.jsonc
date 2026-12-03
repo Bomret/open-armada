@@ -1,0 +1,21 @@
+// A Federation destroyer (Hunter) and a Klingon Vor'cha-class warship (Raider) on team 1 and 2, around a crippled Klingon
+// destroyer (Prey, team 2: a tenth of its crew, a fifth of its shields, weapons destroyed so it does not fire), for
+// play/unit-history.play: Hunter shoots the Prey's shields down, boards and captures it, and Raider then destroys the
+// captured ship. Raider starts 300 units out; the script sets it to green alert, so it fires only on its order.
+// Run it with: sh tools/play-run.sh unit-history --layout layouts/unit-history.jsonc --fps 10
+{
+  "bounds": { "minX": 0, "maxX": 4000, "minZ": 0, "maxZ": 4000 },
+  "objects": [
+    { "class": "fdestroy", "team": 1, "position": [1900, 0, 2000], "label": "Hunter" },
+    {
+      "class": "kdestroy",
+      "team": 2,
+      "position": [2000, 0, 2000],
+      "label": "Prey",
+      "crew": 0.1,
+      "shields": 0.2,
+      "destroyedSystems": ["Weapons"],
+    },
+    { "class": "kcruise1", "team": 2, "position": [2300, 0, 2000], "label": "Raider" },
+  ],
+}

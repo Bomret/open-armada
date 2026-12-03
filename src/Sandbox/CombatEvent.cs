@@ -109,6 +109,12 @@ public sealed class Shot(
     /// <summary>The name of the hardpoint node the world chose to fire this shot from.</summary>
     public string Hardpoint { get; } = hardpoint;
 
+    /// <summary>
+    /// What the shot came from, fixed when it was fired: the shooter's attack order, or its automatic pick. A hit the
+    /// shot makes records it, though its shooter is gone by then.
+    /// </summary>
+    public required Cause Cause { get; init; }
+
     /// <summary>How the shot travels.</summary>
     public ShotKind Kind { get; } = kind;
 

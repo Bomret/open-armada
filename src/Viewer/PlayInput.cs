@@ -120,7 +120,7 @@ public sealed class PlayInput(
         var (point, problem) = Aim(unit, out var target);
         if (point is not { } at)
             return problem;
-        if (PlayTarget.PickProblem(unit, PickedAt(at)) is { } wrongPick)
+        if (PlayTarget.PickProblem(unit, PickedAt(at), names.Name(target!)) is { } wrongPick)
             return wrongPick;
         if (attack)
         {
@@ -139,10 +139,19 @@ public sealed class PlayInput(
     // edge pixel, which hovers nothing, fails too.
     string? Hover(string unit)
     {
-        var (point, problem) = Aim(unit, out _);
+        var (point, problem) = Aim(unit, out var target);
         if (point is not { } at)
             return problem;
-        if (_pointer.Hover(unit, ToNumerics(at), ToNumerics(Size), p => PickedAt(new Vector2(p.X, p.Y))) is { } hover)
+        if (
+            _pointer.Hover(
+                unit,
+                ToNumerics(at),
+                ToNumerics(Size),
+                p => PickedAt(new Vector2(p.X, p.Y)),
+                names.Name(target!)
+            ) is
+            { } hover
+        )
             return hover;
         Send(Motion(at, Vector2.Zero, 0));
 
@@ -158,7 +167,7 @@ public sealed class PlayInput(
         var (point, problem) = Aim(unit, out var target);
         if (point is not { } at)
             return problem;
-        if (PlayTarget.PickProblem(unit, PickedAt(at)) is { } wrongPick)
+        if (PlayTarget.PickProblem(unit, PickedAt(at), names.Name(target!)) is { } wrongPick)
             return wrongPick;
         // the world's current states (INV-0012); a unit the world has lost takes no order
         var (takes, transporting) = PlayTarget.TransportSelection(
@@ -183,10 +192,10 @@ public sealed class PlayInput(
         Vector2? at = null;
         if (step.Unit is { } unit)
         {
-            var (point, problem) = Aim(unit, out _);
+            var (point, problem) = Aim(unit, out var target);
             if (point is not { } aimed)
                 return problem;
-            if (PlayTarget.PickProblem(unit, PickedAt(aimed)) is { } wrongPick)
+            if (PlayTarget.PickProblem(unit, PickedAt(aimed), names.Name(target!)) is { } wrongPick)
                 return wrongPick;
             at = aimed;
         }

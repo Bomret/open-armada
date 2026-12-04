@@ -136,6 +136,14 @@ public class ViewerLogTests
     }
 
     [TestMethod]
+    public void An_info_team_color_finding_logs_at_info()
+    {
+        using var log = new CapturedLog();
+        ViewerLog.TeamColorFindings("a.sod", [(Level.Info, "x")]);
+        log.Lines.Should().ContainSingle().Which.Should().EndWith(" INFO browser: a.sod: x");
+    }
+
+    [TestMethod]
     public void No_team_color_findings_write_no_entry_and_leave_the_first_logging_to_a_later_model()
     {
         using var log = new CapturedLog();

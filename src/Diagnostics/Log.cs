@@ -111,6 +111,12 @@ public static class Log
     /// </summary>
     public static bool IsAbsent(Exception e) => e is System.IO.FileNotFoundException;
 
+    /// <summary>
+    /// Writes an entry at <c>level</c>, for a caller that holds the level as data. A value outside <see cref="Level"/>
+    /// is written under its number and counted as neither a warning nor an error.
+    /// </summary>
+    public static void At(Level level, Area area, string text) => Write(level, area, text);
+
     /// <summary>Writes an <see cref="Level.Error"/> entry: something broke.</summary>
     public static void Error(Area area, string text) => Write(Level.Error, area, text);
 

@@ -92,14 +92,7 @@ public partial class MapSandboxView(
         {
             if (AddGap(text))
             {
-                if (level == Diagnostics.Level.Error)
-                {
-                    Log.Error(Area.Sandbox, text);
-                }
-                else
-                {
-                    Log.Warn(Area.Sandbox, text);
-                }
+                Log.At(level, Area.Sandbox, text);
             }
         }
 

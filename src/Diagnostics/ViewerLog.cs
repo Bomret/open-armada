@@ -101,14 +101,7 @@ public static class ViewerLog
         TeamColorsLogged = true;
         foreach (var (level, text) in findings)
         {
-            if (level == Level.Error)
-            {
-                Log.Error(Area.Browser, $"{model}: {text}");
-            }
-            else
-            {
-                Log.Warn(Area.Browser, $"{model}: {text}");
-            }
+            Log.At(level, Area.Browser, $"{model}: {text}");
         }
     }
 

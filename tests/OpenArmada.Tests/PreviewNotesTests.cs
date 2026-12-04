@@ -14,10 +14,10 @@ namespace OpenArmada.Tests;
 /// </summary>
 static class PreviewNotesScan
 {
-    // ViewerLog.Notes, a direct Log.Warn/Info/Error, or a using static of either class. ViewerLog.TextureFailed
+    // ViewerLog.Notes, a direct Log.Warn/Info/Error/At, or a using static of either class. ViewerLog.TextureFailed
     // stays allowed: a texture failure is no note.
     static readonly Regex NotesLog = new(
-        @"\bViewerLog\s*\.\s*Notes\b|\bLog\s*\.\s*(?:Warn|Info|Error)\b|using\s+static\s+[\w.]*\b(?:Viewer)?Log\b"
+        @"\bViewerLog\s*\.\s*Notes\b|\bLog\s*\.\s*(?:Warn|Info|Error|At)\b|using\s+static\s+[\w.]*\b(?:Viewer)?Log\b"
     );
 
     /// <summary>One message per offending line, naming the file (relative to <c>src/</c>) and line.</summary>
@@ -73,6 +73,7 @@ public class PreviewNotesTests
     [DataRow("        Log.Warn(Area.Browser, $\"{name}: {note}\");")]
     [DataRow("Log.Info(Area.Browser, note);")]
     [DataRow("Log . Error(Area.Browser, note);")]
+    [DataRow("Log.At(Level.Warn, Area.Browser, note);")]
     [DataRow("using static OpenArmada.Diagnostics.Log;")]
     public void A_preview_that_logs_its_notes_is_named(string line)
     {

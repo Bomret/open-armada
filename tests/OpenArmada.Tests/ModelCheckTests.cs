@@ -5,6 +5,7 @@ using System.Numerics;
 using AwesomeAssertions;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using OpenArmada.Assets;
+using OpenArmada.Diagnostics;
 using OpenArmada.Formats;
 using static OpenArmada.Tests.SodBytes;
 
@@ -499,10 +500,43 @@ public class ModelCheckTests
     public void ReadOfACompressedTeamColorFileIsAllBlackWithOneProblemNamingFileAndReason()
     {
         var team = TeamColors.Read(InstallWithCompressedTeamColors());
+        TeamColors.SlotNames.Count.Should().Be(27);
         TeamColors.SlotNames.All(s => team.Color(s) == Vector3.Zero).Should().BeTrue();
-        team.ReadProblem.Should().Contain("teamcolor.odf");
-        team.ReadProblem.Should().Contain("compressed");
+        team.ReadProblem!.Cause.Should().Be(TeamColorReadCause.Unsupported);
+        team.ReadProblem.Text.Should().Contain("teamcolor.odf");
+        team.ReadProblem.Text.Should().Contain("compressed");
         team.Notes.Count.Should().Be(0);
+        // The model preview's problems line and its log entry: the read problem alone, a WARN like the asset check's.
+        team.Findings.Should().Equal((Level.Warn, team.ReadProblem.Text));
+    }
+
+    // Windows has no POSIX file modes; MSTest reports the test as skipped there.
+    [TestMethod, System.Runtime.Versioning.UnsupportedOSPlatform("windows")]
+    public void ReadOfATeamColorFileThatFailsToReadIsAnErrorNamingFileAndReason()
+    {
+        if (System.OperatingSystem.IsWindows())
+        {
+            Assert.Inconclusive("needs POSIX file modes");
+        }
+
+        var root = temp.MakeInstall(("addon/teamcolor.odf", "red = 1 0 0\n"));
+        var locked = Path.Combine(root, "addon", "teamcolor.odf");
+        File.SetUnixFileMode(locked, UnixFileMode.None);
+        // Root reads a file whatever its mode (container CI), so the fault cannot be staged there.
+        try
+        {
+            File.ReadAllBytes(locked);
+            Assert.Inconclusive("the file stays readable (running as root)");
+        }
+        catch (System.UnauthorizedAccessException) { }
+
+        var team = TeamColors.Read(new GameFileSystem(root));
+
+        TeamColors.SlotNames.All(s => team.Color(s) == Vector3.Zero).Should().BeTrue();
+        team.ReadProblem!.Cause.Should().Be(TeamColorReadCause.Unreadable);
+        team.ReadProblem.Text.Should().Contain("teamcolor.odf");
+        team.ReadProblem.Text.Should().Contain(locked);
+        team.Findings.Should().Equal((Level.Error, team.ReadProblem.Text));
     }
 
     [TestMethod]
@@ -511,6 +545,7 @@ public class ModelCheckTests
         var team = TeamColors.Read(Install());
         team.ReadProblem.Should().BeNull();
         team.Notes.Single().Should().Be("teamcolor.odf not found: every team color is black");
+        team.Findings.Should().Equal((Level.Warn, "teamcolor.odf not found: every team color is black"));
     }
 
     [TestMethod]
@@ -519,6 +554,118 @@ public class ModelCheckTests
         var team = TeamColors.Read(Install(("addon/teamcolor.odf", "red = 1 0 0\n")));
         team.ReadProblem.Should().BeNull();
         team.Color("red").Should().Be(new Vector3(1f, 0f, 0f));
+        team.Findings.Should().BeEmpty();
+    }
+
+    [TestMethod]
+    public void ReadOfATeamColorFileWithASlotNoteFindsTheNoteAsAWarn()
+    {
+        var team = TeamColors.Read(Install(("addon/teamcolor.odf", "red = 1 0\n")));
+        team.Findings.Should().ContainSingle().Which.Should().Be((Level.Warn, team.Notes.Single()));
+    }
+
+    [TestMethod]
+    public void AnIncludeCycleOfTheTeamColorFileIsAnErrorFindingWithTheReadersText()
+    {
+        var team = TeamColors.Read(
+            Install(
+                ("addon/teamcolor.odf", "#include \"a.odf\"\nred = 1 0 0\n"),
+                ("addon/a.odf", "#include \"teamcolor.odf\"\n")
+            )
+        );
+        team.Findings.Should().Equal((Level.Error, "include cycle a.odf -> teamcolor.odf -> a.odf"));
+        team.Color("red").Should().Be(new Vector3(1f, 0f, 0f));
+        team.Notes.Should().BeEmpty();
+    }
+
+    [TestMethod]
+    public void ATeamColorChainTooDeepIsAnErrorFindingWithTheReadersText()
+    {
+        var chain = Enumerable
+            .Range(1, 65)
+            .Select(i => ($"addon/d{i}.odf", $"#include \"d{i + 1}.odf\"\n"))
+            .Prepend(("addon/teamcolor.odf", "#include \"d1.odf\"\nred = 1 0 0\n"))
+            .ToArray();
+        var team = TeamColors.Read(Install(chain));
+        team.Findings.Should().Equal((Level.Error, "include chain deeper than 64 at 'd64.odf'"));
+    }
+
+    [TestMethod]
+    public void AnIncludeOfTheTeamColorFileThatCannotBeReadIsAnErrorFindingWithTheReadersText()
+    {
+        var files = Install(
+            ("addon/teamcolor.odf", "#include \"b.odf\"\nred = 1 0 0\n"),
+            ("addon/x.zfs", Latin1(ZfsBuilder.Build(0, ZfsBuilder.M("b.odf", "blue = 0 0 1\n", 2))))
+        );
+        var team = TeamColors.Read(files);
+        team.Findings.Should().ContainSingle();
+        team.Findings[0].Level.Should().Be(Level.Error);
+        team.Findings[0].Text.Should().StartWith("include 'b.odf' cannot be read (included by teamcolor.odf): ");
+        team.Findings[0].Text.Should().Contain("compressed");
+    }
+
+    [TestMethod]
+    public void AMissingIncludeOfTheTeamColorFileIsAWarnFindingWithTheReadersText()
+    {
+        var team = TeamColors.Read(Install(("addon/teamcolor.odf", "#include \"gone.odf\"\nred = 1 0 0\n")));
+        team.Findings.Should().Equal((Level.Warn, "include 'gone.odf' not found (included by teamcolor.odf)"));
+    }
+
+    [TestMethod]
+    public void AnUnrecognizedLineOfTheTeamColorFileIsAWarnFindingNamingTheFile()
+    {
+        var team = TeamColors.Read(
+            Install(
+                ("addon/teamcolor.odf", "#include \"a.odf\"\nred = 1 0 0\njunk\n"),
+                ("addon/a.odf", "blue = 0 0 1\nmore junk\n")
+            )
+        );
+        team.Findings.Should()
+            .Equal(
+                (Level.Warn, "teamcolor.odf: line 3: not a key = value line: junk"),
+                (Level.Warn, "a.odf: line 2: not a key = value line: more junk")
+            );
+    }
+
+    [TestMethod]
+    public void AnUnrecognizedLineOfAnIncludeNamedLikeALineKeepsTheIncludeName()
+    {
+        var team = TeamColors.Read(
+            Install(("addon/teamcolor.odf", "#include \"line 9.odf\"\n"), ("addon/line 9.odf", "junk\n"))
+        );
+        team.Findings.Should().Equal((Level.Warn, "line 9.odf: line 1: not a key = value line: junk"));
+    }
+
+    // The definitions kind reports teamcolor.odf's chain findings (INV-0002: once); the team-color asset keeps its own notes.
+    [TestMethod]
+    [DataRow("#include \"gone.odf\"\nred = 1 0\n")]
+    [DataRow("junk\nred = 1 0\n")]
+    [DataRow("#include \"a.odf\"\nred = 1 0\n")]
+    public void TeamColorCheckReturnsNoChainFindingAndKeepsTheSlotNote(string odf)
+    {
+        var files = Install(("addon/teamcolor.odf", odf), ("addon/a.odf", "#include \"teamcolor.odf\"\n"));
+        var kind = new TeamColorKind();
+        TeamColors.Read(files).Findings.Count.Should().Be(2, "the chain finding and the slot note");
+        kind.Check(files, kind.Enumerate(files).Single())
+            .Should()
+            .Equal("teamcolor.odf: color 'red' (key 'red') is not at least three numbers: black");
+    }
+
+    [TestMethod]
+    public void AssetCheckReportsATeamColorIncludeCycleUnderTheDefinitionsAlone()
+    {
+        var game = temp.MakeInstall(
+            ("addon/teamcolor.odf", "#include \"a.odf\"\nred = 1 0 0\n"),
+            ("addon/a.odf", "#include \"teamcolor.odf\"\n")
+        );
+        using var log = new CapturedLog();
+
+        AssetCheck.Run(game, [new DefinitionKind(), new TeamColorKind()]);
+
+        var cycle = log.Lines.Where(l => l.Contains("include cycle")).ToList();
+        cycle.Should().HaveCount(2, log.Text);
+        cycle.Should().AllSatisfy(l => l.Should().Contain($" ERROR check: FAIL {DefinitionKind.KindName}/"));
+        log.Text.Should().NotContain($"{TeamColorKind.KindName}/teamcolor.odf:");
     }
 
     [TestMethod]

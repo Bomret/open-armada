@@ -25,7 +25,9 @@ public sealed class ModelPreview : KindPreview
     public override Preview Create(GameFileSystem files, AssetKind kind, string name)
     {
         var builder = new SodBuilder(files);
-        var team = TeamColors.Load(files);
+        // An unreadable teamcolor.odf leaves every slot black and is shown below, never a failed preview.
+        var team = TeamColors.Read(files);
+        var findings = team.Findings;
         var sod = (Sod)kind.Load(files, name);
         var model = builder.Build(sod, asset: name);
 
@@ -52,11 +54,12 @@ public sealed class ModelPreview : KindPreview
         bar.AddChild(new Label { Text = "Team color" });
         bar.AddChild(pick);
         // The builder logged each texture that failed (ViewerLog.TextureFailed); its lines are shown, never returned as notes.
-        var notes = builder.Problems.Concat(team.Notes).ToList();
+        var notes = builder.Problems.ToList();
         // What the damage emitters lack is a note; the spray view below reports the same gaps, which it drops.
         var emitters = DamageEmitters.For(files, sod);
         notes.AddRange(emitters.Reports.Select(r => r.Text));
-        var problems = notes.Concat(builder.TextureFailures).ToList();
+        // The team-color findings are about teamcolor.odf, not the model (INV-0010): shown, never returned as notes.
+        var problems = notes.Concat(findings.Select(f => f.Text)).Concat(builder.TextureFailures).ToList();
         if (problems.Count > 0)
         {
             bar.AddChild(new Label { Text = $"{problems.Count} problems: {string.Join("; ", problems)}" });
@@ -88,7 +91,12 @@ public sealed class ModelPreview : KindPreview
         );
         box.AddChild(new ModelPreviewPane(model, sprays));
 
-        return new Preview { View = box, Notes = notes };
+        return new Preview
+        {
+            View = box,
+            Notes = notes,
+            TeamColorFindings = findings,
+        };
     }
 
     static readonly Dictionary<string, string> SystemLabels = new()

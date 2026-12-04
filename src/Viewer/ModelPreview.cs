@@ -27,6 +27,7 @@ public sealed class ModelPreview : KindPreview
         var builder = new SodBuilder(files);
         // An unreadable teamcolor.odf leaves every slot black and is shown below, never a failed preview.
         var team = TeamColors.Read(files);
+        var findings = team.Findings;
         var sod = (Sod)kind.Load(files, name);
         var model = builder.Build(sod, asset: name);
 
@@ -58,7 +59,7 @@ public sealed class ModelPreview : KindPreview
         var emitters = DamageEmitters.For(files, sod);
         notes.AddRange(emitters.Reports.Select(r => r.Text));
         // The team-color findings are about teamcolor.odf, not the model (INV-0010): shown, never returned as notes.
-        var problems = notes.Concat(team.Findings.Select(f => f.Text)).Concat(builder.TextureFailures).ToList();
+        var problems = notes.Concat(findings.Select(f => f.Text)).Concat(builder.TextureFailures).ToList();
         if (problems.Count > 0)
         {
             bar.AddChild(new Label { Text = $"{problems.Count} problems: {string.Join("; ", problems)}" });
@@ -94,7 +95,7 @@ public sealed class ModelPreview : KindPreview
         {
             View = box,
             Notes = notes,
-            TeamColorFindings = team.Findings,
+            TeamColorFindings = findings,
         };
     }
 

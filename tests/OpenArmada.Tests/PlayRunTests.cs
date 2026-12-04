@@ -12,7 +12,8 @@ namespace OpenArmada.Tests;
 
 // tools/play-run.sh runs in a throwaway git repository against a fake Godot set through PLAY_RUN_GODOT and a
 // fake dotnet set through PLAY_RUN_DOTNET. The fake Godot counts its calls, keeps each call's arguments, writes a
-// dump, two named shots, numbered frames, a WAV and log lines, and exits with FAKE_STATUS after FAKE_SLEEP seconds.
+// dump, two named shots, numbered frames, a WAV and log lines, and exits with FAKE_STATUS after FAKE_SLEEP seconds
+// and once the file FAKE_HOLD names, where set, is gone.
 // A call with --minimized (the repro check's hidden run) exits with FAKE_HIDDEN_STATUS where set, and with
 // FAKE_HIDDEN_SHOT, FAKE_HIDDEN_FRAME, and FAKE_NEVER_HIDDEN writes another shot, one more frame, and the
 // never-hidden line. The fake dotnet exits with FAKE_BUILD_STATUS. Both append their name and arguments to the
@@ -44,6 +45,9 @@ public class PlayRunTests
           prev=$a
         done
         sleep "${FAKE_SLEEP:-0}"
+        while [ -n "${FAKE_HOLD:-}" ] && [ -e "$FAKE_HOLD" ]; do
+          sleep 0.05
+        done
         echo "state ${FAKE_MARK:-1}" > "$out/end.txt"
         echo shot > "$out/hull.png"
         echo shot > "$out/42.png"
@@ -513,12 +517,8 @@ public class PlayRunTests
         };
         var call = Task.Run(() => Run(Layout, env));
         var marked = Path.Combine(fake, "lock-mkdir");
-        for (var i = 0; i < 200 && !File.Exists(marked) && !call.IsCompleted; i++)
-        {
-            Thread.Sleep(50);
-        }
-
-        Directory.Delete(Out(".lock-demo"), true);
+        WaitFor(() => File.Exists(marked), call).Should().BeTrue("the call never ran mkdir on the lock");
+        FreeLock();
         call.Wait();
 
         call.Result.Status.Should().Be(0);
@@ -548,15 +548,9 @@ public class PlayRunTests
         var call = Task.Run(() => Run(Layout, env));
         // The second mkdir of the lock comes after the call tried the held mutex once.
         var marked = Path.Combine(fake, "lock-mkdir");
-        for (
-            var i = 0;
-            i < 200 && !(File.Exists(marked) && File.ReadAllLines(marked).Length >= 2) && !call.IsCompleted;
-            i++
-        )
-        {
-            Thread.Sleep(50);
-        }
-
+        WaitFor(() => File.Exists(marked) && File.ReadAllLines(marked).Length >= 2, call)
+            .Should()
+            .BeTrue("the call never ran mkdir on the lock a second time");
         File.Delete(Out(".lock-demo.takeover"));
         call.Wait();
 
@@ -569,6 +563,53 @@ public class PlayRunTests
     {
         Directory.CreateDirectory(Out(".lock-demo"));
         File.WriteAllText(Out(".lock-demo/pid"), pid + "\n");
+    }
+
+    // Frees the lock as the wrapper's drop_lock does: off its path first, so a waiter's mark written meanwhile fails
+    // or lands in a new lock it owns, never in the directory being deleted. Throws when the lock is missing.
+    void FreeLock()
+    {
+        var freed = Out(".lock-demo.freed-" + Guid.NewGuid().ToString("N"));
+        Directory.Move(Out(".lock-demo"), freed);
+        Directory.Delete(freed, true);
+    }
+
+    // Polls up to 200 × 50 ms for a state another call reaches, stopping early once that call ends, and reports
+    // whether the state came.
+    static bool WaitFor(Func<bool> reached, Task call)
+    {
+        for (var i = 0; i < 200 && !reached() && !call.IsCompleted; i++)
+        {
+            Thread.Sleep(50);
+        }
+
+        return reached();
+    }
+
+    // A cat shim, first on the PATH of the waiting call only, that writes the mark pid-read just before the call reads
+    // the lock's pid and passes every call to cat through unchanged. The mark means the call failed to make a lock
+    // held by a pid and is about to read it. On that pass the call says it waits before it sleeps whether the read
+    // finds the live pid or the lock is freed first: a missing pid whose waiter mark finds no lock starts no takeover.
+    const string PidReadShim = """
+        #!/bin/sh
+        case "$*" in
+          *.lock-demo/pid) : > "$FAKE_DIR/pid-read" ;;
+        esac
+        exec /bin/cat "$@"
+        """;
+
+    string PidRead => Path.Combine(fake, "pid-read");
+
+    Dictionary<string, string?> PidReadEnv()
+    {
+        var shims = Path.Combine(root, "shims");
+        Directory.CreateDirectory(shims);
+        File.WriteAllText(Path.Combine(shims, "cat"), PidReadShim);
+        File.SetUnixFileMode(
+            Path.Combine(shims, "cat"),
+            UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute
+        );
+        return new Dictionary<string, string?> { ["PATH"] = shims + ":" + Environment.GetEnvironmentVariable("PATH") };
     }
 
     [TestMethod]
@@ -601,14 +642,16 @@ public class PlayRunTests
     {
         Run(Layout);
         Directory.CreateDirectory(Out(".lock-demo"));
-        // A grace of 5 checks of 0.1 s, at least 0.5 s after the call starts.
-        var call = Task.Run(() => Run(Layout, new Dictionary<string, string?> { ["PLAY_RUN_POLL"] = "0.1" }));
-        Thread.Sleep(200);
+        // A grace of 5 checks of 0.25 s, 1.25 s after the call marks the lock it counts.
+        var call = Task.Run(() => Run(Layout, new Dictionary<string, string?> { ["PLAY_RUN_POLL"] = "0.25" }));
+        WaitFor(() => Directory.EnumerateFiles(Out(".lock-demo"), "waiter-*").Any(), call)
+            .Should()
+            .BeTrue("the call never marked the pid-less lock");
         File.WriteAllText(Out(".lock-demo/pid"), Environment.ProcessId + "\n");
         // Well past the grace: a live owner whose pid appears within the grace is not taken over.
-        Thread.Sleep(1500);
+        Thread.Sleep(2500);
         var kept = File.ReadAllText(Out(".lock-demo/pid")).Trim() == Environment.ProcessId.ToString();
-        Directory.Delete(Out(".lock-demo"), true);
+        FreeLock();
 
         call.Result.Status.Should().Be(0);
         kept.Should().BeTrue("the live owner's lock was taken over");
@@ -657,13 +700,9 @@ public class PlayRunTests
         var call = Task.Run(() => Run(Layout, env));
         // A read of the pid after the takeover is the retry on the kept lock, after which the call says it waits.
         var retried = Path.Combine(fake, "retried");
-        for (var i = 0; i < 200 && !File.Exists(retried) && !call.IsCompleted; i++)
-        {
-            Thread.Sleep(50);
-        }
-
-        var survived = File.Exists(retried) && File.ReadAllText(Out(".lock-demo/pid")).Trim() == live;
-        Directory.Delete(Out(".lock-demo"), true);
+        WaitFor(() => File.Exists(retried), call).Should().BeTrue("the call never read the kept lock's pid again");
+        var survived = File.ReadAllText(Out(".lock-demo/pid")).Trim() == live;
+        FreeLock();
         call.Wait();
 
         survived.Should().BeTrue("the live lock was removed");
@@ -711,16 +750,12 @@ public class PlayRunTests
         };
         var call = Task.Run(() => Run(Layout, env));
         var retried = Path.Combine(fake, "retried");
-        for (var i = 0; i < 200 && !File.Exists(retried) && !call.IsCompleted; i++)
-        {
-            Thread.Sleep(50);
-        }
-
+        WaitFor(() => File.Exists(retried), call).Should().BeTrue("the call never read the fresh lock's pid");
         // The grace on the fresh lock is 5 one-second checks, so it is still there unless the takeover removed it.
-        var survived = File.Exists(retried) && File.Exists(Out(".lock-demo/fresh"));
+        var survived = File.Exists(Out(".lock-demo/fresh"));
         if (Directory.Exists(Out(".lock-demo")))
         {
-            Directory.Delete(Out(".lock-demo"), true);
+            FreeLock();
         }
         call.Wait();
 
@@ -771,13 +806,9 @@ public class PlayRunTests
         };
         var call = Task.Run(() => Run(Layout, env));
         var retried = Path.Combine(fake, "retried");
-        for (var i = 0; i < 200 && !File.Exists(retried) && !call.IsCompleted; i++)
-        {
-            Thread.Sleep(50);
-        }
-
-        var survived = File.Exists(retried) && File.Exists(Out(".lock-demo/replacement"));
-        Directory.Delete(Out(".lock-demo"), true);
+        WaitFor(() => File.Exists(retried), call).Should().BeTrue("the call never read the replacement lock's pid");
+        var survived = File.Exists(Out(".lock-demo/replacement"));
+        FreeLock();
         call.Wait();
 
         survived.Should().BeTrue("the replacement lock was removed");
@@ -875,9 +906,11 @@ public class PlayRunTests
     public void ACallWaitingOnALiveLockSaysSoAndRunsOnceItIsFree()
     {
         HoldLock(Environment.ProcessId);
-        var call = Task.Run(() => Run(Layout));
-        Thread.Sleep(1500);
-        Directory.Delete(Out(".lock-demo"), true);
+        var env = PidReadEnv();
+        var call = Task.Run(() => Run(Layout, env));
+        // Once the call is about to read the pid, it says it waits before it can take the lock (see PidReadShim).
+        WaitFor(() => File.Exists(PidRead), call).Should().BeTrue("the call never came to read the lock's pid");
+        FreeLock();
 
         call.Result.Status.Should().Be(0);
         call.Result.Stderr.Should()
@@ -889,10 +922,11 @@ public class PlayRunTests
     {
         Run(Layout);
         HoldLock(Environment.ProcessId);
-        var call = Task.Run(() => Run(Layout));
-        Thread.Sleep(1500);
+        var env = PidReadEnv();
+        var call = Task.Run(() => Run(Layout, env));
+        WaitFor(() => File.Exists(PidRead), call).Should().BeTrue("the call never came to read the lock's pid");
         Write("src/Game.cs", "class Game { int changed; }");
-        Directory.Delete(Out(".lock-demo"), true);
+        FreeLock();
         call.Wait();
 
         Calls.Should().Be(2);
@@ -1072,9 +1106,26 @@ public class PlayRunTests
     [TestMethod]
     public void ACallStartedDuringAReproWaitsForTheWholeCheckThenRuns()
     {
-        var repro = Task.Run(() => Run(Repro, new Dictionary<string, string?> { ["FAKE_SLEEP"] = "1" }));
-        Thread.Sleep(500);
-        var call = Task.Run(() => Run([.. Layout, "--fresh"]));
+        var hold = Path.Combine(fake, "hold");
+        File.WriteAllText(hold, "");
+        Task<(int Status, string Stdout, string Stderr)> repro;
+        Task<(int Status, string Stdout, string Stderr)> call;
+        try
+        {
+            repro = Task.Run(() => Run(Repro, new Dictionary<string, string?> { ["FAKE_HOLD"] = hold }));
+            // The wrapper calls Godot only while it holds the lock.
+            WaitFor(() => File.Exists(Path.Combine(fake, "calls")), repro)
+                .Should()
+                .BeTrue("the repro never held the lock");
+            var env = PidReadEnv();
+            call = Task.Run(() => Run([.. Layout, "--fresh"], env));
+            // As in ACallWaitingOnALiveLockSaysSoAndRunsOnceItIsFree, the call then says it waits.
+            WaitFor(() => File.Exists(PidRead), call).Should().BeTrue("the call never came to read the repro's pid");
+        }
+        finally
+        {
+            File.Delete(hold);
+        }
 
         repro.Result.Status.Should().Be(0, repro.Result.Stdout);
         call.Result.Status.Should().Be(0);

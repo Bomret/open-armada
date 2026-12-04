@@ -19,6 +19,25 @@ public static class DefinitionText
         def.Problems.Select(p => "problem: " + p).Concat(def.Notes.Select(n => "note: " + n)).ToList();
 
     /// <summary>
+    /// The remarks of the definition's chain faults (<see cref="ResolvedDefinition.Failures"/>: an unreadable include,
+    /// an include cycle, a chain too deep), the ones the asset check fails it for; the preview logs them as ERROR.
+    /// </summary>
+    public static IReadOnlyList<string> Failures(ResolvedDefinition def) =>
+        def.Failures.Select(f => "problem: " + f).ToList();
+
+    /// <summary>Every other remark, a missing include and each note; the preview logs them as WARN.</summary>
+    public static IReadOnlyList<string> Notes(ResolvedDefinition def)
+    {
+        var failures = def.Failures;
+
+        return def
+            .Problems.Where(p => !failures.Contains(p))
+            .Select(p => "problem: " + p)
+            .Concat(def.Notes.Select(n => "note: " + n))
+            .ToList();
+    }
+
+    /// <summary>
     /// The chain, the problems, then one line per key: <c>key = value    [mark]</c>, the mark saying whether the
     /// value is the definition's own, inherited from an include, or overridden by the override layer.
     /// </summary>

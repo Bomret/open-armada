@@ -237,6 +237,36 @@ public class AssetBrowserTests
     }
 
     [TestMethod]
+    public void Each_failure_of_a_shown_asset_is_one_error_before_its_notes_on_every_showing()
+    {
+        var b = OpenWith(
+            new Dictionary<string, AssetBrowser.CreatePreview>
+            {
+                ["definitions"] = (files, kind, name) =>
+                    new Preview
+                    {
+                        View = name,
+                        Failures = ["problem: include cycle"],
+                        Notes = ["note: line 3 skipped"],
+                    },
+            },
+            new FakeKind("definitions", "c.odf")
+        );
+        using var log = new CapturedLog();
+
+        b.ShowAsset(0);
+        b.ShowAsset(0);
+
+        var showing = new[]
+        {
+            "INFO browser: asset selected: c.odf (category definitions)",
+            "ERROR browser: c.odf: problem: include cycle",
+            "WARN browser: c.odf: note: line 3 skipped",
+        };
+        Entries(log).Should().Equal(showing.Concat(showing).ToArray());
+    }
+
+    [TestMethod]
     public void Team_color_findings_are_logged_once_per_run_at_the_first_built_preview_and_an_info_for_each_later_model()
     {
         var finding = "teamcolor.odf cannot be read: every team color is black: compressed archive entry";

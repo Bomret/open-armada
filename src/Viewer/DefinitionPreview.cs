@@ -13,6 +13,11 @@ public sealed class DefinitionPreview : KindPreview
     public override Preview Create(GameFileSystem files, AssetKind kind, string name)
     {
         var def = (ResolvedDefinition)kind.Load(files, name);
-        return new Preview { View = ReadOnlyText(DefinitionText.Format(def)), Notes = DefinitionText.Remarks(def) };
+        return new Preview
+        {
+            View = ReadOnlyText(DefinitionText.Format(def)),
+            Failures = DefinitionText.Failures(def),
+            Notes = DefinitionText.Notes(def),
+        };
     }
 }

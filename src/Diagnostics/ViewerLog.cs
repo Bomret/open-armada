@@ -41,6 +41,18 @@ public static class ViewerLog
     /// <summary>WARN: no preview exists for <c>kind</c>.</summary>
     public static void NoPreview(string kind) => Log.Warn(Area.Browser, $"no preview for {kind}");
 
+    /// <summary>
+    /// ERROR, one entry per failure: the faults the preview of <c>asset</c> returned that fail the asset check, once
+    /// per preview shown (INV-0005, INV-0010).
+    /// </summary>
+    public static void Failures(string asset, IEnumerable<string> failures)
+    {
+        foreach (var failure in failures)
+        {
+            Log.Error(Area.Browser, $"{asset}: {failure}");
+        }
+    }
+
     /// <summary>WARN, one entry per note: the notes the preview of <c>asset</c> returned, once per preview shown (INV-0010).</summary>
     public static void Notes(string asset, IEnumerable<string> notes)
     {

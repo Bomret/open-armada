@@ -69,6 +69,28 @@ public class DefinitionKindTests
     }
 
     [TestMethod]
+    public void FailuresAreTheRemarksOfAChainFaultAndTheOtherRemarksStayNotes()
+    {
+        var install = defs.Install(
+            new[]
+            {
+                ("p.odf", "speed = 5\r\nwhat is this\r\n#include \"c.odf\""),
+                ("c.odf", "#include \"p.odf\"\r\n#include \"gone.odf\""),
+            }
+        );
+        var def = ResolvedDefinition.Resolve(install, "c.odf");
+
+        var failures = DefinitionText.Failures(def);
+        var notes = DefinitionText.Notes(def);
+
+        failures.Should().Equal(def.Failures.Select(f => "problem: " + f));
+        failures.Should().ContainSingle(f => f.Contains("cycle"));
+        notes.Should().Contain(n => n.StartsWith("problem: ") && n.Contains("gone.odf"));
+        notes.Should().Contain(n => n.StartsWith("note: "));
+        failures.Concat(notes).Should().BeEquivalentTo(DefinitionText.Remarks(def));
+    }
+
+    [TestMethod]
     public void RemarksListEachProblemAndNoteTheTextShows()
     {
         var install = defs.Install(

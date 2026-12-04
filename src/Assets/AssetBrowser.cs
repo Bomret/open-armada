@@ -182,6 +182,7 @@ public sealed class AssetBrowser
             return new Pane { Text = message, Asset = index };
         }
 
+        ViewerLog.Failures(name, preview.Failures);
         ViewerLog.Notes(name, preview.Notes);
         ViewerLog.TeamColorFindings(name, preview.TeamColorFindings);
 
@@ -275,13 +276,19 @@ public sealed record Pane
     public int Asset { get; init; } = -1;
 }
 
-/// <summary>The preview of one asset: the view a preview built and the asset's notes, which it shows and never logs.</summary>
+/// <summary>The preview of one asset: the view a preview built and the asset's failures and notes, which it shows and never logs.</summary>
 public sealed record Preview
 {
     /// <summary>The view the preview built, opaque to the browser.</summary>
     public required object View { get; init; }
 
-    /// <summary>The notes of the asset, the same list the view shows; empty when there are none.</summary>
+    /// <summary>
+    /// The faults that make the asset fail the asset check, which the view shows; empty when there are none. The
+    /// browser logs each as ERROR, the level the asset check gives it (INV-0005).
+    /// </summary>
+    public IReadOnlyList<string> Failures { get; init; } = Array.Empty<string>();
+
+    /// <summary>The notes of the asset, which the view shows; empty when there are none.</summary>
     public IReadOnlyList<string> Notes { get; init; } = Array.Empty<string>();
 
     /// <summary>

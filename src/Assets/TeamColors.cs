@@ -3,8 +3,23 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Numerics;
+using OpenArmada.Diagnostics;
+using OpenArmada.Formats;
 
 namespace OpenArmada.Assets;
+
+/// <summary>Why teamcolor.odf cannot be read.</summary>
+public enum TeamColorReadCause
+{
+    /// <summary>The install holds the file in a form the reader does not support: a compressed archive member.</summary>
+    Unsupported,
+
+    /// <summary>Any other read failure: corrupt data, an I/O or access error.</summary>
+    Unreadable,
+}
+
+/// <summary>A teamcolor.odf that cannot be read: the text names the file and the reason.</summary>
+public sealed record TeamColorReadProblem(string Text, TeamColorReadCause Cause);
 
 /// <summary>
 /// The team colors of the game: teamcolor.odf (in assets.zfs, or addon/) holds <c>name = r g b</c> for each
@@ -60,10 +75,23 @@ public sealed class TeamColors
     public IReadOnlyList<string> Notes => _notes;
 
     /// <summary>
-    /// Why teamcolor.odf could not be read (naming the file and the reason), set only by <see cref="Read"/>; null
-    /// otherwise. Every slot is black when it is set.
+    /// Why teamcolor.odf could not be read, naming the file and the reason, with its cause; set only by
+    /// <see cref="Read"/>, null otherwise. Every slot is black when it is set.
     /// </summary>
-    public string? ReadProblem { get; private init; }
+    public TeamColorReadProblem? ReadProblem { get; private init; }
+
+    /// <summary>
+    /// Every finding about teamcolor.odf, each with the level the asset check gives the same cause: the read problem
+    /// (WARN when unsupported, ERROR when unreadable), then each note (WARN). Data only: the caller shows and logs them.
+    /// </summary>
+    public IReadOnlyList<(Level Level, string Text)> Findings =>
+        (
+            ReadProblem is { } p
+                ? [(p.Cause == TeamColorReadCause.Unsupported ? Level.Warn : Level.Error, p.Text)]
+                : Array.Empty<(Level, string)>()
+        )
+            .Concat(_notes.Select(n => (Level.Warn, n)))
+            .ToList();
 
     /// <summary>Throws KeyNotFoundException naming the slot when it is not one of SlotNames.</summary>
     public Vector3 Color(string slot) =>
@@ -110,7 +138,10 @@ public sealed class TeamColors
         {
             var team = new TeamColors
             {
-                ReadProblem = $"teamcolor.odf cannot be read: every team color is black: {e.Message}",
+                ReadProblem = new TeamColorReadProblem(
+                    $"teamcolor.odf cannot be read: every team color is black: {e.Message}",
+                    e is UnsupportedFormatException ? TeamColorReadCause.Unsupported : TeamColorReadCause.Unreadable
+                ),
             };
             team.Fill(null);
 

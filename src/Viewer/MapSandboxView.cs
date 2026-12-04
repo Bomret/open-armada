@@ -86,18 +86,21 @@ public partial class MapSandboxView(
         var plan = sandbox.Plan!;
         var team = TeamColors.Read(files);
         var builder = new SodBuilder(files);
-        if (team.ReadProblem is { } unreadable)
+        // Each finding about teamcolor.odf is one entry at the level the asset check gives its cause (INV-0005), shown
+        // on the label like the view's other gaps.
+        foreach (var (level, text) in team.Findings)
         {
-            // An asset failed to load (INV-0005): one ERROR, shown on the label like the view's other gaps.
-            if (AddGap(unreadable))
+            if (AddGap(text))
             {
-                Log.Error(Area.Sandbox, unreadable);
+                if (level == Diagnostics.Level.Error)
+                {
+                    Log.Error(Area.Sandbox, text);
+                }
+                else
+                {
+                    Log.Warn(Area.Sandbox, text);
+                }
             }
-        }
-
-        foreach (var note in team.Notes)
-        {
-            Note(note);
         }
 
         // The plans log their own reports when complete; the label only shows them.

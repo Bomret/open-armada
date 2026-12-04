@@ -183,6 +183,7 @@ public sealed class AssetBrowser
         }
 
         ViewerLog.Notes(name, preview.Notes);
+        ViewerLog.TeamColorFindings(name, preview.TeamColorFindings);
 
         return new Pane
         {
@@ -282,4 +283,10 @@ public sealed record Preview
 
     /// <summary>The notes of the asset, the same list the view shows; empty when there are none.</summary>
     public IReadOnlyList<string> Notes { get; init; } = Array.Empty<string>();
+
+    /// <summary>
+    /// The findings about teamcolor.odf the view shows, each with its level; empty when there are none. They are no
+    /// notes of the asset: the browser logs them once per run (<see cref="ViewerLog.TeamColorFindings"/>).
+    /// </summary>
+    public IReadOnlyList<(Level Level, string Text)> TeamColorFindings { get; init; } = Array.Empty<(Level, string)>();
 }

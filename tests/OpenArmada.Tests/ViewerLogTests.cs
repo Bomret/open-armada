@@ -121,6 +121,50 @@ public class ViewerLogTests
     }
 
     [TestMethod]
+    public void Team_color_findings_log_at_their_level_naming_the_first_model()
+    {
+        using var log = new CapturedLog();
+        ViewerLog.TeamColorFindings(
+            "a.sod",
+            [(Level.Error, "teamcolor.odf cannot be read: every team color is black: bad data"), (Level.Warn, "x")]
+        );
+        log.Lines.Count.Should().Be(2);
+        log.Lines[0]
+            .Should()
+            .EndWith(" ERROR browser: a.sod: teamcolor.odf cannot be read: every team color is black: bad data");
+        log.Lines[1].Should().EndWith(" WARN browser: a.sod: x");
+    }
+
+    [TestMethod]
+    public void No_team_color_findings_write_no_entry_and_leave_the_first_logging_to_a_later_model()
+    {
+        using var log = new CapturedLog();
+        ViewerLog.TeamColorFindings("clean.sod", []);
+        log.Lines.Should().BeEmpty();
+        ViewerLog.TeamColorFindings("a.sod", [(Level.Warn, "x"), (Level.Warn, "y")]);
+        ViewerLog.TeamColorFindings("b.sod", [(Level.Warn, "x"), (Level.Warn, "y")]);
+        log.Lines.Count.Should().Be(3);
+        log.Lines[2]
+            .Should()
+            .EndWith(
+                " INFO browser: b.sod: team colors: 2 findings about teamcolor.odf (see their first entries above)"
+            );
+    }
+
+    [TestMethod]
+    public void A_new_run_logs_the_team_color_findings_again()
+    {
+        using (new CapturedLog())
+        {
+            ViewerLog.TeamColorFindings("a.sod", [(Level.Warn, "x")]);
+        }
+
+        using var log = new CapturedLog();
+        ViewerLog.TeamColorFindings("a.sod", [(Level.Warn, "x")]);
+        log.Lines.Should().ContainSingle().Which.Should().EndWith(" WARN browser: a.sod: x");
+    }
+
+    [TestMethod]
     public void Texture_that_failed_is_one_entry_per_run_whichever_view_loads_it()
     {
         using var log = new CapturedLog();

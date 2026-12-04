@@ -5,6 +5,7 @@ using System.Linq;
 using AwesomeAssertions;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using OpenArmada.Assets;
+using OpenArmada.Diagnostics;
 
 namespace OpenArmada.Tests;
 
@@ -233,6 +234,53 @@ public class AssetBrowserTests
         Entries(log)
             .Should()
             .Equal(showing.Concat(showing).Append("INFO browser: asset selected: b (category models)").ToArray());
+    }
+
+    [TestMethod]
+    public void Team_color_findings_are_logged_once_per_run_at_the_first_built_preview_and_an_info_for_each_later_model()
+    {
+        var finding = "teamcolor.odf cannot be read: every team color is black: compressed archive entry";
+        var b = OpenWith(
+            new Dictionary<string, AssetBrowser.CreatePreview>
+            {
+                ["models"] = (files, kind, name) =>
+                    name == "bad.sod"
+                        ? throw new NotSupportedException("bad magic")
+                        : new Preview
+                        {
+                            View = name,
+                            Notes = ["a note"],
+                            TeamColorFindings = [(Level.Warn, finding)],
+                        },
+            },
+            new FakeKind("models", "bad.sod", "a.sod", "b.sod")
+        );
+        using var log = new CapturedLog();
+
+        b.Assets.Should().Equal("a.sod", "b.sod", "bad.sod");
+
+        b.ShowAsset(2);
+        b.ShowAsset(0);
+        b.ShowAsset(1);
+        b.ShowAsset(0);
+        b.ShowAsset(1);
+
+        Entries(log)
+            .Should()
+            .Equal(
+                "INFO browser: asset selected: bad.sod (category models)",
+                "ERROR browser: bad.sod: bad magic",
+                "INFO browser: asset selected: a.sod (category models)",
+                "WARN browser: a.sod: a note",
+                $"WARN browser: a.sod: {finding}",
+                "INFO browser: asset selected: b.sod (category models)",
+                "WARN browser: b.sod: a note",
+                "INFO browser: b.sod: team colors: 1 finding about teamcolor.odf (see its first entry above)",
+                "INFO browser: asset selected: a.sod (category models)",
+                "WARN browser: a.sod: a note",
+                "INFO browser: asset selected: b.sod (category models)",
+                "WARN browser: b.sod: a note"
+            );
     }
 
     [TestMethod]

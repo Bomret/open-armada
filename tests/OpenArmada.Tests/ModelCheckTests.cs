@@ -5,6 +5,7 @@ using System.Numerics;
 using AwesomeAssertions;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using OpenArmada.Assets;
+using OpenArmada.Diagnostics;
 using OpenArmada.Formats;
 using static OpenArmada.Tests.SodBytes;
 
@@ -499,10 +500,43 @@ public class ModelCheckTests
     public void ReadOfACompressedTeamColorFileIsAllBlackWithOneProblemNamingFileAndReason()
     {
         var team = TeamColors.Read(InstallWithCompressedTeamColors());
+        TeamColors.SlotNames.Count.Should().Be(27);
         TeamColors.SlotNames.All(s => team.Color(s) == Vector3.Zero).Should().BeTrue();
-        team.ReadProblem.Should().Contain("teamcolor.odf");
-        team.ReadProblem.Should().Contain("compressed");
+        team.ReadProblem!.Cause.Should().Be(TeamColorReadCause.Unsupported);
+        team.ReadProblem.Text.Should().Contain("teamcolor.odf");
+        team.ReadProblem.Text.Should().Contain("compressed");
         team.Notes.Count.Should().Be(0);
+        // The model preview's problems line and its log entry: the read problem alone, a WARN like the asset check's.
+        team.Findings.Should().Equal((Level.Warn, team.ReadProblem.Text));
+    }
+
+    // Windows has no POSIX file modes; MSTest reports the test as skipped there.
+    [TestMethod, System.Runtime.Versioning.UnsupportedOSPlatform("windows")]
+    public void ReadOfATeamColorFileThatFailsToReadIsAnErrorNamingFileAndReason()
+    {
+        if (System.OperatingSystem.IsWindows())
+        {
+            Assert.Inconclusive("needs POSIX file modes");
+        }
+
+        var root = temp.MakeInstall(("addon/teamcolor.odf", "red = 1 0 0\n"));
+        var locked = Path.Combine(root, "addon", "teamcolor.odf");
+        File.SetUnixFileMode(locked, UnixFileMode.None);
+        // Root reads a file whatever its mode (container CI), so the fault cannot be staged there.
+        try
+        {
+            File.ReadAllBytes(locked);
+            Assert.Inconclusive("the file stays readable (running as root)");
+        }
+        catch (System.UnauthorizedAccessException) { }
+
+        var team = TeamColors.Read(new GameFileSystem(root));
+
+        TeamColors.SlotNames.All(s => team.Color(s) == Vector3.Zero).Should().BeTrue();
+        team.ReadProblem!.Cause.Should().Be(TeamColorReadCause.Unreadable);
+        team.ReadProblem.Text.Should().Contain("teamcolor.odf");
+        team.ReadProblem.Text.Should().Contain(locked);
+        team.Findings.Should().Equal((Level.Error, team.ReadProblem.Text));
     }
 
     [TestMethod]
@@ -511,6 +545,7 @@ public class ModelCheckTests
         var team = TeamColors.Read(Install());
         team.ReadProblem.Should().BeNull();
         team.Notes.Single().Should().Be("teamcolor.odf not found: every team color is black");
+        team.Findings.Should().Equal((Level.Warn, "teamcolor.odf not found: every team color is black"));
     }
 
     [TestMethod]
@@ -519,6 +554,14 @@ public class ModelCheckTests
         var team = TeamColors.Read(Install(("addon/teamcolor.odf", "red = 1 0 0\n")));
         team.ReadProblem.Should().BeNull();
         team.Color("red").Should().Be(new Vector3(1f, 0f, 0f));
+        team.Findings.Should().BeEmpty();
+    }
+
+    [TestMethod]
+    public void ReadOfATeamColorFileWithASlotNoteFindsTheNoteAsAWarn()
+    {
+        var team = TeamColors.Read(Install(("addon/teamcolor.odf", "red = 1 0\n")));
+        team.Findings.Should().ContainSingle().Which.Should().Be((Level.Warn, team.Notes.Single()));
     }
 
     [TestMethod]

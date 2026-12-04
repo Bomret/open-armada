@@ -61,13 +61,55 @@ public static class ViewerLog
     static readonly HashSet<string> LoggedTables = new(StringComparer.OrdinalIgnoreCase);
     static readonly HashSet<string> UsedTables = new(StringComparer.OrdinalIgnoreCase); // "configuration\ntable"
 
-    /// <summary>Forgets the textures and sprite tables logged so far, so a test starts a fresh run.</summary>
+    // Whether this run logged the team-color findings, and the models whose preview has reported them.
+    static bool TeamColorsLogged;
+    static readonly HashSet<string> TeamColorModels = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>Forgets the textures, sprite tables, and team-color findings logged so far, so a test starts a fresh run.</summary>
     internal static void ResetRun()
     {
         LoggedTextures.Clear();
         UsedTextures.Clear();
         LoggedTables.Clear();
         UsedTables.Clear();
+        TeamColorsLogged = false;
+        TeamColorModels.Clear();
+    }
+
+    /// <summary>
+    /// The findings about teamcolor.odf that the built preview of <c>model</c> shows, each with its level: findings
+    /// about that file, never notes of the model (INV-0010). The first preview in a run with any finding logs each one
+    /// once at its level, naming the model (INV-0005). A later, different model is one INFO that points back to those
+    /// entries; the same model again writes nothing. No findings write nothing.
+    /// </summary>
+    public static void TeamColorFindings(string model, IReadOnlyList<(Level Level, string Text)> findings)
+    {
+        if (findings.Count == 0 || !TeamColorModels.Add(model))
+            return;
+        if (TeamColorsLogged)
+        {
+            var many = findings.Count != 1;
+            Log.Info(
+                Area.Browser,
+                $"{model}: team colors: {findings.Count} {(many ? "findings" : "finding")} about teamcolor.odf "
+                    + $"(see {(many ? "their first entries" : "its first entry")} above)"
+            );
+
+            return;
+        }
+
+        TeamColorsLogged = true;
+        foreach (var (level, text) in findings)
+        {
+            if (level == Level.Error)
+            {
+                Log.Error(Area.Browser, $"{model}: {text}");
+            }
+            else
+            {
+                Log.Warn(Area.Browser, $"{model}: {text}");
+            }
+        }
     }
 
     /// <summary>

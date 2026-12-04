@@ -517,11 +517,7 @@ public class PlayRunTests
         };
         var call = Task.Run(() => Run(Layout, env));
         var marked = Path.Combine(fake, "lock-mkdir");
-        for (var i = 0; i < 200 && !File.Exists(marked) && !call.IsCompleted; i++)
-        {
-            Thread.Sleep(50);
-        }
-
+        WaitFor(() => File.Exists(marked), call).Should().BeTrue("the call never ran mkdir on the lock");
         FreeLock();
         call.Wait();
 
@@ -552,15 +548,9 @@ public class PlayRunTests
         var call = Task.Run(() => Run(Layout, env));
         // The second mkdir of the lock comes after the call tried the held mutex once.
         var marked = Path.Combine(fake, "lock-mkdir");
-        for (
-            var i = 0;
-            i < 200 && !(File.Exists(marked) && File.ReadAllLines(marked).Length >= 2) && !call.IsCompleted;
-            i++
-        )
-        {
-            Thread.Sleep(50);
-        }
-
+        WaitFor(() => File.Exists(marked) && File.ReadAllLines(marked).Length >= 2, call)
+            .Should()
+            .BeTrue("the call never ran mkdir on the lock a second time");
         File.Delete(Out(".lock-demo.takeover"));
         call.Wait();
 
@@ -596,8 +586,10 @@ public class PlayRunTests
         return reached();
     }
 
-    // A cat shim, first on the PATH of the waiting call only, that marks the call's read of the lock's pid and passes
-    // every call to cat through unchanged.
+    // A cat shim, first on the PATH of the waiting call only, that writes the mark pid-read just before the call reads
+    // the lock's pid and passes every call to cat through unchanged. The mark means the call failed to make a lock
+    // held by a pid and is about to read it. On that pass the call says it waits before it sleeps whether the read
+    // finds the live pid or the lock is freed first: a missing pid whose waiter mark finds no lock starts no takeover.
     const string PidReadShim = """
         #!/bin/sh
         case "$*" in
@@ -708,12 +700,8 @@ public class PlayRunTests
         var call = Task.Run(() => Run(Layout, env));
         // A read of the pid after the takeover is the retry on the kept lock, after which the call says it waits.
         var retried = Path.Combine(fake, "retried");
-        for (var i = 0; i < 200 && !File.Exists(retried) && !call.IsCompleted; i++)
-        {
-            Thread.Sleep(50);
-        }
-
-        var survived = File.Exists(retried) && File.ReadAllText(Out(".lock-demo/pid")).Trim() == live;
+        WaitFor(() => File.Exists(retried), call).Should().BeTrue("the call never read the kept lock's pid again");
+        var survived = File.ReadAllText(Out(".lock-demo/pid")).Trim() == live;
         FreeLock();
         call.Wait();
 
@@ -762,13 +750,9 @@ public class PlayRunTests
         };
         var call = Task.Run(() => Run(Layout, env));
         var retried = Path.Combine(fake, "retried");
-        for (var i = 0; i < 200 && !File.Exists(retried) && !call.IsCompleted; i++)
-        {
-            Thread.Sleep(50);
-        }
-
+        WaitFor(() => File.Exists(retried), call).Should().BeTrue("the call never read the fresh lock's pid");
         // The grace on the fresh lock is 5 one-second checks, so it is still there unless the takeover removed it.
-        var survived = File.Exists(retried) && File.Exists(Out(".lock-demo/fresh"));
+        var survived = File.Exists(Out(".lock-demo/fresh"));
         if (Directory.Exists(Out(".lock-demo")))
         {
             FreeLock();
@@ -822,12 +806,8 @@ public class PlayRunTests
         };
         var call = Task.Run(() => Run(Layout, env));
         var retried = Path.Combine(fake, "retried");
-        for (var i = 0; i < 200 && !File.Exists(retried) && !call.IsCompleted; i++)
-        {
-            Thread.Sleep(50);
-        }
-
-        var survived = File.Exists(retried) && File.Exists(Out(".lock-demo/replacement"));
+        WaitFor(() => File.Exists(retried), call).Should().BeTrue("the call never read the replacement lock's pid");
+        var survived = File.Exists(Out(".lock-demo/replacement"));
         FreeLock();
         call.Wait();
 
@@ -928,8 +908,8 @@ public class PlayRunTests
         HoldLock(Environment.ProcessId);
         var env = PidReadEnv();
         var call = Task.Run(() => Run(Layout, env));
-        // Once the call has read a live pid, it says it waits before it sleeps.
-        WaitFor(() => File.Exists(PidRead), call).Should().BeTrue("the call never read the lock's pid");
+        // Once the call is about to read the pid, it says it waits before it can take the lock (see PidReadShim).
+        WaitFor(() => File.Exists(PidRead), call).Should().BeTrue("the call never came to read the lock's pid");
         FreeLock();
 
         call.Result.Status.Should().Be(0);
@@ -944,7 +924,7 @@ public class PlayRunTests
         HoldLock(Environment.ProcessId);
         var env = PidReadEnv();
         var call = Task.Run(() => Run(Layout, env));
-        WaitFor(() => File.Exists(PidRead), call).Should().BeTrue("the call never read the lock's pid");
+        WaitFor(() => File.Exists(PidRead), call).Should().BeTrue("the call never came to read the lock's pid");
         Write("src/Game.cs", "class Game { int changed; }");
         FreeLock();
         call.Wait();
@@ -1139,7 +1119,8 @@ public class PlayRunTests
                 .BeTrue("the repro never held the lock");
             var env = PidReadEnv();
             call = Task.Run(() => Run([.. Layout, "--fresh"], env));
-            WaitFor(() => File.Exists(PidRead), call).Should().BeTrue("the call never read the repro's pid");
+            // As in ACallWaitingOnALiveLockSaysSoAndRunsOnceItIsFree, the call then says it waits.
+            WaitFor(() => File.Exists(PidRead), call).Should().BeTrue("the call never came to read the repro's pid");
         }
         finally
         {

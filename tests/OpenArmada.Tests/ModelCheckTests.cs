@@ -565,6 +565,101 @@ public class ModelCheckTests
     }
 
     [TestMethod]
+    public void AnIncludeCycleOfTheTeamColorFileIsAnErrorFindingWithTheReadersText()
+    {
+        var team = TeamColors.Read(
+            Install(
+                ("addon/teamcolor.odf", "#include \"a.odf\"\nred = 1 0 0\n"),
+                ("addon/a.odf", "#include \"teamcolor.odf\"\n")
+            )
+        );
+        team.Findings.Should().Equal((Level.Error, "include cycle a.odf -> teamcolor.odf -> a.odf"));
+        team.Color("red").Should().Be(new Vector3(1f, 0f, 0f));
+        team.Notes.Should().BeEmpty();
+    }
+
+    [TestMethod]
+    public void ATeamColorChainTooDeepIsAnErrorFindingWithTheReadersText()
+    {
+        var chain = Enumerable
+            .Range(1, 65)
+            .Select(i => ($"addon/d{i}.odf", $"#include \"d{i + 1}.odf\"\n"))
+            .Prepend(("addon/teamcolor.odf", "#include \"d1.odf\"\nred = 1 0 0\n"))
+            .ToArray();
+        var team = TeamColors.Read(Install(chain));
+        team.Findings.Should().Equal((Level.Error, "include chain deeper than 64 at 'd64.odf'"));
+    }
+
+    [TestMethod]
+    public void AnIncludeOfTheTeamColorFileThatCannotBeReadIsAnErrorFindingWithTheReadersText()
+    {
+        var files = Install(
+            ("addon/teamcolor.odf", "#include \"b.odf\"\nred = 1 0 0\n"),
+            ("addon/x.zfs", Latin1(ZfsBuilder.Build(0, ZfsBuilder.M("b.odf", "blue = 0 0 1\n", 2))))
+        );
+        var team = TeamColors.Read(files);
+        team.Findings.Should().ContainSingle();
+        team.Findings[0].Level.Should().Be(Level.Error);
+        team.Findings[0].Text.Should().StartWith("include 'b.odf' cannot be read (included by teamcolor.odf): ");
+        team.Findings[0].Text.Should().Contain("compressed");
+    }
+
+    [TestMethod]
+    public void AMissingIncludeOfTheTeamColorFileIsAWarnFindingWithTheReadersText()
+    {
+        var team = TeamColors.Read(Install(("addon/teamcolor.odf", "#include \"gone.odf\"\nred = 1 0 0\n")));
+        team.Findings.Should().Equal((Level.Warn, "include 'gone.odf' not found (included by teamcolor.odf)"));
+    }
+
+    [TestMethod]
+    public void AnUnrecognizedLineOfTheTeamColorFileIsAWarnFindingNamingTheFile()
+    {
+        var team = TeamColors.Read(
+            Install(
+                ("addon/teamcolor.odf", "#include \"a.odf\"\nred = 1 0 0\njunk\n"),
+                ("addon/a.odf", "blue = 0 0 1\nmore junk\n")
+            )
+        );
+        team.Findings.Should()
+            .Equal(
+                (Level.Warn, "teamcolor.odf: line 3: not a key = value line: junk"),
+                (Level.Warn, "a.odf: line 2: not a key = value line: more junk")
+            );
+    }
+
+    // The definitions kind reports teamcolor.odf's chain findings (INV-0002: once); the team-color asset keeps its own notes.
+    [TestMethod]
+    [DataRow("#include \"gone.odf\"\nred = 1 0\n")]
+    [DataRow("junk\nred = 1 0\n")]
+    [DataRow("#include \"a.odf\"\nred = 1 0\n")]
+    public void TeamColorCheckReturnsNoChainFindingAndKeepsTheSlotNote(string odf)
+    {
+        var files = Install(("addon/teamcolor.odf", odf), ("addon/a.odf", "#include \"teamcolor.odf\"\n"));
+        var kind = new TeamColorKind();
+        TeamColors.Read(files).Findings.Count.Should().Be(2, "the chain finding and the slot note");
+        kind.Check(files, kind.Enumerate(files).Single())
+            .Should()
+            .Equal("teamcolor.odf: color 'red' (key 'red') is not at least three numbers: black");
+    }
+
+    [TestMethod]
+    public void AssetCheckReportsATeamColorIncludeCycleUnderTheDefinitionsAlone()
+    {
+        var game = temp.MakeInstall(
+            ("addon/teamcolor.odf", "#include \"a.odf\"\nred = 1 0 0\n"),
+            ("addon/a.odf", "#include \"teamcolor.odf\"\n")
+        );
+        using var log = new CapturedLog();
+
+        AssetCheck.Run(game, [new DefinitionKind(), new TeamColorKind()]);
+
+        var cycle = log.Lines.Where(l => l.Contains("include cycle")).ToList();
+        cycle.Should().HaveCount(2, log.Text);
+        cycle.Should().AllSatisfy(l => l.Should().Contain($" ERROR check: FAIL {DefinitionKind.KindName}/"));
+        log.Text.Should().NotContain($"{TeamColorKind.KindName}/teamcolor.odf:");
+    }
+
+    [TestMethod]
     public void AssetCheckStillReportsACompressedTeamColorFileUnsupported()
     {
         var files = InstallWithCompressedTeamColors();

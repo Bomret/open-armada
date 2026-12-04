@@ -4,7 +4,8 @@ namespace OpenArmada.Assets;
 
 /// <summary>
 /// The team colors: teamcolor.odf, read once as one asset. The check lists a missing file and a slot whose
-/// first matching key is not at least three numbers (each such slot is black), once for the install.
+/// first matching key is not at least three numbers (each such slot is black), once for the install. The findings of
+/// teamcolor.odf's include chain are the definitions kind's to report (<see cref="DefinitionKind"/>), never this kind's.
 /// </summary>
 public sealed class TeamColorKind : AssetKind
 {

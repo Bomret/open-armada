@@ -65,8 +65,11 @@ public sealed class TeamColors
         "cerulean",
     };
 
+    const string File = "teamcolor.odf";
+
     readonly Dictionary<string, Vector3> _colors = new(StringComparer.OrdinalIgnoreCase);
     readonly List<string> _notes = new();
+    readonly List<(Level Level, string Text)> _chainFindings = new();
 
     /// <summary>
     /// What the asset check prints without failing: a missing teamcolor.odf, and each slot whose first matching key
@@ -82,7 +85,8 @@ public sealed class TeamColors
 
     /// <summary>
     /// Every finding about teamcolor.odf, each with the level the asset check gives the same cause: the read problem
-    /// (WARN when unsupported, ERROR when unreadable), then each note (WARN). Data only: the caller shows and logs them.
+    /// (WARN when unsupported, ERROR when unreadable), then each finding of its include chain in the definition
+    /// reader's text (a chain fault as ERROR), then each note (WARN). Data only: the caller shows and logs them.
     /// </summary>
     public IReadOnlyList<(Level Level, string Text)> Findings =>
         (
@@ -90,6 +94,7 @@ public sealed class TeamColors
                 ? [(p.Cause == TeamColorReadCause.Unsupported ? Level.Warn : Level.Error, p.Text)]
                 : Array.Empty<(Level, string)>()
         )
+            .Concat(_chainFindings)
             .Concat(_notes.Select(n => (Level.Warn, n)))
             .ToList();
 
@@ -151,6 +156,21 @@ public sealed class TeamColors
 
     void Fill(ResolvedDefinition? file)
     {
+        if (file != null)
+        {
+            // The levels of the definitions kind's check: a chain fault fails the definition (ERROR); a missing include
+            // is unresolved and an unrecognized line a note (WARN). The reader names no file in an unrecognized line of
+            // teamcolor.odf itself ("line N: reason"), so it gains the name.
+            var failures = file.Failures;
+            _chainFindings.AddRange(failures.Select(f => (Level.Error, f)));
+            _chainFindings.AddRange(file.Problems.Where(p => !failures.Contains(p)).Select(p => (Level.Warn, p)));
+            _chainFindings.AddRange(
+                file.Notes.Select(n =>
+                    (Level.Warn, n.StartsWith("line ", StringComparison.Ordinal) ? $"{File}: {n}" : n)
+                )
+            );
+        }
+
         foreach (var name in SlotNames)
         {
             var match = file?.Values.FirstOrDefault(v => v.Key.StartsWith(name, StringComparison.OrdinalIgnoreCase));

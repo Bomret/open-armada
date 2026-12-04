@@ -165,9 +165,7 @@ public sealed class TeamColors
             _chainFindings.AddRange(failures.Select(f => (Level.Error, f)));
             _chainFindings.AddRange(file.Problems.Where(p => !failures.Contains(p)).Select(p => (Level.Warn, p)));
             _chainFindings.AddRange(
-                file.Notes.Select(n =>
-                    (Level.Warn, n.StartsWith("line ", StringComparison.Ordinal) ? $"{File}: {n}" : n)
-                )
+                file.Notes.Select((n, i) => (Level.Warn, i < file.OwnNoteCount ? $"{File}: {n}" : n))
             );
         }
 

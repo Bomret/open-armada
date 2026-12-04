@@ -95,9 +95,16 @@ public sealed class ResolvedDefinition
 
     /// <summary>
     /// "&lt;definition&gt;: line N: reason" per line a definition of the chain holds that the reader does not
-    /// recognize (the game's own files have a few). Such a line is left out of the values.
+    /// recognize (the game's own files have a few); the definition's own lines read "line N: reason" (see
+    /// <see cref="OwnNoteCount"/>). Such a line is left out of the values.
     /// </summary>
     public IReadOnlyList<string> Notes => _notes;
+
+    /// <summary>
+    /// How many of the first <see cref="Notes"/> are the definition's own: "line N: reason", without its name. The
+    /// includes' notes follow them.
+    /// </summary>
+    public int OwnNoteCount { get; private set; }
 
     /// <summary>Throws FileNotFoundException when the definition itself is not in the install.</summary>
     public static ResolvedDefinition Resolve(GameFileSystem files, string name)
@@ -168,6 +175,11 @@ public sealed class ResolvedDefinition
         visited.Add(name);
         // The definition's own notes carry no name: the check line and the preview already show it.
         _notes.AddRange(odf.Problems.Select(p => path.Count == 0 ? p : $"{name}: {p}"));
+        if (path.Count == 0)
+        {
+            OwnNoteCount = odf.Problems.Count;
+        }
+
         _chain.Add(name);
 
         var origin =

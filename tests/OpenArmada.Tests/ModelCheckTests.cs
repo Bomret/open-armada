@@ -627,6 +627,15 @@ public class ModelCheckTests
             );
     }
 
+    [TestMethod]
+    public void AnUnrecognizedLineOfAnIncludeNamedLikeALineKeepsTheIncludeName()
+    {
+        var team = TeamColors.Read(
+            Install(("addon/teamcolor.odf", "#include \"line 9.odf\"\n"), ("addon/line 9.odf", "junk\n"))
+        );
+        team.Findings.Should().Equal((Level.Warn, "line 9.odf: line 1: not a key = value line: junk"));
+    }
+
     // The definitions kind reports teamcolor.odf's chain findings (INV-0002: once); the team-color asset keeps its own notes.
     [TestMethod]
     [DataRow("#include \"gone.odf\"\nred = 1 0\n")]

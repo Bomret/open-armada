@@ -35,8 +35,14 @@ calls (**Edit an issue's body**, **Read a slice**, **Create a missing label**) t
   resolves to `none`. With `gh`, `gh issue create` prints the issue URL: parse the `number` off it and
   fetch the `id` with **Read a slice**.
 - **Link a slice to its epic (sub-issue):** `POST /repos/Bomret/open-armada/issues/<epic-number>/sub_issues`
-  with `{ "sub_issue_id": <the slice's global id> }`. Skip it for a single-slice feature. **Best-effort:**
-  log a `403`/`404` and carry on; the feature label, not the link, is how slices are found.
+  with `{ "sub_issue_id": <the slice's global id> }`. Skip it for a single-slice feature. **Not
+  best-effort:** the anchor rule reads the parent relation, so a slice left without a parent reads as a second
+  root (INV-0028). Whatever the link call returned, read the parent back with
+  `GET /repos/Bomret/open-armada/issues/<n>/parent`, and let the read-back alone decide: a `200` whose `number` is
+  the epic's is a linked slice. Anything else, a `404`, another parent, or a failed read, is a failed write.
+  Name every unlinked slice as `#<n>` with the exact link call that repairs it, and end `/plan` reporting
+  failure. Nothing is deleted, rolled back, or created again: the plan is repaired by writing the missing
+  links.
 - **Record a dependency (`depends-on`):**
   `POST /repos/Bomret/open-armada/issues/<blocked-number>/dependencies/blocked_by` with
   `{ "issue_id": <the blocker's global id> }` → `201`. **Not best-effort:** `/implement` reads blockers
@@ -44,18 +50,24 @@ calls (**Edit an issue's body**, **Read a slice**, **Create a missing label**) t
   and end `/plan` reporting failure. Nothing is deleted or rolled back: the plan is repaired by writing the
   missing edges. A token lacking Issues write fails every edge at once; report that as the single cause.
 - **Parallel-safe creation order:** create the epic first, then all slice creates in parallel, then the
-  sub-issue links and the dependency writes in parallel once every slice's `number` and `id` are known.
+  sub-issue links and the dependency writes in parallel once every slice's `number` and `id` are known,
+  then the parent read-backs in parallel once every link call has returned.
 
 ## Anchor lines
 
 Each is a body edit of the **anchor issue's own** body through **Edit an issue's body**, never a native
-relation, so the slice-level and feature-level relations never collide on one issue.
+relation, so the slice-level and feature-level relations never collide on one issue. Each write's read-back
+looks for the line it appended or revised.
 
 - **Record an anchor dependency:** append `**Blocked by feature:** #<blocker-anchor>`.
 - **Record the deploy line:** append `**Deploy:** <target>[, <target>]` (in the operator's answer order)
   or `**Deploy:** none`, revising the line in place on an append that re-answers the deploy question.
 - **Record the Repairs line:** append `**Repairs:** #<original-anchor>` when `/superdev:plan` creates a
-  repair, and never edit it afterwards. Nothing is written to the original anchor.
+  repair, and never edit it afterwards. Then run **Create a missing label** for `repair` (color `d93f0b`)
+  and add it to the repair's anchor with `POST /repos/Bomret/open-armada/issues/<anchor-number>/labels` and
+  `{ "labels": ["repair"] }`, and read the anchor's `labels` back: one that lacks `repair` is reported,
+  because **List the repair anchors** cannot find that repair once its feature label is gone. Nothing is
+  written to the original anchor.
 - **Record the Absorbs line:** append `**Absorbs:** #<n>[, #<n>]` (every absorbed record's reference),
   revising the line in place on an append that absorbs more.
 - **Record the Intent line:** append `**Intent:** #<n>[, #<n>]` (every seeding intent record's
@@ -86,7 +98,8 @@ every slice** in the create call. The claim `/superdev:implement` writes later i
   *Claim* **Resolve the operator** returns.
 - **`"assignee": "none"`** → omit `assignees` entirely. No warning, no error.
 - **A token without push access silently drops the assignment**, and `labels` and `milestone` with it: the
-  create returns `201` with `assignees` empty. Nothing is retried or rolled back.
+  create returns `201` with `assignees` empty. Read the response's `assignees`: when it is empty while an
+  assignee was configured, report it once per run. Nothing is retried or rolled back.
 - **A login GitHub cannot assign rejects the whole create** with `422` (`field: assignees`, `code:
   invalid`), and no issue exists. Retry that one create with `assignees` omitted, and report it once per
   run.
@@ -102,7 +115,8 @@ edit through **Edit an issue's body** whose producer is
 `node "${CLAUDE_PLUGIN_ROOT}/scripts/scope.js" dod-tags --map-file <path>`, the map file holding one
 `<id> #<number>` pair per slice. A tag naming several slices becomes `#<number>, #<number>`, never
 bracketed. The controller types no store tag itself. `dod-tags` refuses, printing nothing, on any unjudged
-line whose tag `dod-line` cannot read or whose slice id the map lacks, so the gate stops the edit.
+line whose tag `dod-line` cannot read or whose slice id the map lacks, so the gate stops the edit. The
+edit's read-back looks for every rewritten tag, and a body still holding a slice-id tag is a failed write.
 
 ## Append mode
 
@@ -118,13 +132,22 @@ line whose tag `dod-line` cannot read or whose slice id the map lacks, so the ga
   as the global DoD, then links every new slice as its sub-issue. It also links the former lone slice, open
   or closed, under the new epic: `POST /repos/Bomret/open-armada/issues/<epic-number>/sub_issues` with
   `{ "sub_issue_id": <the lone slice's global id> }`, so the epic stays the feature's one root. That link is
-  best-effort like every sub-issue link: log a failure and carry on. The lone issue is never edited, with two
+  checked like every sub-issue link, by the parent read-back **Link a slice to its epic** states, and a miss
+  ends `/plan` the same way. The lone issue is never edited, with three
   exceptions: its `**Blocked by feature:**`, `**Deploy:**`, `**Repairs:**`, `**Absorbs:**`, and
-  `**Intent:**` lines **migrate to the new epic's own body** and are removed from the lone issue, and it
-  gains the epic as its sub-issue parent, since the epic is the anchor now.
+  `**Intent:**` lines **migrate to the new epic's own body** and are removed from the lone issue, it
+  gains the epic as its sub-issue parent, since the epic is the anchor now, and where a Repairs line
+  migrates, its `repair` label moves too. The epic's read-back looks for each migrated line, and the lone
+  issue's for each line's absence. The new epic gains `repair` as **Record the Repairs line** adds it, read
+  back, and the lone issue loses it through
+  `DELETE /repos/Bomret/open-armada/issues/<lone-number>/labels/repair`, its `labels` read back: a `repair`
+  left on the lone issue is reported. Every criterion copied from the lone slice's `acceptance` takes the
+  lone slice's `#<number>` as its tag (`plan-authoring.md` → *Extending a single-slice feature creates the
+  epic first*).
 - **Amend the epic's own body, the one sanctioned edit.** One edit through **Edit an issue's body** folds
   the interview's new criteria into the epic's Definition of Done in place, and deletes a resolved parked
-  question's line from its `## Parked questions` section.
+  question's line from its `## Parked questions` section. Its read-back looks for each folded criterion and
+  for each deleted question's absence.
 
 The `number` is server-assigned, unique, and stable, so append names no continuation rule for `id`.
 

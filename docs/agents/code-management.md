@@ -7,7 +7,7 @@ Code lives on GitHub. Use the `gh` CLI for push + pull requests. `gh` infers the
 
 - **Owner / repo**: `Bomret/open-armada`.
 - **Remote**: `origin` (`git@github.com:Bomret/open-armada.git`).
-- **Default PR posture**: `draft` (override: `ready` | `push-only`).
+- **Default PR posture**: `draft` (open as draft; the user flips to ready). Override: `ready` | `push-only`.
 - **Base branch**: `main`.
   Scope branches are cut from it, and their pull requests target it.
 

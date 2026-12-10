@@ -59,9 +59,9 @@ whole (ADR 0027).
 **Links.** A parent's link line has the form `- [<title>](https://github.com/Bomret/open-armada/wiki/{sub_url}): <one line>`.
 `<title>` is the child's full title. `{sub_url}` is written literally. The doc-writer writes the whole line,
 placeholder included, and `/superdev:publish-kb` replaces `{sub_url}` with the value the find call returns
-for the child once the child has landed: the page's file name without `.md`. `/superdev:publish-kb` then
-places the line after the last top-level list item of the named section's own content, or below the
-heading as its first list item when that content holds none yet.
+for the child once the child has landed. That value is not the title slugged by hand (see Wiki git
+conventions). `/superdev:publish-kb` then places the line after the last top-level list item of the named
+section's own content, or below the heading as its first list item when that content holds none yet.
 
 ## Staging
 
@@ -199,6 +199,8 @@ login=$(gh api --hostname github.com user --jq .login 2>"$dir/err") && [ -n "$lo
 commit=$(git -C "$dir/w" -c user.name="$login" -c user.email="$login@users.noreply.github.com" commit-tree "$tree" -p HEAD -m "superdev: publish" 2>"$dir/err") && git -C "$dir/w" update-ref HEAD "$commit" 2>"$dir/err" || { echo "superdev: git commit failed: $(cat "$dir/err")" >&2; exit 1; }
 GIT_TERMINAL_PROMPT=0 git -C "$dir/w" -c credential.helper= -c credential.helper='!gh auth git-credential' push -q origin HEAD 2>"$dir/err" || { echo "superdev: git push failed: $(cat "$dir/err")" >&2; exit 1; }
 ```
+
+Human-consumption first: shape pages around the audience, write in the language above, follow the outline.
 
 ## superdev usage
 

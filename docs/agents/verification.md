@@ -4,10 +4,6 @@
 mise run check
 ```
 
-```sh
-sh tools/focused-tests.sh {paths}
-```
-
 The full command restores the local tools, then checks formatting (`docs/agents/toolchain.md` has the formatter
 commands); a failed check names each unformatted file. It then runs the unit tests and builds the project.
 `mise.toml` holds the steps. It needs neither the install nor Godot, and CI runs it on every pull request (`## CI`).
@@ -199,7 +195,17 @@ No timing command: the test runner's per-test durations are not wired in.
 
 The focused command selects every test a changed path can affect.
 
+```sh
+sh tools/focused-tests.sh {paths}
+```
+
 - `tools/focused-tests.sh`
+
+## Test runners
+
+- `mise run check`
+- `dotnet test`
+- `sh tools/focused-tests.sh`
 
 ## Test paths
 
